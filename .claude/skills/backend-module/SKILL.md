@@ -27,7 +27,7 @@ FosolHat.Modules.Catalog/
 ```
 
 Shared projects:
-- `FosolHat.SharedKernel` holds the `Entity` base class (gives every entity a `Guid Id`) and the exceptions `NotFoundException`, `BusinessRuleException` and `ForbiddenException`.
+- `FosolHat.SharedKernel` holds the `Entity` base class (gives every entity a `Guid Id`), the exceptions (`NotFoundException` 404, `BusinessRuleException` 409, `ForbiddenException` 403, `UnauthorizedException` 401, `TooManyRequestsException` 429, `BadRequestException` 400), the `Roles` constants and `ICurrentUser`.
 - `FosolHat.Contracts` holds the few things one module shares with another, such as event classes. Folders inside it are per module.
 - `FosolHat.Api` starts the app. Its `AppExceptionHandler` turns those exceptions into JSON errors (404, 409, 403).
 
@@ -111,7 +111,7 @@ A brand new module (not one of the nine) also needs: its project added to `modul
 - **Tables:** set `ToTable("plural_snake_case")` explicitly and `.IsRequired()` on required relationships (otherwise the foreign key becomes nullable). Set `HasMaxLength` on strings to match the DTO's `StringLength`. Money is `HasPrecision(12, 2)`, quantities `HasPrecision(12, 3)`.
 - **Logging:** inject `ILogger<T>` and use message templates (`_logger.LogInformation("Payout batch {BatchId} created", batchId)`), never `$"..."` interpolation. Don't catch an exception just to log it: unhandled exceptions are already logged with their stack trace to the error file. Expected outcomes (`BusinessRuleException`, `NotFoundException`) are logged at Information by `AppExceptionHandler`. Never log OTP codes, tokens, passwords, phone, bKash or NID numbers. Details: `docs/backend/README.md` §7.
 - **Two writers at once:** if users and a background job can change the same row (orders around cut-off, wallets), add `builder.Property<uint>("Version").IsRowVersion();` in the configuration. In the service, catch `DbUpdateConcurrencyException` and throw a `BusinessRuleException`.
-- **Who can do what:** put `[Authorize(Roles = "...")]` on controllers. Check in the service that the record belongs to the caller (for example, the order belongs to their organization). Until the Identity module provides login and the current user, endpoints are open; say so in the PR rather than inventing an auth mechanism.
+- **Who can do what:** put `[Authorize(Roles = Roles.X)]` on every controller (constants from `FosolHat.SharedKernel.Roles`, never a typed string; plain `[Authorize]` = any logged-in user). Roles don't prove ownership: in the service, inject `ICurrentUser` and check that the record belongs to the caller (`if (order.BuyerId != _currentUser.UserId) throw new ForbiddenException(...)`). Never use `HttpContext` in services. Organization membership isn't built yet; if a feature needs "the caller's organization", tell the user rather than inventing it.
 
 ## Finish
 

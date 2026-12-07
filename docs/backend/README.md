@@ -44,6 +44,14 @@ dotnet run --project src/FosolHat.Api --launch-profile http
 - In Development the API creates or updates the database tables on startup (migrations), so there's no manual database step.
 - PostgreSQL runs in Docker on port **5433** (database `fosolhat`, user `fosolhat`, password `fosolhat_dev`, for local use only). We use 5433 because many machines already have a PostgreSQL on 5432.
 
+**Log in locally** (most endpoints need a token):
+1. In Scalar, call `POST /auth/otp/request` with `{ "phoneNumber": "01700000000" }`. This number becomes **Admin** on its first login (Development only).
+2. No SMS is sent in Development. Find the code in the API console: `Login code for +8801700000000: 123456`.
+3. Call `POST /auth/otp/verify` with the number and the code. Copy `accessToken` from the response.
+4. Paste it into Scalar's **Authentication → Bearer** box. It works for 15 minutes; then verify again, or call `/auth/refresh`.
+
+Any other number logs in as a **Buyer**. Details: [Identity README](../../backend/src/FosolHat.Modules.Identity/README.md).
+
 ## 2. The big picture
 
 The backend is a **modular monolith**:
@@ -52,7 +60,7 @@ The backend is a **modular monolith**:
 
 | Module | Business area | Status |
 |---|---|---|
-| [Identity](../../backend/src/FosolHat.Modules.Identity/README.md) | Login (phone + OTP), users, organizations, roles | Not started |
+| [Identity](../../backend/src/FosolHat.Modules.Identity/README.md) | Login (phone + OTP), users, organizations, roles | **Done (login, tokens, roles, admin users)**; organizations next |
 | [Catalog](../../backend/src/FosolHat.Modules.Catalog/README.md) | Products and categories | **Done (admin API)** |
 | [Cycles](../../backend/src/FosolHat.Modules.Cycles/README.md) | Weekly order cycles, cut-off times | Not started |
 | [Ordering](../../backend/src/FosolHat.Modules.Ordering/README.md) | Standing orders, weekly orders | Not started |
@@ -76,7 +84,7 @@ backend/
 │   ├── FosolHat.Api/                # starts the app: Program.cs, error handling, settings
 │   ├── FosolHat.Modules.<Name>/     # one project per module (see table above)
 │   ├── FosolHat.Contracts/          # the few things modules share with each other (events), folder per module
-│   └── FosolHat.SharedKernel/       # tiny shared basics: Entity base class, exception types
+│   └── FosolHat.SharedKernel/       # tiny shared basics: Entity base class, exception types, Roles, ICurrentUser
 └── tests/
     ├── FosolHat.ArchitectureTests/  # checks the structure rules (section 10)
     └── FosolHat.Modules.<Name>.Tests/  # tests for each module
@@ -152,10 +160,15 @@ Services and entities **throw** these exceptions (from `FosolHat.SharedKernel`).
 
 | Exception | HTTP | When |
 |---|---|---|
+| `BadRequestException` | 400 | The input is wrong in a way the DTO attributes couldn't check |
+| `UnauthorizedException` | 401 | Login failed or a token is invalid (wrong code, expired refresh token) |
+| `ForbiddenException` | 403 | The user is known but may not do this (blocked account, not their record) |
 | `NotFoundException` | 404 | The record doesn't exist |
 | `BusinessRuleException` | 409 | The request is valid, but a business rule forbids it (cut-off passed, name taken) |
-| `ForbiddenException` | 403 | The user may not do this |
+| `TooManyRequestsException` | 429 | Asked too often (a new SMS code within a minute) |
+| `DbUpdateConcurrencyException` (EF Core) | 409 `request.conflict` | Two requests changed the same versioned row at the same moment; the second one loses and can retry |
 | *(invalid request body)* | 400 | Automatic, from the validation attributes on request DTOs |
+| *(no token / wrong role)* | 401 / 403 | Automatic, from `[Authorize]` (see below) |
 | *(anything else)* | 500 | A bug; the details are in the server log |
 
 Response body (standard "problem details" format):
@@ -168,6 +181,32 @@ Response body (standard "problem details" format):
 - `detail` is for developers and logs.
 
 Each module's README lists its error codes.
+
+### Login and permissions
+
+Apps send `Authorization: Bearer <access token>` (from `/auth/otp/verify`). The API checks the token on every request; the Identity module sets this up.
+
+**Protect a controller** with a role from `FosolHat.SharedKernel.Roles` (never type the role as a string):
+
+```csharp
+[ApiController]
+[Route("admin/products")]
+[Authorize(Roles = Roles.OpsOrAdmin)]     // or Roles.Admin, Roles.HubAgent, ...; [Authorize] = any logged-in user
+public class AdminProductsController : ControllerBase
+```
+
+**Check ownership in the service**, not the controller. A role says what *kind* of user is calling; it doesn't say the order belongs to them. Inject `ICurrentUser` (SharedKernel):
+
+```csharp
+public OrderService(IOrderRepository orderRepository, ICurrentUser currentUser, ...)
+
+if (order.BuyerId != _currentUser.UserId)
+{
+    throw new ForbiddenException("order.not_yours", "This order belongs to another buyer.");
+}
+```
+
+Services never use `HttpContext`. `ICurrentUser` is implemented in the Api project, so in tests you replace it with `Substitute.For<ICurrentUser>()`.
 
 ## 7. Logging
 
@@ -209,7 +248,7 @@ public class ProductService : IProductService
   - `LogInformation`: a normal business event worth recording (payout batch created).
   - `LogWarning`: something odd, but handled (SMS provider slow, retrying).
   - `LogError`: something failed and someone should look at it. Usually you don't need this, because unhandled exceptions are logged for you.
-- **Never log secrets or personal data:** OTP codes, passwords, tokens, full phone numbers, bKash numbers, NIDs.
+- **Never log secrets or personal data:** OTP codes, passwords, tokens, full phone numbers, bKash numbers, NIDs. (The one exception is `LogOtpSender`, which logs login codes on purpose, and only runs in Development.)
 
 **Changing what's logged** without changing code: edit `"MinimumLevel"` in `appsettings.json` (or `appsettings.Development.json` for your machine). For example, `"Microsoft.EntityFrameworkCore.Database.Command": "Information"` shows every SQL query; it's on in Development only.
 
@@ -296,6 +335,10 @@ The main rule: **a developer with about 2 years of experience must be able to re
 | API starts on port 5000 in `Production` | You ran it without the launch profile. Use `--launch-profile http`. |
 | `Unable to connect` on startup | Docker Desktop isn't running, or the container stopped: `docker compose up -d`. |
 | `dotnet ef` not found | Run `dotnet tool restore` in `backend/`. |
+| API won't start: `Identity:Jwt:SigningKey must be at least 32 characters` or `No SMS sender is configured` | You're not running in Development (use `--launch-profile http`). Other environments need a real signing key (`Identity__Jwt__SigningKey`) and, later, an SMS gateway. |
+| 401 on every endpoint in Scalar | No token, or it expired after 15 minutes. Log in again (section 1) and paste the new `accessToken`. |
+| 403 on admin endpoints | Your user's role isn't allowed. Log in as `01700000000` (Admin in Development), or have an admin change your role. |
+| 429 on `/auth/...` | Wait a minute: there's a 60-second wait between codes per number and a limit of 20 auth requests per minute per IP. |
 | An NU1202 error when adding an EF package | You picked an 11.x version, which needs .NET 11. Use the **10.x** versions. |
 | A 500 error when sending a request with validation attributes | Don't write `[property: Range(...)]` on record parameters; write `[Range(...)]`. |
 | A request failed with 500 and you need to know why | Open today's file in `src/FosolHat.Api/logs/errors/`. The stack trace is there. Copy the trace id and search the main log for it to see the whole request. |

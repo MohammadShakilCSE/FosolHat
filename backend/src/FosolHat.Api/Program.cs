@@ -5,11 +5,13 @@ using FosolHat.Modules.Catalog.Data;
 using FosolHat.Modules.Cycles;
 using FosolHat.Modules.Fulfillment;
 using FosolHat.Modules.Identity;
+using FosolHat.Modules.Identity.Data;
 using FosolHat.Modules.Money;
 using FosolHat.Modules.Notifications;
 using FosolHat.Modules.Ordering;
 using FosolHat.Modules.Supply;
 using FosolHat.Modules.Support;
+using FosolHat.SharedKernel;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 using Serilog;
@@ -55,10 +57,14 @@ try
         mvc.AddApplicationPart(assembly);
     }
 
-    builder.Services.AddOpenApi();
+    builder.Services.AddOpenApi(options => options.AddDocumentTransformer<BearerSecuritySchemeTransformer>());
     builder.Services.AddProblemDetails();
     builder.Services.AddExceptionHandler<AppExceptionHandler>();
     builder.Services.AddSingleton(TimeProvider.System);
+
+    // Lets services ask "who is calling?" through ICurrentUser, without knowing about HTTP.
+    builder.Services.AddHttpContextAccessor();
+    builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 
     builder.Services.AddIdentityModule(builder.Configuration);
     builder.Services.AddCatalogModule(builder.Configuration);
@@ -76,6 +82,7 @@ try
     {
         // Create or update the local database tables on startup.
         using var scope = app.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<IdentityDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().Database.MigrateAsync();
 
         app.MapOpenApi();              // /openapi/v1.json
@@ -87,6 +94,11 @@ try
 
     app.UseExceptionHandler();
     app.UseStatusCodePages();
+
+    // Order matters: first find out WHO is calling (token), then check what they MAY do (roles), then the per-IP limits.
+    app.UseAuthentication();
+    app.UseAuthorization();
+    app.UseRateLimiter();
 
     app.MapGet("/health", () => Results.Ok());
     app.MapControllers();
