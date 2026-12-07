@@ -36,6 +36,8 @@ public class CategoryRepository : ICategoryRepository
     {
         var name = nameEn.Trim().ToLower();
 
+        // When exceptCategoryId is null (creating), EF Core turns "c.Id != null" into "always true",
+        // so every category is compared. When updating, the category being edited is skipped.
         return await _db.Categories.AnyAsync(
             c => c.NameEn.ToLower() == name && c.Id != exceptCategoryId,
             cancellationToken);

@@ -17,6 +17,8 @@ public static class CatalogModule
                 npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", CatalogDbContext.Schema))
             .UseSnakeCaseNamingConvention());
 
+        // The unit of work must be the SAME DbContext instance the repositories use in this request,
+        // otherwise SaveChangesAsync would save a different (empty) context.
         services.AddScoped<ICatalogUnitOfWork>(provider => provider.GetRequiredService<CatalogDbContext>());
         services.AddScoped<ICategoryRepository, CategoryRepository>();
         services.AddScoped<IProductRepository, ProductRepository>();

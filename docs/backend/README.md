@@ -1,0 +1,258 @@
+# Fosol Hat backend: developer guide
+
+Start here if you are new to the backend. It explains how to run it, how the code is organised, and how to add a feature. For the business side (weekly cycle, orders, money flows) read [../architecture.md](../architecture.md).
+
+**Contents**
+1. [Run it on your machine](#1-run-it-on-your-machine)
+2. [The big picture](#2-the-big-picture)
+3. [Inside a module](#3-inside-a-module)
+4. [One request, step by step](#4-one-request-step-by-step)
+5. [Adding a feature](#5-adding-a-feature)
+6. [Errors and error codes](#6-errors-and-error-codes)
+7. [Database and migrations](#7-database-and-migrations)
+8. [Tests](#8-tests)
+9. [Rules the build checks for you](#9-rules-the-build-checks-for-you)
+10. [Code style](#10-code-style)
+11. [Troubleshooting](#11-troubleshooting)
+12. [Module documentation](#12-module-documentation)
+
+---
+
+## 1. Run it on your machine
+
+**You need:** the .NET 10 SDK, Docker Desktop, and Git.
+
+```powershell
+# 1. Start PostgreSQL (from the repo root)
+docker compose up -d
+
+# 2. Restore the EF Core command-line tool (once, from backend/)
+cd backend
+dotnet tool restore
+
+# 3. Build and run the tests
+dotnet build
+dotnet test
+
+# 4. Run the API
+dotnet run --project src/FosolHat.Api --launch-profile http
+```
+
+- The API runs at **http://localhost:5080**.
+- Open **http://localhost:5080/scalar** to see every endpoint and try it in the browser.
+- In Development the API creates or updates the database tables on startup (migrations), so there's no manual database step.
+- PostgreSQL runs in Docker on port **5433** (database `fosolhat`, user `fosolhat`, password `fosolhat_dev`, for local use only). We use 5433 because many machines already have a PostgreSQL on 5432.
+
+## 2. The big picture
+
+The backend is a **modular monolith**:
+- **Monolith:** one ASP.NET Core application, deployed once, with one PostgreSQL database.
+- **Modular:** the code is split into **modules**, one per business area. Each module owns its own tables, in its own database schema.
+
+| Module | Business area | Status |
+|---|---|---|
+| [Identity](../../backend/src/FosolHat.Modules.Identity/README.md) | Login (phone + OTP), users, organizations, roles | Not started |
+| [Catalog](../../backend/src/FosolHat.Modules.Catalog/README.md) | Products and categories | **Done (admin API)** |
+| [Cycles](../../backend/src/FosolHat.Modules.Cycles/README.md) | Weekly order cycles, cut-off times | Not started |
+| [Ordering](../../backend/src/FosolHat.Modules.Ordering/README.md) | Standing orders, weekly orders | Not started |
+| [Supply](../../backend/src/FosolHat.Modules.Supply/README.md) | Hubs, farmers, allocations, harvest | Not started |
+| [Fulfillment](../../backend/src/FosolHat.Modules.Fulfillment/README.md) | Crates, shipments, deliveries | Not started |
+| [Money](../../backend/src/FosolHat.Modules.Money/README.md) | Wallets, ledger, invoices, payouts | Not started |
+| [Notifications](../../backend/src/FosolHat.Modules.Notifications/README.md) | SMS and WhatsApp messages | Not started |
+| [Support](../../backend/src/FosolHat.Modules.Support/README.md) | Complaints | Not started |
+
+**Why modules?** Think of them as departments. Accounts (Money) doesn't open the Orders department's filing cabinet; it asks, or gets a message. In code, that means **a module never reads or writes another module's tables or classes**. A change in one module can't quietly break another.
+
+**Projects in `backend/`:**
+
+```
+backend/
+├── FosolHat.slnx                    # the solution: open this in your IDE
+├── Directory.Build.props            # settings shared by all projects (.NET 10, nullable, warnings = errors)
+├── global.json                      # pins the .NET SDK and the test runner
+├── dotnet-tools.json                # local tools (dotnet-ef)
+├── src/
+│   ├── FosolHat.Api/                # starts the app: Program.cs, error handling, settings
+│   ├── FosolHat.Modules.<Name>/     # one project per module (see table above)
+│   ├── FosolHat.Contracts/          # the few things modules share with each other (events), folder per module
+│   └── FosolHat.SharedKernel/       # tiny shared basics: Entity base class, exception types
+└── tests/
+    ├── FosolHat.ArchitectureTests/  # checks the structure rules (section 9)
+    └── FosolHat.Modules.<Name>.Tests/  # tests for each module
+```
+
+## 3. Inside a module
+
+Every module has the same folders. Each folder has one job:
+
+```
+FosolHat.Modules.Catalog/
+├── Controllers/    HTTP: receive the request, call a service, return the response
+├── Services/       IProductService + ProductService: the steps of each feature (use case)
+├── Repositories/   interfaces only: IProductRepository, ICatalogUnitOfWork
+├── Data/           EF Core: CatalogDbContext, repository implementations, table configurations, Migrations/
+├── Entities/       the business objects and their rules (Product, Category)
+├── Dtos/           the JSON shapes the API sends and receives
+├── CatalogModule.cs   registers all of the above in dependency injection
+└── README.md       what this module does: read it first
+```
+
+A restaurant comparison:
+
+| Folder | Role | Never does |
+|---|---|---|
+| Controllers | **Waiter**: takes the order, brings the result | Cooking (business logic), going to the storeroom (database) |
+| Services | **Manager**: decides the steps for each request | Talks to the database directly; asks the storekeeper |
+| Repositories + Data | **Storekeeper**: fetches and stores things | Business decisions |
+| Entities | **The rulebook**: "an order can't change after cut-off" | Knows nothing about the web or the database |
+
+**Interfaces (SOLID).** Controllers know only `IProductService`, services know only `IProductRepository` and `ICatalogUnitOfWork`, and only `Data/` knows EF Core. That's why a service can be tested with fake repositories (no database), and why the database code can change without touching services.
+
+**Unit of work.** Repositories load and add objects, but don't save. At the end of a use case, the service calls `_unitOfWork.SaveChangesAsync()` once, so all changes are written together in one transaction. The module's DbContext *is* the unit of work.
+
+## 4. One request, step by step
+
+`POST /admin/products/{id}/deactivate`:
+
+```
+1. AdminProductsController.Deactivate(id)
+       → _productService.DeactivateAsync(id)                  (IProductService)
+2. ProductService.DeactivateAsync
+       → _productRepository.GetByIdAsync(id)                  (IProductRepository)
+         not found? → throw NotFoundException("product.not_found")
+3.     → product.Deactivate()                                 (entity changes itself)
+4.     → _unitOfWork.SaveChangesAsync()                       (ICatalogUnitOfWork → one UPDATE)
+5. Controller returns NoContent()                             → HTTP 204
+   If step 2 threw: AppExceptionHandler (FosolHat.Api)        → HTTP 404 JSON error
+```
+
+## 5. Adding a feature
+
+The detailed checklist (with all the pitfalls) is in the `backend-module` skill: [`.claude/skills/backend-module/SKILL.md`](../../.claude/skills/backend-module/SKILL.md). Complete example code for every file type is in its [`references/templates.md`](../../.claude/skills/backend-module/references/templates.md).
+
+Short version. Work inside-out, so each step only needs the previous ones:
+
+1. **Entity**: add the data and a method holding the rule. Break a rule → `throw new BusinessRuleException("order.cutoff_passed", "...")`.
+2. **Entity test**: allowed case + each rejected case.
+3. **DTOs**: request record (with validation attributes) and response record (with `From(entity)`).
+4. **Repository**: add the query method to the interface (`Repositories/`) and implement it (`Data/`).
+5. **Service**: add the method to the interface and the class: load → entity method → save → DTO.
+6. **Service test** with fake repositories (NSubstitute).
+7. **Controller action**: one service call, plus `ProducesResponseType` and `///` comments (they appear in Scalar).
+8. **Register** new classes in `<Module>Module.cs`.
+9. **Migration** if tables changed (section 7).
+10. **Update the module's README.md**: new endpoints, rules, error codes or tables.
+
+**Git:** every feature has its own branch (`feature/<name>`), and changes go into `main` through a pull request. See [CLAUDE.md](../../CLAUDE.md).
+
+## 6. Errors and error codes
+
+Services and entities **throw** these exceptions (from `FosolHat.SharedKernel`). `AppExceptionHandler` in `FosolHat.Api` turns them into JSON responses:
+
+| Exception | HTTP | When |
+|---|---|---|
+| `NotFoundException` | 404 | The record doesn't exist |
+| `BusinessRuleException` | 409 | The request is valid, but a business rule forbids it (cut-off passed, name taken) |
+| `ForbiddenException` | 403 | The user may not do this |
+| *(invalid request body)* | 400 | Automatic, from the validation attributes on request DTOs |
+| *(anything else)* | 500 | A bug; the details are in the server log |
+
+Response body (standard "problem details" format):
+
+```json
+{ "status": 409, "title": "category.name_taken", "detail": "A category named 'Vegetables' already exists." }
+```
+
+- **`title` is the error code**: lower_snake_case, `<entity>.<reason>`. It never changes, so the frontend uses it to show a Bangla or English message.
+- `detail` is for developers and logs.
+
+Each module's README lists its error codes.
+
+## 7. Database and migrations
+
+- **One PostgreSQL database, one schema per module** (`catalog.products`, `ordering.orders`). Table and column names are `snake_case`, automatically.
+- **Each module has its own DbContext and its own migrations**, in `Data/Migrations/`.
+- **IDs** are GUIDs created in C# (`Entity` base class), not by the database.
+
+**Changing tables:**
+
+```powershell
+# from backend/
+dotnet ef migrations add <WhatChanged> `
+  --project src/FosolHat.Modules.<Module> `
+  --startup-project src/FosolHat.Api `
+  --context <Module>DbContext `
+  --output-dir Data/Migrations
+```
+
+Then **open the generated migration and read it**. Check table names, nullable columns, string lengths and decimal precision. The next API start (Development) applies it.
+
+To undo the last migration before it's merged: `dotnet ef migrations remove --project ... --startup-project ... --context ...`.
+
+**Look at the data:**
+
+```powershell
+docker exec -it fosolhat-postgres-1 psql -U fosolhat -d fosolhat
+# \dt catalog.*        list Catalog tables
+# select * from catalog.products;
+```
+
+## 8. Tests
+
+```powershell
+dotnet test            # from backend/: runs everything
+```
+
+| Kind | Where | Needs a database? | Example |
+|---|---|---|---|
+| Architecture tests | `tests/FosolHat.ArchitectureTests` | No | "Controllers don't use the database directly" |
+| Entity tests | `tests/FosolHat.Modules.<Name>.Tests` | No | "Skip after cut-off is not allowed" |
+| Service tests | same project | No (fake repositories with NSubstitute) | "Create with a taken name returns category.name_taken" |
+
+Test names are sentences (`Deactivate_marks_the_product_inactive_and_saves`). A failing test should tell you what broke without opening it.
+
+## 9. Rules the build checks for you
+
+`FosolHat.ArchitectureTests` fail the build if someone breaks the structure:
+
+| Test | Rule |
+|---|---|
+| `Entities_do_not_use_the_database_web_or_services` | Entities are plain C# |
+| `Controllers_do_not_use_the_database_directly` | Controllers use services only (no repositories, no EF Core) |
+| `Services_use_repository_interfaces_not_the_database` | Services and repository interfaces don't touch EF Core or `Data/` |
+| `Dtos_do_not_use_web_or_database_types` | DTOs are plain records |
+| `Modules_do_not_reference_other_modules` | No module uses another module's code |
+| `Contracts_reference_only_the_shared_kernel` / `Shared_kernel_references_no_other_project` | Shared projects stay small and independent |
+
+If one fails, **move the code to the right layer**; don't change the test.
+
+## 10. Code style
+
+The main rule: **a developer with about 2 years of experience must be able to read the code.**
+
+- Constructor injection into `private readonly` fields, block bodies `{ }`, and `if` statements instead of clever one-liners.
+- Full names: `productRepository`, `cancellationToken`.
+- Interfaces for services, repositories, units of work and external providers (bKash, SMS). Not for entities or DTOs.
+- No MediatR, AutoMapper or generic repositories.
+- Always pass `CancellationToken` through, and get the time from the injected `TimeProvider`, never `DateTime.Now`.
+- Warnings are errors: the build fails on any compiler warning.
+
+**Comments:**
+- Use `///` comments on controller actions, service and repository interfaces, DTOs and entities. They appear in IntelliSense and in Scalar, so write them for the person calling the code.
+- Use `//` comments only where a reader would ask "why?": a workaround, a hidden rule, a surprising choice. Don't repeat what the code already says.
+
+## 11. Troubleshooting
+
+| Problem | Cause and fix |
+|---|---|
+| `password authentication failed for user "fosolhat"` | The API is talking to a different PostgreSQL. Check that the connection string in `appsettings.Development.json` uses port **5433** and that `docker compose up -d` is running. |
+| API starts on port 5000 in `Production` | You ran it without the launch profile. Use `--launch-profile http`. |
+| `Unable to connect` on startup | Docker Desktop isn't running, or the container stopped: `docker compose up -d`. |
+| `dotnet ef` not found | Run `dotnet tool restore` in `backend/`. |
+| An NU1202 error when adding an EF package | You picked an 11.x version, which needs .NET 11. Use the **10.x** versions. |
+| A 500 error when sending a request with validation attributes | Don't write `[property: Range(...)]` on record parameters; write `[Range(...)]`. |
+| Bangla text looks like `à¦Ÿà¦®` in PowerShell | Usually just the console's display encoding, not the data. Check in Scalar or the browser. |
+
+## 12. Module documentation
+
+Every module has a `README.md` next to its code, linked in the table in section 2. Read it before changing a module, and update it in the same pull request when you change endpoints, rules, error codes or tables.

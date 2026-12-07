@@ -53,6 +53,10 @@ using FosolHat.SharedKernel;
 
 namespace FosolHat.Modules.Catalog.Entities;
 
+/// <summary>
+/// Something Fosol Hat can sell (e.g. Tomato, sold per Kg). This is the master record only:
+/// the price changes every week and will live in a price list per cycle, not here.
+/// </summary>
 public class Product : Entity
 {
     // Needed by EF Core to load products from the database.
@@ -104,6 +108,7 @@ public class Product : Entity
 ```csharp
 namespace FosolHat.Modules.Catalog.Entities;
 
+/// <summary>How a product is sold and counted in orders. Stored and sent as text ("Kg").</summary>
 public enum ProductUnit
 {
     Kg,
@@ -124,6 +129,13 @@ using FosolHat.Modules.Catalog.Entities;
 
 namespace FosolHat.Modules.Catalog.Dtos;
 
+/// <summary>A product as returned by the API.</summary>
+/// <param name="Id">Product id.</param>
+/// <param name="NameBn">Name in Bangla, e.g. "টমেটো".</param>
+/// <param name="NameEn">Name in English, e.g. "Tomato".</param>
+/// <param name="CategoryId">The category this product belongs to.</param>
+/// <param name="Unit">How it is sold: Kg, Piece or Dozen.</param>
+/// <param name="IsActive">False when hidden from buyers.</param>
 public record ProductDto(
     Guid Id,
     string NameBn,
@@ -144,11 +156,16 @@ public record ProductDto(
     }
 }
 
-// Used for both create and update.
+/// <summary>Body for creating or updating a product.</summary>
+/// <param name="NameBn">Name in Bangla, 1 to 150 characters.</param>
+/// <param name="NameEn">Name in English, 1 to 150 characters.</param>
+/// <param name="CategoryId">An existing category.</param>
+/// <param name="Unit">Kg, Piece or Dozen.</param>
 public record SaveProductRequest(
     [Required, StringLength(150)] string NameBn,
     [Required, StringLength(150)] string NameEn,
     Guid CategoryId,
+    // Without this, a number like 7 would be accepted as a unit even though no such unit exists.
     [EnumDataType(typeof(ProductUnit))] ProductUnit Unit);
 ```
 
@@ -163,12 +180,18 @@ using FosolHat.Modules.Catalog.Entities;
 
 namespace FosolHat.Modules.Catalog.Repositories;
 
+/// <summary>
+/// Loads and adds products. Does not save: call <see cref="ICatalogUnitOfWork.SaveChangesAsync"/> afterwards.
+/// </summary>
 public interface IProductRepository
 {
+    /// <summary>Read-only list (changes to these objects are NOT saved), ordered by English name.</summary>
     Task<List<Product>> ListAsync(Guid? categoryId, bool includeInactive, CancellationToken cancellationToken);
 
+    /// <summary>The product, tracked so that changes to it are saved by the unit of work. Null if it does not exist.</summary>
     Task<Product?> GetByIdAsync(Guid productId, CancellationToken cancellationToken);
 
+    /// <summary>Marks a new product to be inserted on the next save.</summary>
     void Add(Product product);
 }
 ```
@@ -180,17 +203,27 @@ using FosolHat.Modules.Catalog.Entities;
 
 namespace FosolHat.Modules.Catalog.Repositories;
 
+/// <summary>
+/// Loads and adds categories. Does not save: call <see cref="ICatalogUnitOfWork.SaveChangesAsync"/> afterwards.
+/// </summary>
 public interface ICategoryRepository
 {
+    /// <summary>Read-only list (changes to these objects are NOT saved), ordered by sort order and English name.</summary>
     Task<List<Category>> ListAsync(CancellationToken cancellationToken);
 
+    /// <summary>The category, tracked so that changes to it are saved by the unit of work. Null if it does not exist.</summary>
     Task<Category?> GetByIdAsync(Guid categoryId, CancellationToken cancellationToken);
 
+    /// <summary>True if a category with this id exists. Cheaper than loading it.</summary>
     Task<bool> ExistsAsync(Guid categoryId, CancellationToken cancellationToken);
 
-    // True if another category already uses this English name (case-insensitive).
+    /// <summary>
+    /// True if another category already uses this English name (case-insensitive, surrounding spaces ignored).
+    /// Pass <paramref name="exceptCategoryId"/> when updating, so a category does not clash with itself.
+    /// </summary>
     Task<bool> NameExistsAsync(string nameEn, Guid? exceptCategoryId, CancellationToken cancellationToken);
 
+    /// <summary>Marks a new category to be inserted on the next save.</summary>
     void Add(Category category);
 }
 ```
@@ -200,9 +233,13 @@ public interface ICategoryRepository
 ```csharp
 namespace FosolHat.Modules.Catalog.Repositories;
 
-// Saves all changes made through the Catalog repositories in one database transaction.
+/// <summary>
+/// Saves every change made through the Catalog repositories in one database transaction.
+/// Services call it once, at the end of a use case. Implemented by <c>CatalogDbContext</c>.
+/// </summary>
 public interface ICatalogUnitOfWork
 {
+    /// <summary>Writes all pending inserts and updates. Returns the number of rows written.</summary>
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }
 ```
@@ -218,18 +255,28 @@ using FosolHat.Modules.Catalog.Dtos;
 
 namespace FosolHat.Modules.Catalog.Services;
 
+/// <summary>
+/// Use cases for the product master list. Called by controllers (and later by background jobs).
+/// Throws <see cref="FosolHat.SharedKernel.NotFoundException"/> when a product or category does not exist.
+/// </summary>
 public interface IProductService
 {
+    /// <summary>Products ordered by English name, optionally filtered by category. Inactive products only when asked.</summary>
     Task<List<ProductDto>> GetAllAsync(Guid? categoryId, bool includeInactive, CancellationToken cancellationToken);
 
+    /// <summary>One product, active or not.</summary>
     Task<ProductDto> GetAsync(Guid productId, CancellationToken cancellationToken);
 
+    /// <summary>Creates an active product in an existing category.</summary>
     Task<ProductDto> CreateAsync(SaveProductRequest request, CancellationToken cancellationToken);
 
+    /// <summary>Changes names, category and unit. The new category must exist.</summary>
     Task<ProductDto> UpdateAsync(Guid productId, SaveProductRequest request, CancellationToken cancellationToken);
 
+    /// <summary>Hides the product from buyers. Safe to call on an already inactive product.</summary>
     Task DeactivateAsync(Guid productId, CancellationToken cancellationToken);
 
+    /// <summary>Makes the product available again. Safe to call on an already active product.</summary>
     Task ActivateAsync(Guid productId, CancellationToken cancellationToken);
 }
 ```
@@ -403,6 +450,7 @@ public class ProductRepository : IProductRepository
 
     public async Task<List<Product>> ListAsync(Guid? categoryId, bool includeInactive, CancellationToken cancellationToken)
     {
+        // AsNoTracking: this list is read-only, so EF Core doesn't need to watch it for changes (faster).
         var query = _db.Products.AsNoTracking();
 
         if (categoryId != null)
@@ -420,6 +468,7 @@ public class ProductRepository : IProductRepository
 
     public async Task<Product?> GetByIdAsync(Guid productId, CancellationToken cancellationToken)
     {
+        // Tracked on purpose (no AsNoTracking): services change this product and then save it.
         return await _db.Products.FirstOrDefaultAsync(p => p.Id == productId, cancellationToken);
     }
 
@@ -471,6 +520,8 @@ public class CategoryRepository : ICategoryRepository
     {
         var name = nameEn.Trim().ToLower();
 
+        // When exceptCategoryId is null (creating), EF Core turns "c.Id != null" into "always true",
+        // so every category is compared. When updating, the category being edited is skipped.
         return await _db.Categories.AnyAsync(
             c => c.NameEn.ToLower() == name && c.Id != exceptCategoryId,
             cancellationToken);
@@ -531,6 +582,10 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace FosolHat.Modules.Catalog.Controllers;
 
+/// <summary>
+/// Admin endpoints for the product master list (what Fosol Hat can sell).
+/// Weekly prices are not here; they will belong to price lists per cycle.
+/// </summary>
 [ApiController]
 [Route("admin/products")]
 public class AdminProductsController : ControllerBase
@@ -542,6 +597,10 @@ public class AdminProductsController : ControllerBase
         _productService = productService;
     }
 
+    /// <summary>Lists products, ordered by English name.</summary>
+    /// <param name="categoryId">Only products in this category. Leave empty for all categories.</param>
+    /// <param name="includeInactive">Also return deactivated products. Default: false.</param>
+    /// <param name="cancellationToken">Cancelled when the caller disconnects.</param>
     [HttpGet]
     [ProducesResponseType<List<ProductDto>>(StatusCodes.Status200OK)]
     public async Task<ActionResult<List<ProductDto>>> GetAll(
@@ -553,6 +612,8 @@ public class AdminProductsController : ControllerBase
         return Ok(products);
     }
 
+    /// <summary>Gets one product, active or not.</summary>
+    /// <response code="404">`product.not_found`: no product with this id.</response>
     [HttpGet("{productId:guid}")]
     [ProducesResponseType<ProductDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -562,6 +623,10 @@ public class AdminProductsController : ControllerBase
         return Ok(product);
     }
 
+    /// <summary>Creates a product. New products are active.</summary>
+    /// <response code="201">Created. The Location header points to the new product.</response>
+    /// <response code="400">A name is missing or too long, or the unit is not Kg, Piece or Dozen.</response>
+    /// <response code="404">`category.not_found`: the category does not exist.</response>
     [HttpPost]
     [ProducesResponseType<ProductDto>(StatusCodes.Status201Created)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -572,6 +637,9 @@ public class AdminProductsController : ControllerBase
         return CreatedAtAction(nameof(Get), new { productId = product.Id }, product);
     }
 
+    /// <summary>Changes a product's names, category or unit.</summary>
+    /// <response code="400">A name is missing or too long, or the unit is not Kg, Piece or Dozen.</response>
+    /// <response code="404">`product.not_found` or `category.not_found`.</response>
     [HttpPut("{productId:guid}")]
     [ProducesResponseType<ProductDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
@@ -582,6 +650,8 @@ public class AdminProductsController : ControllerBase
         return Ok(product);
     }
 
+    /// <summary>Hides a product from buyers. Products are never deleted, because old orders still point to them.</summary>
+    /// <response code="404">`product.not_found`: no product with this id.</response>
     [HttpPost("{productId:guid}/deactivate")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -591,6 +661,8 @@ public class AdminProductsController : ControllerBase
         return NoContent();
     }
 
+    /// <summary>Makes a deactivated product available again.</summary>
+    /// <response code="404">`product.not_found`: no product with this id.</response>
     [HttpPost("{productId:guid}/activate")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
@@ -628,6 +700,8 @@ public static class CatalogModule
                 npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", CatalogDbContext.Schema))
             .UseSnakeCaseNamingConvention());
 
+        // The unit of work must be the SAME DbContext instance the repositories use in this request,
+        // otherwise SaveChangesAsync would save a different (empty) context.
         services.AddScoped<ICatalogUnitOfWork>(provider => provider.GetRequiredService<CatalogDbContext>());
         services.AddScoped<ICategoryRepository, CategoryRepository>();
         services.AddScoped<IProductRepository, ProductRepository>();

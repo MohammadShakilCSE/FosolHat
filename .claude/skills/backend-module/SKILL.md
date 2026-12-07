@@ -74,6 +74,10 @@ Follow this order. Each step only needs the previous ones.
 7. **Controller:** add an action that calls the service interface, plus `ProducesResponseType` for each possible status.
 8. **Register** new interfaces in `<Module>Module.cs`, e.g. `services.AddScoped<IProductRepository, ProductRepository>();` and `services.AddScoped<IProductService, ProductService>();`.
 9. **Migration**, if tables changed (see "Finish").
+10. **Document it:**
+    - Add `///` summaries to new controller actions (including a `<response code="...">` line per error code), interface methods, DTOs and entities. They appear in IntelliSense and in Scalar.
+    - Update the module's `README.md` (entities and rules, API table, error codes, database, files).
+    - If the module was "not started", replace its planned README with real documentation, following the Catalog README, and update the status table in `docs/backend/README.md`.
 
 ## A module's first database tables
 
@@ -93,7 +97,9 @@ A brand new module (not one of the nine) also needs: its project added to `modul
 - Use `if (x == null) throw new NotFoundException(...)` instead of `?? throw` chains or clever LINQ.
 - Choose full, plain names: `productRepository`, `cancellationToken`, `existingLine`.
 - Interfaces are for the boundaries above: services, repositories, unit of work, and external providers (bKash, SMS, …). Don't add interfaces for entities, DTOs or configurations. Don't add base classes, MediatR, AutoMapper or "helpers" unless a real problem needs them.
-- Write a comment only where a junior would ask "why?".
+- Comments come in two kinds:
+  - `///` documentation, on the public surface listed in step 10 of "Adding a feature". Write it for the person calling the code.
+  - `//` comments, only where a junior would ask "why?": a hidden rule, a workaround, a surprising choice. Never restate what the code says.
 
 ## Things that break silently if done wrong
 

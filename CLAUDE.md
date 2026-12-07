@@ -1,6 +1,12 @@
 # Fosol Hat
 
-Architecture: [docs/architecture.md](docs/architecture.md). Backend code style and structure: the `backend-module` skill.
+Architecture: [docs/architecture.md](docs/architecture.md). Backend developer guide: [docs/backend/README.md](docs/backend/README.md). Backend code style and structure: the `backend-module` skill.
+
+## Documentation
+
+- Every backend module has a `README.md` next to its code (`backend/src/FosolHat.Modules.<Name>/README.md`). When a change adds or changes endpoints, business rules, error codes or tables, update that README in the same pull request.
+- When building a module that is still "not started", replace its planned README with real documentation, following the Catalog README as the model, and update the status table in `docs/backend/README.md`.
+- Write `///` comments on controller actions, service and repository interfaces, DTOs and entities (they appear in IntelliSense and the Scalar API docs). Use `//` comments only where a reader would ask "why?".
 
 ## Git workflow
 
