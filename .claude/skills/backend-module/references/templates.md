@@ -1,6 +1,6 @@
 # Reference code
 
-A complete, working example: the `Order` entity in the `Ordering` module, with the "change a line" and "skip this week" features. It compiled, its tests passed, and it was tried against the running API. Copy the shape and rename `Ordering`/`Order`/`orders` for your module. The business rules here are examples; take the real ones from `docs/architecture.md`.
+Sections 1-11 are the real Catalog module (products and categories), tested against PostgreSQL through the running API. Section 12 is an `Order` example showing what Catalog does not need: an entity with real business rules, child rows, and tests for those rules. Copy the shape and rename for your module.
 
 Already in the repo and used below:
 - `FosolHat.SharedKernel.Entity`: base class that gives every entity a `Guid Id`.
@@ -8,21 +8,23 @@ Already in the repo and used below:
 
 ## Contents
 1. Module project file
-2. Entity with business rules
-3. Child entity
-4. DTOs
-5. Service
-6. DbContext
-7. Table configuration
-8. Controller
-9. Module registration
-10. Entity tests
+2. Entities
+3. DTOs
+4. Repository interfaces and unit of work
+5. Service interface and service
+6. DbContext (also the unit of work)
+7. Repository implementations
+8. Table configuration
+9. Controller
+10. Module registration
+11. Tests: entities and services
+12. Entity with business rules and child rows (Order example)
 
 ## 1. Module project file
 
 Add the two EF packages the first time a module needs a database. Use the 10.x versions (11.x needs .NET 11).
 
-`backend/src/FosolHat.Modules.Ordering/FosolHat.Modules.Ordering.csproj`
+`backend/src/FosolHat.Modules.Catalog/FosolHat.Modules.Catalog.csproj`
 
 ```xml
 <Project Sdk="Microsoft.NET.Sdk">
@@ -40,7 +42,751 @@ Add the two EF packages the first time a module needs a database. Use the 10.x v
 </Project>
 ```
 
-## 2. Entity with business rules
+## 2. Entities
+
+Private setters; change data only through methods. Private parameterless constructor for EF Core. Products are deactivated, never deleted.
+
+`backend/src/FosolHat.Modules.Catalog/Entities/Product.cs`
+
+```csharp
+using FosolHat.SharedKernel;
+
+namespace FosolHat.Modules.Catalog.Entities;
+
+public class Product : Entity
+{
+    // Needed by EF Core to load products from the database.
+    private Product()
+    {
+        NameBn = string.Empty;
+        NameEn = string.Empty;
+    }
+
+    public Product(string nameBn, string nameEn, Guid categoryId, ProductUnit unit)
+    {
+        NameBn = nameBn.Trim();
+        NameEn = nameEn.Trim();
+        CategoryId = categoryId;
+        Unit = unit;
+        IsActive = true;
+    }
+
+    public string NameBn { get; private set; }
+    public string NameEn { get; private set; }
+    public Guid CategoryId { get; private set; }
+    public ProductUnit Unit { get; private set; }
+
+    // Products are never deleted, because old orders still point to them. Inactive products are hidden from buyers.
+    public bool IsActive { get; private set; }
+
+    public void Update(string nameBn, string nameEn, Guid categoryId, ProductUnit unit)
+    {
+        NameBn = nameBn.Trim();
+        NameEn = nameEn.Trim();
+        CategoryId = categoryId;
+        Unit = unit;
+    }
+
+    public void Deactivate()
+    {
+        IsActive = false;
+    }
+
+    public void Activate()
+    {
+        IsActive = true;
+    }
+}
+```
+
+`backend/src/FosolHat.Modules.Catalog/Entities/ProductUnit.cs`
+
+```csharp
+namespace FosolHat.Modules.Catalog.Entities;
+
+public enum ProductUnit
+{
+    Kg,
+    Piece,
+    Dozen,
+}
+```
+
+## 3. DTOs
+
+Response DTO with a static From(entity). One Save...Request for both create and update. Validation attributes on the record parameters, without `[property: ...]`. Enums travel as text ("Kg") thanks to the JsonStringEnumConverter in Program.cs; add [EnumDataType] so numbers like 7 are rejected.
+
+`backend/src/FosolHat.Modules.Catalog/Dtos/ProductDtos.cs`
+
+```csharp
+using System.ComponentModel.DataAnnotations;
+using FosolHat.Modules.Catalog.Entities;
+
+namespace FosolHat.Modules.Catalog.Dtos;
+
+public record ProductDto(
+    Guid Id,
+    string NameBn,
+    string NameEn,
+    Guid CategoryId,
+    ProductUnit Unit,
+    bool IsActive)
+{
+    public static ProductDto From(Product product)
+    {
+        return new ProductDto(
+            product.Id,
+            product.NameBn,
+            product.NameEn,
+            product.CategoryId,
+            product.Unit,
+            product.IsActive);
+    }
+}
+
+// Used for both create and update.
+public record SaveProductRequest(
+    [Required, StringLength(150)] string NameBn,
+    [Required, StringLength(150)] string NameEn,
+    Guid CategoryId,
+    [EnumDataType(typeof(ProductUnit))] ProductUnit Unit);
+```
+
+## 4. Repository interfaces and unit of work
+
+Interfaces live in Repositories/. One repository per main entity, with only the methods services actually need; no IQueryable and no generic base. One unit-of-work interface per module.
+
+`backend/src/FosolHat.Modules.Catalog/Repositories/IProductRepository.cs`
+
+```csharp
+using FosolHat.Modules.Catalog.Entities;
+
+namespace FosolHat.Modules.Catalog.Repositories;
+
+public interface IProductRepository
+{
+    Task<List<Product>> ListAsync(Guid? categoryId, bool includeInactive, CancellationToken cancellationToken);
+
+    Task<Product?> GetByIdAsync(Guid productId, CancellationToken cancellationToken);
+
+    void Add(Product product);
+}
+```
+
+`backend/src/FosolHat.Modules.Catalog/Repositories/ICategoryRepository.cs`
+
+```csharp
+using FosolHat.Modules.Catalog.Entities;
+
+namespace FosolHat.Modules.Catalog.Repositories;
+
+public interface ICategoryRepository
+{
+    Task<List<Category>> ListAsync(CancellationToken cancellationToken);
+
+    Task<Category?> GetByIdAsync(Guid categoryId, CancellationToken cancellationToken);
+
+    Task<bool> ExistsAsync(Guid categoryId, CancellationToken cancellationToken);
+
+    // True if another category already uses this English name (case-insensitive).
+    Task<bool> NameExistsAsync(string nameEn, Guid? exceptCategoryId, CancellationToken cancellationToken);
+
+    void Add(Category category);
+}
+```
+
+`backend/src/FosolHat.Modules.Catalog/Repositories/ICatalogUnitOfWork.cs`
+
+```csharp
+namespace FosolHat.Modules.Catalog.Repositories;
+
+// Saves all changes made through the Catalog repositories in one database transaction.
+public interface ICatalogUnitOfWork
+{
+    Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
+}
+```
+
+## 5. Service interface and service
+
+One service per main entity. Depends only on repository and unit-of-work interfaces, never on the DbContext. Each method: load -> entity method -> SaveChangesAsync -> DTO. Throw NotFoundException for missing records and BusinessRuleException for broken rules.
+
+`backend/src/FosolHat.Modules.Catalog/Services/IProductService.cs`
+
+```csharp
+using FosolHat.Modules.Catalog.Dtos;
+
+namespace FosolHat.Modules.Catalog.Services;
+
+public interface IProductService
+{
+    Task<List<ProductDto>> GetAllAsync(Guid? categoryId, bool includeInactive, CancellationToken cancellationToken);
+
+    Task<ProductDto> GetAsync(Guid productId, CancellationToken cancellationToken);
+
+    Task<ProductDto> CreateAsync(SaveProductRequest request, CancellationToken cancellationToken);
+
+    Task<ProductDto> UpdateAsync(Guid productId, SaveProductRequest request, CancellationToken cancellationToken);
+
+    Task DeactivateAsync(Guid productId, CancellationToken cancellationToken);
+
+    Task ActivateAsync(Guid productId, CancellationToken cancellationToken);
+}
+```
+
+`backend/src/FosolHat.Modules.Catalog/Services/ProductService.cs`
+
+```csharp
+using FosolHat.Modules.Catalog.Dtos;
+using FosolHat.Modules.Catalog.Entities;
+using FosolHat.Modules.Catalog.Repositories;
+using FosolHat.SharedKernel;
+
+namespace FosolHat.Modules.Catalog.Services;
+
+public class ProductService : IProductService
+{
+    private readonly IProductRepository _productRepository;
+    private readonly ICategoryRepository _categoryRepository;
+    private readonly ICatalogUnitOfWork _unitOfWork;
+
+    public ProductService(
+        IProductRepository productRepository,
+        ICategoryRepository categoryRepository,
+        ICatalogUnitOfWork unitOfWork)
+    {
+        _productRepository = productRepository;
+        _categoryRepository = categoryRepository;
+        _unitOfWork = unitOfWork;
+    }
+
+    public async Task<List<ProductDto>> GetAllAsync(Guid? categoryId, bool includeInactive, CancellationToken cancellationToken)
+    {
+        var products = await _productRepository.ListAsync(categoryId, includeInactive, cancellationToken);
+        return products.Select(ProductDto.From).ToList();
+    }
+
+    public async Task<ProductDto> GetAsync(Guid productId, CancellationToken cancellationToken)
+    {
+        var product = await LoadProductAsync(productId, cancellationToken);
+        return ProductDto.From(product);
+    }
+
+    public async Task<ProductDto> CreateAsync(SaveProductRequest request, CancellationToken cancellationToken)
+    {
+        await EnsureCategoryExistsAsync(request.CategoryId, cancellationToken);
+
+        var product = new Product(request.NameBn, request.NameEn, request.CategoryId, request.Unit);
+
+        _productRepository.Add(product);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return ProductDto.From(product);
+    }
+
+    public async Task<ProductDto> UpdateAsync(Guid productId, SaveProductRequest request, CancellationToken cancellationToken)
+    {
+        var product = await LoadProductAsync(productId, cancellationToken);
+        await EnsureCategoryExistsAsync(request.CategoryId, cancellationToken);
+
+        product.Update(request.NameBn, request.NameEn, request.CategoryId, request.Unit);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return ProductDto.From(product);
+    }
+
+    public async Task DeactivateAsync(Guid productId, CancellationToken cancellationToken)
+    {
+        var product = await LoadProductAsync(productId, cancellationToken);
+
+        product.Deactivate();
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task ActivateAsync(Guid productId, CancellationToken cancellationToken)
+    {
+        var product = await LoadProductAsync(productId, cancellationToken);
+
+        product.Activate();
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    private async Task<Product> LoadProductAsync(Guid productId, CancellationToken cancellationToken)
+    {
+        var product = await _productRepository.GetByIdAsync(productId, cancellationToken);
+
+        if (product == null)
+        {
+            throw new NotFoundException("product.not_found", $"Product {productId} was not found.");
+        }
+
+        return product;
+    }
+
+    private async Task EnsureCategoryExistsAsync(Guid categoryId, CancellationToken cancellationToken)
+    {
+        var categoryExists = await _categoryRepository.ExistsAsync(categoryId, cancellationToken);
+
+        if (!categoryExists)
+        {
+            throw new NotFoundException("category.not_found", $"Category {categoryId} was not found.");
+        }
+    }
+}
+```
+
+## 6. DbContext (also the unit of work)
+
+One per module, own schema. It implements the module's unit-of-work interface. Keep the ValueGeneratedNever loop.
+
+`backend/src/FosolHat.Modules.Catalog/Data/CatalogDbContext.cs`
+
+```csharp
+using FosolHat.Modules.Catalog.Entities;
+using FosolHat.Modules.Catalog.Repositories;
+using FosolHat.SharedKernel;
+using Microsoft.EntityFrameworkCore;
+
+namespace FosolHat.Modules.Catalog.Data;
+
+// The DbContext is also the unit of work: DbContext.SaveChangesAsync implements ICatalogUnitOfWork.
+public class CatalogDbContext : DbContext, ICatalogUnitOfWork
+{
+    public const string Schema = "catalog";
+
+    public CatalogDbContext(DbContextOptions<CatalogDbContext> options) : base(options)
+    {
+    }
+
+    public DbSet<Category> Categories => Set<Category>();
+    public DbSet<Product> Products => Set<Product>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.HasDefaultSchema(Schema);
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(CatalogDbContext).Assembly);
+
+        // Our ids are created in C# (Guid v7), not by the database.
+        // Without this, EF Core may think a new child row already exists and try to UPDATE it.
+        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
+        {
+            if (entityType.ClrType.IsAssignableTo(typeof(Entity)))
+            {
+                modelBuilder.Entity(entityType.ClrType).Property(nameof(Entity.Id)).ValueGeneratedNever();
+            }
+        }
+    }
+}
+```
+
+## 7. Repository implementations
+
+EF Core code lives only here. Read lists with AsNoTracking(); GetByIdAsync stays tracked so changes are saved.
+
+`backend/src/FosolHat.Modules.Catalog/Data/ProductRepository.cs`
+
+```csharp
+using FosolHat.Modules.Catalog.Entities;
+using FosolHat.Modules.Catalog.Repositories;
+using Microsoft.EntityFrameworkCore;
+
+namespace FosolHat.Modules.Catalog.Data;
+
+public class ProductRepository : IProductRepository
+{
+    private readonly CatalogDbContext _db;
+
+    public ProductRepository(CatalogDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<List<Product>> ListAsync(Guid? categoryId, bool includeInactive, CancellationToken cancellationToken)
+    {
+        var query = _db.Products.AsNoTracking();
+
+        if (categoryId != null)
+        {
+            query = query.Where(p => p.CategoryId == categoryId);
+        }
+
+        if (!includeInactive)
+        {
+            query = query.Where(p => p.IsActive);
+        }
+
+        return await query.OrderBy(p => p.NameEn).ToListAsync(cancellationToken);
+    }
+
+    public async Task<Product?> GetByIdAsync(Guid productId, CancellationToken cancellationToken)
+    {
+        return await _db.Products.FirstOrDefaultAsync(p => p.Id == productId, cancellationToken);
+    }
+
+    public void Add(Product product)
+    {
+        _db.Products.Add(product);
+    }
+}
+```
+
+`backend/src/FosolHat.Modules.Catalog/Data/CategoryRepository.cs`
+
+```csharp
+using FosolHat.Modules.Catalog.Entities;
+using FosolHat.Modules.Catalog.Repositories;
+using Microsoft.EntityFrameworkCore;
+
+namespace FosolHat.Modules.Catalog.Data;
+
+public class CategoryRepository : ICategoryRepository
+{
+    private readonly CatalogDbContext _db;
+
+    public CategoryRepository(CatalogDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<List<Category>> ListAsync(CancellationToken cancellationToken)
+    {
+        return await _db.Categories
+            .AsNoTracking()
+            .OrderBy(c => c.SortOrder)
+            .ThenBy(c => c.NameEn)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<Category?> GetByIdAsync(Guid categoryId, CancellationToken cancellationToken)
+    {
+        return await _db.Categories.FirstOrDefaultAsync(c => c.Id == categoryId, cancellationToken);
+    }
+
+    public async Task<bool> ExistsAsync(Guid categoryId, CancellationToken cancellationToken)
+    {
+        return await _db.Categories.AnyAsync(c => c.Id == categoryId, cancellationToken);
+    }
+
+    public async Task<bool> NameExistsAsync(string nameEn, Guid? exceptCategoryId, CancellationToken cancellationToken)
+    {
+        var name = nameEn.Trim().ToLower();
+
+        return await _db.Categories.AnyAsync(
+            c => c.NameEn.ToLower() == name && c.Id != exceptCategoryId,
+            cancellationToken);
+    }
+
+    public void Add(Category category)
+    {
+        _db.Categories.Add(category);
+    }
+}
+```
+
+## 8. Table configuration
+
+Explicit plural snake_case table names, max lengths, enums as strings, required foreign keys.
+
+`backend/src/FosolHat.Modules.Catalog/Data/ProductConfiguration.cs`
+
+```csharp
+using FosolHat.Modules.Catalog.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace FosolHat.Modules.Catalog.Data;
+
+public class ProductConfiguration : IEntityTypeConfiguration<Product>
+{
+    public void Configure(EntityTypeBuilder<Product> builder)
+    {
+        builder.ToTable("products");
+        builder.HasKey(p => p.Id);
+
+        builder.Property(p => p.NameBn).HasMaxLength(150);
+        builder.Property(p => p.NameEn).HasMaxLength(150);
+        builder.Property(p => p.Unit).HasConversion<string>().HasMaxLength(20);
+
+        // A category that still has products cannot be deleted.
+        builder.HasOne<Category>()
+            .WithMany()
+            .HasForeignKey(p => p.CategoryId)
+            .IsRequired()
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+```
+
+## 9. Controller
+
+Depends on the service interface. One service call per action; return Ok / CreatedAtAction / NoContent. List every status code the action can return.
+
+`backend/src/FosolHat.Modules.Catalog/Controllers/AdminProductsController.cs`
+
+```csharp
+using FosolHat.Modules.Catalog.Dtos;
+using FosolHat.Modules.Catalog.Services;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+
+namespace FosolHat.Modules.Catalog.Controllers;
+
+[ApiController]
+[Route("admin/products")]
+public class AdminProductsController : ControllerBase
+{
+    private readonly IProductService _productService;
+
+    public AdminProductsController(IProductService productService)
+    {
+        _productService = productService;
+    }
+
+    [HttpGet]
+    [ProducesResponseType<List<ProductDto>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<List<ProductDto>>> GetAll(
+        [FromQuery] Guid? categoryId,
+        [FromQuery] bool includeInactive,
+        CancellationToken cancellationToken)
+    {
+        var products = await _productService.GetAllAsync(categoryId, includeInactive, cancellationToken);
+        return Ok(products);
+    }
+
+    [HttpGet("{productId:guid}")]
+    [ProducesResponseType<ProductDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ProductDto>> Get(Guid productId, CancellationToken cancellationToken)
+    {
+        var product = await _productService.GetAsync(productId, cancellationToken);
+        return Ok(product);
+    }
+
+    [HttpPost]
+    [ProducesResponseType<ProductDto>(StatusCodes.Status201Created)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ProductDto>> Create(SaveProductRequest request, CancellationToken cancellationToken)
+    {
+        var product = await _productService.CreateAsync(request, cancellationToken);
+        return CreatedAtAction(nameof(Get), new { productId = product.Id }, product);
+    }
+
+    [HttpPut("{productId:guid}")]
+    [ProducesResponseType<ProductDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ProductDto>> Update(Guid productId, SaveProductRequest request, CancellationToken cancellationToken)
+    {
+        var product = await _productService.UpdateAsync(productId, request, cancellationToken);
+        return Ok(product);
+    }
+
+    [HttpPost("{productId:guid}/deactivate")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Deactivate(Guid productId, CancellationToken cancellationToken)
+    {
+        await _productService.DeactivateAsync(productId, cancellationToken);
+        return NoContent();
+    }
+
+    [HttpPost("{productId:guid}/activate")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> Activate(Guid productId, CancellationToken cancellationToken)
+    {
+        await _productService.ActivateAsync(productId, cancellationToken);
+        return NoContent();
+    }
+}
+```
+
+## 10. Module registration
+
+Register the DbContext, the unit of work (same DbContext instance), repositories and services, each against its interface.
+
+`backend/src/FosolHat.Modules.Catalog/CatalogModule.cs`
+
+```csharp
+using FosolHat.Modules.Catalog.Data;
+using FosolHat.Modules.Catalog.Repositories;
+using FosolHat.Modules.Catalog.Services;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace FosolHat.Modules.Catalog;
+
+public static class CatalogModule
+{
+    public static IServiceCollection AddCatalogModule(this IServiceCollection services, IConfiguration configuration)
+    {
+        services.AddDbContext<CatalogDbContext>(options => options
+            .UseNpgsql(
+                configuration.GetConnectionString("Database"),
+                npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", CatalogDbContext.Schema))
+            .UseSnakeCaseNamingConvention());
+
+        services.AddScoped<ICatalogUnitOfWork>(provider => provider.GetRequiredService<CatalogDbContext>());
+        services.AddScoped<ICategoryRepository, CategoryRepository>();
+        services.AddScoped<IProductRepository, ProductRepository>();
+
+        services.AddScoped<ICategoryService, CategoryService>();
+        services.AddScoped<IProductService, ProductService>();
+
+        return services;
+    }
+}
+```
+
+## 11. Tests: entities and services
+
+Entity tests need nothing. Service tests replace repositories with NSubstitute fakes, so they run without a database.
+
+`backend/tests/FosolHat.Modules.Catalog.Tests/FosolHat.Modules.Catalog.Tests.csproj`
+
+```xml
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\FosolHat.Modules.Catalog\FosolHat.Modules.Catalog.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="NSubstitute" Version="6.2.0" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
+    <PackageReference Include="xunit.v3" Version="4.0.4" />
+  </ItemGroup>
+</Project>
+```
+
+`backend/tests/FosolHat.Modules.Catalog.Tests/ProductTests.cs`
+
+```csharp
+using FosolHat.Modules.Catalog.Entities;
+using Xunit;
+
+namespace FosolHat.Modules.Catalog.Tests;
+
+public class ProductTests
+{
+    private static Product CreateProduct()
+    {
+        return new Product(" টমেটো ", " Tomato ", Guid.NewGuid(), ProductUnit.Kg);
+    }
+
+    [Fact]
+    public void New_product_is_active_and_names_are_trimmed()
+    {
+        var product = CreateProduct();
+
+        Assert.True(product.IsActive);
+        Assert.Equal("টমেটো", product.NameBn);
+        Assert.Equal("Tomato", product.NameEn);
+    }
+
+    [Fact]
+    public void Deactivate_hides_the_product_and_activate_shows_it_again()
+    {
+        var product = CreateProduct();
+
+        product.Deactivate();
+        Assert.False(product.IsActive);
+
+        product.Activate();
+        Assert.True(product.IsActive);
+    }
+
+    [Fact]
+    public void Update_changes_all_editable_fields()
+    {
+        var product = CreateProduct();
+        var newCategoryId = Guid.NewGuid();
+
+        product.Update("ডিম", "Egg", newCategoryId, ProductUnit.Dozen);
+
+        Assert.Equal("ডিম", product.NameBn);
+        Assert.Equal("Egg", product.NameEn);
+        Assert.Equal(newCategoryId, product.CategoryId);
+        Assert.Equal(ProductUnit.Dozen, product.Unit);
+    }
+}
+```
+
+`backend/tests/FosolHat.Modules.Catalog.Tests/CategoryServiceTests.cs`
+
+```csharp
+using FosolHat.Modules.Catalog.Dtos;
+using FosolHat.Modules.Catalog.Entities;
+using FosolHat.Modules.Catalog.Repositories;
+using FosolHat.Modules.Catalog.Services;
+using FosolHat.SharedKernel;
+using NSubstitute;
+using Xunit;
+
+namespace FosolHat.Modules.Catalog.Tests;
+
+public class CategoryServiceTests
+{
+    private readonly ICategoryRepository _categoryRepository = Substitute.For<ICategoryRepository>();
+    private readonly ICatalogUnitOfWork _unitOfWork = Substitute.For<ICatalogUnitOfWork>();
+    private readonly CategoryService _categoryService;
+
+    public CategoryServiceTests()
+    {
+        _categoryService = new CategoryService(_categoryRepository, _unitOfWork);
+    }
+
+    [Fact]
+    public async Task Create_adds_the_category_and_saves()
+    {
+        var request = new SaveCategoryRequest("সবজি", "Vegetables", 1);
+
+        var result = await _categoryService.CreateAsync(request, CancellationToken.None);
+
+        Assert.Equal("Vegetables", result.NameEn);
+        _categoryRepository.Received(1).Add(Arg.Is<Category>(c => c.NameEn == "Vegetables"));
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Create_with_a_name_that_is_taken_is_not_allowed()
+    {
+        _categoryRepository.NameExistsAsync("Vegetables", null, Arg.Any<CancellationToken>()).Returns(true);
+        var request = new SaveCategoryRequest("সবজি", "Vegetables", 1);
+
+        var error = await Assert.ThrowsAsync<BusinessRuleException>(
+            () => _categoryService.CreateAsync(request, CancellationToken.None));
+
+        Assert.Equal("category.name_taken", error.Code);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Update_of_a_missing_category_returns_not_found()
+    {
+        var request = new SaveCategoryRequest("সবজি", "Vegetables", 1);
+
+        var error = await Assert.ThrowsAsync<NotFoundException>(
+            () => _categoryService.UpdateAsync(Guid.NewGuid(), request, CancellationToken.None));
+
+        Assert.Equal("category.not_found", error.Code);
+    }
+}
+```
+
+## 12. Entity with business rules and child rows (Order example)
+
+For modules with real rules (Ordering, Money, Cycles, Supply). The service, repository and controller follow sections 4-9; only the entity, its child rows, their configuration and the tests differ.
+
+### 12.1 Entity with rules
 
 Properties have private setters. The only way to change an order is to call a method, and each method checks the rules first and throws BusinessRuleException if a rule is broken. Pass `now` in as a parameter so tests can control time.
 
@@ -126,7 +872,7 @@ public class Order : Entity
 }
 ```
 
-## 3. Child entity
+### 12.2 Child entity
 
 The constructor and setters are internal, so only Order can create or change its lines.
 
@@ -175,167 +921,7 @@ public enum OrderStatus
 }
 ```
 
-## 4. DTOs
-
-What the API sends and receives. Never return an entity from a controller. Enums are sent as strings. Validation attributes go on the record parameters, without `[property: ...]`.
-
-`backend/src/FosolHat.Modules.Ordering/Dtos/OrderDto.cs`
-
-```csharp
-using FosolHat.Modules.Ordering.Entities;
-
-namespace FosolHat.Modules.Ordering.Dtos;
-
-public record OrderDto(
-    Guid Id,
-    Guid CycleId,
-    string Status,
-    DateTimeOffset CutoffAt,
-    List<OrderLineDto> Lines)
-{
-    public static OrderDto From(Order order)
-    {
-        var lines = order.Lines
-            .Select(line => new OrderLineDto(line.ProductId, line.Quantity))
-            .ToList();
-
-        return new OrderDto(order.Id, order.CycleId, order.Status.ToString(), order.CutoffAt, lines);
-    }
-}
-
-public record OrderLineDto(Guid ProductId, decimal Quantity);
-```
-
-`backend/src/FosolHat.Modules.Ordering/Dtos/SetOrderLineRequest.cs`
-
-```csharp
-using System.ComponentModel.DataAnnotations;
-
-namespace FosolHat.Modules.Ordering.Dtos;
-
-public record SetOrderLineRequest(
-    Guid ProductId,
-    [Range(typeof(decimal), "0", "10000")] decimal Quantity);
-```
-
-## 5. Service
-
-One service per main entity. Each method: load from the database, call the entity method, save, return a DTO. Read-only queries use AsNoTracking(). Get the current time from TimeProvider.
-
-`backend/src/FosolHat.Modules.Ordering/Services/OrderService.cs`
-
-```csharp
-using FosolHat.Modules.Ordering.Data;
-using FosolHat.Modules.Ordering.Dtos;
-using FosolHat.Modules.Ordering.Entities;
-using FosolHat.SharedKernel;
-using Microsoft.EntityFrameworkCore;
-
-namespace FosolHat.Modules.Ordering.Services;
-
-public class OrderService
-{
-    private readonly OrderingDbContext _db;
-    private readonly TimeProvider _timeProvider;
-
-    public OrderService(OrderingDbContext db, TimeProvider timeProvider)
-    {
-        _db = db;
-        _timeProvider = timeProvider;
-    }
-
-    public async Task<OrderDto> GetAsync(Guid orderId, CancellationToken cancellationToken)
-    {
-        var order = await _db.Orders
-            .AsNoTracking()
-            .Include(o => o.Lines)
-            .FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken);
-
-        if (order == null)
-        {
-            throw new NotFoundException("order.not_found", $"Order {orderId} was not found.");
-        }
-
-        return OrderDto.From(order);
-    }
-
-    public async Task<OrderDto> SetLineAsync(Guid orderId, SetOrderLineRequest request, CancellationToken cancellationToken)
-    {
-        var order = await LoadOrderAsync(orderId, cancellationToken);
-
-        order.SetLine(request.ProductId, request.Quantity, _timeProvider.GetUtcNow());
-
-        await _db.SaveChangesAsync(cancellationToken);
-        return OrderDto.From(order);
-    }
-
-    public async Task SkipAsync(Guid orderId, CancellationToken cancellationToken)
-    {
-        var order = await LoadOrderAsync(orderId, cancellationToken);
-
-        order.Skip(_timeProvider.GetUtcNow());
-
-        await _db.SaveChangesAsync(cancellationToken);
-    }
-
-    private async Task<Order> LoadOrderAsync(Guid orderId, CancellationToken cancellationToken)
-    {
-        var order = await _db.Orders
-            .Include(o => o.Lines)
-            .FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken);
-
-        if (order == null)
-        {
-            throw new NotFoundException("order.not_found", $"Order {orderId} was not found.");
-        }
-
-        return order;
-    }
-}
-```
-
-## 6. DbContext
-
-One per module, with its own schema. Keep the ValueGeneratedNever loop in every DbContext.
-
-`backend/src/FosolHat.Modules.Ordering/Data/OrderingDbContext.cs`
-
-```csharp
-using FosolHat.Modules.Ordering.Entities;
-using FosolHat.SharedKernel;
-using Microsoft.EntityFrameworkCore;
-
-namespace FosolHat.Modules.Ordering.Data;
-
-public class OrderingDbContext : DbContext
-{
-    public const string Schema = "ordering";
-
-    public OrderingDbContext(DbContextOptions<OrderingDbContext> options) : base(options)
-    {
-    }
-
-    public DbSet<Order> Orders => Set<Order>();
-
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
-    {
-        modelBuilder.HasDefaultSchema(Schema);
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(OrderingDbContext).Assembly);
-
-        // Our ids are created in C# (Guid v7), not by the database.
-        // Without this, EF Core thinks a new OrderLine already exists and tries to UPDATE it.
-        foreach (var entityType in modelBuilder.Model.GetEntityTypes())
-        {
-            if (entityType.ClrType.IsAssignableTo(typeof(Entity)))
-            {
-                modelBuilder.Entity(entityType.ClrType).Property(nameof(Entity.Id)).ValueGeneratedNever();
-            }
-        }
-    }
-}
-```
-
-## 7. Table configuration
+### 12.3 Configuration with child rows
 
 One file per entity. Explicit plural snake_case table names, required foreign keys, explicit decimal precision, enums stored as strings.
 
@@ -388,95 +974,7 @@ public class OrderLineConfiguration : IEntityTypeConfiguration<OrderLine>
 }
 ```
 
-## 8. Controller
-
-Thin: call one service method and return Ok/NoContent. No database code and no business rules. List every status code the action can return, so the generated TypeScript client knows about them.
-
-`backend/src/FosolHat.Modules.Ordering/Controllers/OrdersController.cs`
-
-```csharp
-using FosolHat.Modules.Ordering.Dtos;
-using FosolHat.Modules.Ordering.Services;
-using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Mvc;
-
-namespace FosolHat.Modules.Ordering.Controllers;
-
-[ApiController]
-[Route("orders")]
-public class OrdersController : ControllerBase
-{
-    private readonly OrderService _orderService;
-
-    public OrdersController(OrderService orderService)
-    {
-        _orderService = orderService;
-    }
-
-    [HttpGet("{orderId:guid}")]
-    [ProducesResponseType<OrderDto>(StatusCodes.Status200OK)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<OrderDto>> Get(Guid orderId, CancellationToken cancellationToken)
-    {
-        var order = await _orderService.GetAsync(orderId, cancellationToken);
-        return Ok(order);
-    }
-
-    [HttpPatch("{orderId:guid}/lines")]
-    [ProducesResponseType<OrderDto>(StatusCodes.Status200OK)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<OrderDto>> SetLine(Guid orderId, SetOrderLineRequest request, CancellationToken cancellationToken)
-    {
-        var order = await _orderService.SetLineAsync(orderId, request, cancellationToken);
-        return Ok(order);
-    }
-
-    [HttpPost("{orderId:guid}/skip")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
-    public async Task<IActionResult> Skip(Guid orderId, CancellationToken cancellationToken)
-    {
-        await _orderService.SkipAsync(orderId, cancellationToken);
-        return NoContent();
-    }
-}
-```
-
-## 9. Module registration
-
-Registers the DbContext and every service of the module.
-
-`backend/src/FosolHat.Modules.Ordering/OrderingModule.cs`
-
-```csharp
-using FosolHat.Modules.Ordering.Data;
-using FosolHat.Modules.Ordering.Services;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-
-namespace FosolHat.Modules.Ordering;
-
-public static class OrderingModule
-{
-    public static IServiceCollection AddOrderingModule(this IServiceCollection services, IConfiguration configuration)
-    {
-        services.AddDbContext<OrderingDbContext>(options => options
-            .UseNpgsql(
-                configuration.GetConnectionString("Database"),
-                npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", OrderingDbContext.Schema))
-            .UseSnakeCaseNamingConvention());
-
-        services.AddScoped<OrderService>();
-
-        return services;
-    }
-}
-```
-
-## 10. Entity tests
+### 12.4 Tests for the rules
 
 Test every rule: the allowed case and the rejected case. These need no database and run in milliseconds.
 
@@ -567,4 +1065,3 @@ public class OrderTests
     }
 }
 ```
-

@@ -1,0 +1,15 @@
+# Local development services. Start with: docker compose up -d
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: fosolhat
+      POSTGRES_USER: fosolhat
+      POSTGRES_PASSWORD: fosolhat_dev # local development only
+    ports:
+      - "5433:5432" # 5433 on the host, so it doesn't clash with a locally installed PostgreSQL
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+
+volumes:
+  postgres-data:

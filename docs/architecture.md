@@ -90,36 +90,42 @@ One PostgreSQL database; each module has its own schema (`catalog`, `ordering`, 
 
 ### 2.1 Backend structure
 
-**Guiding rule: a junior developer with about 2 years of experience must be able to read the code.** We use a *modular monolith* (one app split into business modules) with a simple layered structure inside each module.
+**Guiding rule: a junior developer with about 2 years of experience must be able to read the code.** We use a *modular monolith* (one app split into business modules). Inside each module is a layered structure following SOLID: controllers, services and repositories talk to each other through interfaces, and a unit of work saves changes.
 
 ```
-FosolHat.Modules.Ordering/
-├── Controllers/   # receives HTTP requests, calls a service, returns the result
-├── Services/      # the steps of each feature: load → call entity → save → return DTO
-├── Entities/      # data + business rules ("can't change an order after cut-off")
-├── Dtos/          # what the API sends and receives
-├── Data/          # DbContext and table configuration (EF Core)
-└── OrderingModule.cs  # registers the module's services
+FosolHat.Modules.Catalog/
+├── Controllers/    # receives HTTP requests, calls a service interface, returns the result
+├── Services/       # IProductService + ProductService: the steps of each feature
+├── Repositories/   # interfaces only: IProductRepository, ICatalogUnitOfWork
+├── Data/           # EF Core: DbContext (also the unit of work), repository implementations, table configs, migrations
+├── Entities/       # data + business rules ("can't change an order after cut-off")
+├── Dtos/           # what the API sends and receives
+└── CatalogModule.cs  # registers everything in dependency injection
 ```
 
-**One request:** `OrdersController` → `OrderService` → `order.Skip(now)` → `SaveChangesAsync()` → 204. If a rule is broken, the entity throws `BusinessRuleException`, and `AppExceptionHandler` in the API turns it into a 409 JSON error with a code such as `order.cutoff_passed`, which the frontend translates.
+**One request:** `AdminProductsController` → `IProductService.DeactivateAsync` → `IProductRepository.GetByIdAsync` → `product.Deactivate()` → `ICatalogUnitOfWork.SaveChangesAsync()` → 204. If a rule is broken, the entity throws `BusinessRuleException`, and `AppExceptionHandler` in the API turns it into a 409 JSON error with a code such as `order.cutoff_passed`, which the frontend translates.
 
-**Rules** (1–4 are checked by `FosolHat.ArchitectureTests`)
-1. Controllers never touch the database; they call a service.
-2. Business rules live in entity methods, so they exist in one place and are tested without a database.
-3. Entities don't use EF Core, ASP.NET Core or services.
-4. A module never references another module. Shared things (events) go in `FosolHat.Contracts`.
-5. Controllers return DTOs, never entities.
+**Rules** (1–5 are checked by `FosolHat.ArchitectureTests`)
+1. Controllers depend on service interfaces; they never touch repositories, the DbContext or EF Core.
+2. Services depend on repository and unit-of-work interfaces, never on the DbContext or EF Core, so they can be unit-tested with fakes.
+3. EF Core lives only in `Data/`.
+4. Entities are plain C# (no EF Core, ASP.NET Core or services). Business rules are entity methods, so they exist in one place.
+5. A module never references another module. Shared things (events) go in `FosolHat.Contracts`.
+6. Controllers return DTOs, never entities.
 
 **Conventions**
-- One service per main entity (`OrderService`). Hangfire jobs call the same services as controllers.
-- Services use the module's `DbContext` directly: no repository layer, no MediatR, no AutoMapper. Mapping is a static `Dto.From(entity)`.
+- One service and one repository per main entity (`ProductService`, `ProductRepository`). Repositories are specific: only the methods services need, with no generic `IRepository<T>` and no `IQueryable`. Child rows are saved through their parent.
+- One unit of work per module (`ICatalogUnitOfWork`), implemented by the module's DbContext. A service calls `SaveChangesAsync` once at the end, so all changes are saved together.
+- Hangfire jobs call the same services as controllers.
+- No MediatR, no AutoMapper. Mapping is a static `Dto.From(entity)`.
 - Errors are exceptions: `NotFoundException` (404), `BusinessRuleException` (409), `ForbiddenException` (403). Anything else is a 500.
-- External providers (bKash, Nagad, SSLCommerz, SMS, WhatsApp, maps, storage) each get an interface, so tests can use fakes. This is the one place we add interfaces up front.
+- External providers (bKash, Nagad, SSLCommerz, SMS, WhatsApp, maps, storage) each get an interface, so tests can use fakes.
 - Time comes from the injected .NET `TimeProvider`, never `DateTime.Now`. All schedule logic uses `Asia/Dhaka`.
 - Cross-module writes go through events (outbox), never another module's `DbContext`.
 
 The `backend-module` skill in `.claude/skills/` has step-by-step instructions and complete example code.
+
+**Local development:** `docker compose up -d` starts PostgreSQL on port 5433 (5432 is often taken by a locally installed PostgreSQL). Run the API with the `http` launch profile. In Development it applies migrations on startup and serves interactive API docs at http://localhost:5080/scalar.
 
 ## 3. Modules
 
