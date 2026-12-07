@@ -9,6 +9,7 @@
     <ProjectReference Include="..\FosolHat.Modules.Money\FosolHat.Modules.Money.csproj" />
     <ProjectReference Include="..\FosolHat.Modules.Notifications\FosolHat.Modules.Notifications.csproj" />
     <ProjectReference Include="..\FosolHat.Modules.Support\FosolHat.Modules.Support.csproj" />
+    <ProjectReference Include="..\FosolHat.Modules.Settings\FosolHat.Modules.Settings.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.15" />

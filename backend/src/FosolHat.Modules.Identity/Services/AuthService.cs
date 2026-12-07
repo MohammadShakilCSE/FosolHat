@@ -1,27 +1,25 @@
+using FosolHat.Contracts.Settings;
 using FosolHat.Modules.Identity.Dtos;
 using FosolHat.Modules.Identity.Entities;
 using FosolHat.Modules.Identity.Repositories;
 using FosolHat.SharedKernel;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace FosolHat.Modules.Identity.Services;
 
 public class AuthService : IAuthService
 {
-    /// <summary>A user must wait this long before asking for another code.</summary>
-    public static readonly TimeSpan ResendDelay = TimeSpan.FromSeconds(60);
-
-    /// <summary>Limits SMS cost and stops someone from flooding a phone with codes.</summary>
-    public const int MaxCodesPerHour = 5;
-
     private readonly IUserRepository _userRepository;
     private readonly IOtpCodeRepository _otpCodeRepository;
     private readonly IRefreshTokenRepository _refreshTokenRepository;
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly IOtpSender _otpSender;
     private readonly ITokenService _tokenService;
+    private readonly IAppSettings _appSettings;
     private readonly TimeProvider _timeProvider;
     private readonly IdentitySettings _settings;
+    private readonly ILogger<AuthService> _logger;
 
     public AuthService(
         IUserRepository userRepository,
@@ -30,8 +28,10 @@ public class AuthService : IAuthService
         IIdentityUnitOfWork unitOfWork,
         IOtpSender otpSender,
         ITokenService tokenService,
+        IAppSettings appSettings,
         TimeProvider timeProvider,
-        IOptions<IdentitySettings> settings)
+        IOptions<IdentitySettings> settings,
+        ILogger<AuthService> logger)
     {
         _userRepository = userRepository;
         _otpCodeRepository = otpCodeRepository;
@@ -39,8 +39,10 @@ public class AuthService : IAuthService
         _unitOfWork = unitOfWork;
         _otpSender = otpSender;
         _tokenService = tokenService;
+        _appSettings = appSettings;
         _timeProvider = timeProvider;
         _settings = settings.Value;
+        _logger = logger;
     }
 
     public async Task<OtpRequestedDto> RequestOtpAsync(RequestOtpRequest request, CancellationToken cancellationToken)
@@ -48,20 +50,30 @@ public class AuthService : IAuthService
         var phoneNumber = NormalizePhoneNumber(request.PhoneNumber);
         var now = _timeProvider.GetUtcNow();
 
-        var latestCode = await _otpCodeRepository.GetLatestAsync(phoneNumber, cancellationToken);
-        if (latestCode != null && now < latestCode.CreatedAt + ResendDelay)
+        if (!await IsOtpRequiredAsync(cancellationToken))
         {
-            throw new TooManyRequestsException("otp.too_soon", "Please wait a minute before asking for a new code.");
+            // No code needed: tell the app to go straight to /auth/otp/verify.
+            return new OtpRequestedDto(false, 0, 0);
+        }
+
+        var resendWait = TimeSpan.FromSeconds(await _appSettings.GetAsync(IdentityRuntimeSettings.OtpResendWaitSeconds, cancellationToken));
+        var maxCodesPerHour = await _appSettings.GetAsync(IdentityRuntimeSettings.OtpMaxCodesPerHour, cancellationToken);
+        var lifetime = TimeSpan.FromMinutes(await _appSettings.GetAsync(IdentityRuntimeSettings.OtpLifetimeMinutes, cancellationToken));
+
+        var latestCode = await _otpCodeRepository.GetLatestAsync(phoneNumber, cancellationToken);
+        if (latestCode != null && now < latestCode.CreatedAt + resendWait)
+        {
+            throw new TooManyRequestsException("otp.too_soon", "Please wait a moment before asking for a new code.");
         }
 
         var codesInLastHour = await _otpCodeRepository.CountCreatedSinceAsync(phoneNumber, now.AddHours(-1), cancellationToken);
-        if (codesInLastHour >= MaxCodesPerHour)
+        if (codesInLastHour >= maxCodesPerHour)
         {
             throw new TooManyRequestsException("otp.too_many_requests", "Too many codes were sent to this number. Try again later.");
         }
 
         var code = Secrets.NewOtpCode();
-        var otpCode = new OtpCode(phoneNumber, Secrets.HashOtpCode(phoneNumber, code), now);
+        var otpCode = new OtpCode(phoneNumber, Secrets.HashOtpCode(phoneNumber, code), now, lifetime);
 
         // Save before sending: if saving fails, no SMS goes out for a code that would never work.
         _otpCodeRepository.Add(otpCode);
@@ -69,7 +81,7 @@ public class AuthService : IAuthService
 
         await _otpSender.SendAsync(phoneNumber, code, cancellationToken);
 
-        return new OtpRequestedDto((int)OtpCode.Lifetime.TotalSeconds, (int)ResendDelay.TotalSeconds);
+        return new OtpRequestedDto(true, (int)lifetime.TotalSeconds, (int)resendWait.TotalSeconds);
     }
 
     public async Task<AuthTokensDto> VerifyOtpAsync(VerifyOtpRequest request, CancellationToken cancellationToken)
@@ -77,15 +89,54 @@ public class AuthService : IAuthService
         var phoneNumber = NormalizePhoneNumber(request.PhoneNumber);
         var now = _timeProvider.GetUtcNow();
 
+        var otpRequired = await IsOtpRequiredAsync(cancellationToken);
+        if (otpRequired)
+        {
+            await CheckOtpCodeAsync(phoneNumber, request.Code, now, cancellationToken);
+        }
+
+        var user = await _userRepository.GetByPhoneNumberAsync(phoneNumber, cancellationToken);
+        if (user == null)
+        {
+            user = new User(phoneNumber, RoleForNewUser(phoneNumber), now);
+            _userRepository.Add(user);
+        }
+
+        if (!user.IsActive)
+        {
+            throw new ForbiddenException("user.deactivated", "This account has been deactivated. Contact Fosol Hat support.");
+        }
+
+        if (!otpRequired)
+        {
+            _logger.LogWarning("User {UserId} logged in WITHOUT an SMS code (identity.otp.enabled is off)", user.Id);
+        }
+
+        user.RecordLogin(now);
+        var tokens = IssueTokens(user, now);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return tokens;
+    }
+
+    // Throws when the code is missing, wrong, expired or out of attempts.
+    private async Task CheckOtpCodeAsync(string phoneNumber, string? code, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrEmpty(code))
+        {
+            throw new BadRequestException("otp.code_required", "Enter the 6-digit code from the SMS.");
+        }
+
         var otpCode = await _otpCodeRepository.GetLatestAsync(phoneNumber, cancellationToken);
         if (otpCode == null)
         {
             throw new UnauthorizedException("otp.invalid", "The code is wrong.");
         }
 
-        var result = otpCode.Check(Secrets.HashOtpCode(phoneNumber, request.Code), now);
+        var maxWrongAttempts = await _appSettings.GetAsync(IdentityRuntimeSettings.OtpMaxWrongAttempts, cancellationToken);
+        var result = otpCode.Check(Secrets.HashOtpCode(phoneNumber, code), now, maxWrongAttempts);
 
-        // Save BEFORE throwing: a wrong guess must be counted, otherwise the 5-attempt limit would never be reached.
+        // Save BEFORE throwing: a wrong guess must be counted, otherwise the attempt limit would never be reached.
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         if (result == OtpCheckResult.Expired)
@@ -103,26 +154,19 @@ public class AuthService : IAuthService
             // Wrong and AlreadyUsed get the same answer: the caller doesn't need to know the difference.
             throw new UnauthorizedException("otp.invalid", "The code is wrong.");
         }
-
-        var user = await _userRepository.GetByPhoneNumberAsync(phoneNumber, cancellationToken);
-        if (user == null)
-        {
-            user = new User(phoneNumber, RoleForNewUser(phoneNumber), now);
-            _userRepository.Add(user);
-        }
-
-        if (!user.IsActive)
-        {
-            throw new ForbiddenException("user.deactivated", "This account has been deactivated. Contact Fosol Hat support.");
-        }
-
-        user.RecordLogin(now);
-        var tokens = IssueTokens(user, now);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
-
-        return tokens;
     }
 
+    private async Task<bool> IsOtpRequiredAsync(CancellationToken cancellationToken)
+    {
+        // The admin switch can only turn OTP off on servers whose config allows it (Development).
+        // In production the code is always required, whatever the database says.
+        if (!_settings.AllowLoginWithoutOtp)
+        {
+            return true;
+        }
+
+        return await _appSettings.GetAsync(IdentityRuntimeSettings.OtpEnabled, cancellationToken);
+    }
     public async Task<AuthTokensDto> RefreshAsync(RefreshTokenRequest request, CancellationToken cancellationToken)
     {
         var now = _timeProvider.GetUtcNow();

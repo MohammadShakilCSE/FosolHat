@@ -1,0 +1,46 @@
+using FosolHat.Contracts.Settings;
+
+namespace FosolHat.Modules.Identity;
+
+/// <summary>
+/// Identity settings that admins change at runtime through /admin/settings (stored in the database, no restart).
+/// Not to be confused with <see cref="IdentitySettings"/>: appsettings.json values that need a restart, such as secrets.
+/// </summary>
+public static class IdentityRuntimeSettings
+{
+    public static readonly BooleanSetting OtpEnabled = new(
+        "identity.otp.enabled",
+        defaultValue: true,
+        "Require an SMS code at login. Off = anyone who types a phone number is logged in as that user. " +
+        "Off only works on servers where Identity:AllowLoginWithoutOtp is true (Development); elsewhere the code is always required.");
+
+    public static readonly IntegerSetting OtpLifetimeMinutes = new(
+        "identity.otp.lifetime_minutes",
+        defaultValue: 5, minimum: 1, maximum: 30,
+        "How many minutes a login code works.");
+
+    public static readonly IntegerSetting OtpResendWaitSeconds = new(
+        "identity.otp.resend_wait_seconds",
+        defaultValue: 60, minimum: 0, maximum: 3600,
+        "Seconds a user must wait before asking for another code.");
+
+    public static readonly IntegerSetting OtpMaxCodesPerHour = new(
+        "identity.otp.max_codes_per_hour",
+        defaultValue: 5, minimum: 1, maximum: 50,
+        "Most codes sent to one phone number per hour. Limits SMS cost and stops someone flooding a phone.");
+
+    public static readonly IntegerSetting OtpMaxWrongAttempts = new(
+        "identity.otp.max_wrong_attempts",
+        defaultValue: 5, minimum: 1, maximum: 10,
+        "Wrong guesses allowed per code before it stops working. Keep it low: there are only 1,000,000 possible codes.");
+
+    /// <summary>Every setting above. IdentityModule registers these so they appear in /admin/settings.</summary>
+    public static readonly SettingDefinition[] All =
+    [
+        OtpEnabled,
+        OtpLifetimeMinutes,
+        OtpResendWaitSeconds,
+        OtpMaxCodesPerHour,
+        OtpMaxWrongAttempts,
+    ];
+}

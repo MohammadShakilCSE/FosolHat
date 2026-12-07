@@ -9,20 +9,24 @@ public record RequestOtpRequest(
 
 /// <summary>Body for logging in with the SMS code.</summary>
 /// <param name="PhoneNumber">The same number the code was sent to.</param>
-/// <param name="Code">The 6-digit code from the SMS.</param>
+/// <param name="Code">The 6-digit code from the SMS. Leave it out only when /auth/otp/request answered otpRequired = false.</param>
 public record VerifyOtpRequest(
     [Required, StringLength(20), BangladeshMobileNumber] string PhoneNumber,
-    [Required, RegularExpression(@"^\d{6}$", ErrorMessage = "The code must be 6 digits.")] string Code);
+    [RegularExpression(@"^\d{6}$", ErrorMessage = "The code must be 6 digits.")] string? Code);
 
 /// <summary>Body for getting new tokens, or for logging out.</summary>
 /// <param name="RefreshToken">The refresh token from the last login or refresh.</param>
 public record RefreshTokenRequest(
     [Required, StringLength(200)] string RefreshToken);
 
-/// <summary>The SMS code was created and sent.</summary>
-/// <param name="ExpiresInSeconds">How long the code works.</param>
-/// <param name="ResendAfterSeconds">How long the app must wait before offering "send again".</param>
-public record OtpRequestedDto(int ExpiresInSeconds, int ResendAfterSeconds);
+/// <summary>Answer to a code request.</summary>
+/// <param name="OtpRequired">
+/// True: a code was sent; show the code screen. False: OTP is switched off (Development only), no code was sent;
+/// call /auth/otp/verify straight away without a code.
+/// </param>
+/// <param name="ExpiresInSeconds">How long the code works. 0 when no code was sent.</param>
+/// <param name="ResendAfterSeconds">How long the app must wait before offering "send again". 0 when no code was sent.</param>
+public record OtpRequestedDto(bool OtpRequired, int ExpiresInSeconds, int ResendAfterSeconds);
 
 /// <summary>
 /// Returned after login and after refresh.

@@ -9,6 +9,8 @@ using FosolHat.Modules.Identity.Data;
 using FosolHat.Modules.Money;
 using FosolHat.Modules.Notifications;
 using FosolHat.Modules.Ordering;
+using FosolHat.Modules.Settings;
+using FosolHat.Modules.Settings.Data;
 using FosolHat.Modules.Supply;
 using FosolHat.Modules.Support;
 using FosolHat.SharedKernel;
@@ -43,6 +45,7 @@ try
         typeof(MoneyModule).Assembly,
         typeof(NotificationsModule).Assembly,
         typeof(SupportModule).Assembly,
+        typeof(SettingsModule).Assembly,
     ];
 
     var mvc = builder.Services.AddControllers()
@@ -75,6 +78,7 @@ try
     builder.Services.AddMoneyModule(builder.Configuration);
     builder.Services.AddNotificationsModule(builder.Configuration);
     builder.Services.AddSupportModule(builder.Configuration);
+    builder.Services.AddSettingsModule(builder.Configuration);
 
     var app = builder.Build();
 
@@ -82,6 +86,7 @@ try
     {
         // Create or update the local database tables on startup.
         using var scope = app.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<SettingsDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<IdentityDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().Database.MigrateAsync();
 

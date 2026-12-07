@@ -1,5 +1,6 @@
 using System.Text;
 using System.Threading.RateLimiting;
+using FosolHat.Contracts.Settings;
 using FosolHat.Modules.Identity.Data;
 using FosolHat.Modules.Identity.Repositories;
 using FosolHat.Modules.Identity.Services;
@@ -43,6 +44,12 @@ public static class IdentityModule
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserAdminService, UserAdminService>();
         services.AddSingleton<ITokenService, JwtTokenService>();
+
+        // Makes Identity's runtime settings appear in /admin/settings (Settings module).
+        foreach (var setting in IdentityRuntimeSettings.All)
+        {
+            services.AddSingleton<SettingDefinition>(setting);
+        }
 
         // ValidateSettings has already checked that one of these is configured.
         if (settings.LogOtpCodesInsteadOfSending)

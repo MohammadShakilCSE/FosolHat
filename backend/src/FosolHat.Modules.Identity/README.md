@@ -18,7 +18,7 @@ Identity answers two questions for the whole API: **who is calling** and **what 
 ```
 App                                   API
  │ POST /auth/otp/request {phone}  →   creates a code, stores its hash, sends SMS
- │ ← 202 {expiresInSeconds: 300, resendAfterSeconds: 60}
+ │ ← 202 {otpRequired: true, expiresInSeconds: 300, resendAfterSeconds: 60}
  │ POST /auth/otp/verify {phone, code} →  checks the code; creates the user on first login
  │ ← 200 {accessToken, refreshToken, user}
  │
@@ -35,6 +35,17 @@ App                                   API
 ```
 [WRN] LogOtpSender: DEVELOPMENT ONLY - no SMS sent. Login code for +8801712345678: 042917
 ```
+
+### Switching OTP off (Development only)
+
+An admin can set the runtime setting `identity.otp.enabled` to `false` (`PUT /admin/settings/identity.otp.enabled`, see the [Settings README](../FosolHat.Modules.Settings/README.md)). Then:
+- `/auth/otp/request` sends nothing and answers `{ "otpRequired": false, ... }`. The app skips the code screen.
+- `/auth/otp/verify` accepts a request **without** `code`. Anyone who types a phone number is logged in as that user.
+- Every such login is logged as a warning: `User <id> logged in WITHOUT an SMS code`.
+
+**Safety lock:** this only works on servers where `Identity:AllowLoginWithoutOtp` is `true` in appsettings (Development). Everywhere else the code is always required, whatever the setting says, so one wrong click in the admin app cannot open every account in production.
+
+### Admin in Development
 
 The number `01700000000` becomes **Admin** on its first login (setting `Identity:AdminPhoneNumbers` in `appsettings.Development.json`), so you can try the admin endpoints locally. In Scalar, paste the `accessToken` into the **Authentication → Bearer** box.
 
@@ -69,11 +80,11 @@ The number `01700000000` becomes **Admin** on its first login (setting `Identity
 | `FailedAttempts` | int | Wrong guesses so far |
 | `UsedAt` | time, nullable | Set when the code logs someone in |
 
-**Rules:**
+**Rules** (the numbers are defaults; admins can change them at runtime, see [Runtime settings](#runtime-settings)):
 - Only the **latest** code for a number counts. Asking for a new code makes the previous one useless.
 - **Resend wait:** 60 seconds between codes for the same number (`otp.too_soon`).
 - **Hourly limit:** at most 5 codes per number per hour (`otp.too_many_requests`). This keeps SMS costs down and stops someone flooding a phone.
-- **5 wrong guesses** and the code is dead, even if the 6th guess is right (`otp.too_many_attempts`). Without this, someone could try all 1,000,000 codes.
+- **5 wrong guesses** and the code is dead, even if the next guess is right (`otp.too_many_attempts`). Without this, someone could try all 1,000,000 codes.
 - A code works **once**.
 - The wrong-guess counter is saved **before** the error is returned. Many guesses sent at the same moment can't share one counter value: the table has a version (`xmin`), so only one save wins and the others get `request.conflict` (409).
 
@@ -133,6 +144,7 @@ Content-Type: application/json
 
 | Code (`title` in the response) | HTTP | Meaning |
 |---|---|---|
+| `otp.code_required` | 400 | `/auth/otp/verify` without `code` while OTP is required |
 | `otp.too_soon` | 429 | A code was sent less than 60 seconds ago |
 | `otp.too_many_requests` | 429 | 5 codes were sent to this number in the last hour |
 | `otp.invalid` | 401 | Wrong code, already used, or no code was requested |
@@ -173,6 +185,21 @@ Section `Identity` in `appsettings.json`. **The API refuses to start** when the 
 | `Jwt:RefreshTokenDays` | 30 | |
 | `LogOtpCodesInsteadOfSending` | false (true in Development) | Writes codes to the log. Never in production |
 | `AdminPhoneNumbers` | `[]` (`["01700000000"]` in Development) | Become Admin on first login |
+| `AllowLoginWithoutOtp` | false (true in Development) | Safety lock: only when true can the runtime setting `identity.otp.enabled` switch OTP off. **Keep false in production** |
+
+## Runtime settings
+
+Changed by admins through `/admin/settings` without a restart (declared in `IdentityRuntimeSettings.cs`, stored by the [Settings module](../FosolHat.Modules.Settings/README.md)):
+
+| Key | Default | Allowed | What it does |
+|---|---|---|---|
+| `identity.otp.enabled` | `true` | true/false | Require an SMS code (off only works with `AllowLoginWithoutOtp`) |
+| `identity.otp.lifetime_minutes` | 5 | 1–30 | How long a code works |
+| `identity.otp.resend_wait_seconds` | 60 | 0–3600 | Wait before another code |
+| `identity.otp.max_codes_per_hour` | 5 | 1–50 | Codes per number per hour |
+| `identity.otp.max_wrong_attempts` | 5 | 1–10 | Wrong guesses per code |
+
+A change applies to new codes and new checks. A code already sent keeps the lifetime it was created with.
 
 ## Used by other modules
 
@@ -185,6 +212,7 @@ Section `Identity` in `appsettings.json`. **The API refuses to start** when the 
 |---|---|
 | `IdentityModule.cs` | Registers everything; JWT validation; the `auth` rate limit; checks settings at startup |
 | `IdentitySettings.cs`, `IdentityClaims.cs` | The `Identity` settings section; claim names in the token |
+| `IdentityRuntimeSettings.cs` | The OTP settings admins can change at runtime |
 | `Controllers/AuthController.cs` | `/auth/*` |
 | `Controllers/AdminUsersController.cs` | `/admin/users/*` (Admin only) |
 | `Services/IAuthService.cs`, `AuthService.cs` | Request and verify codes, refresh, logout |

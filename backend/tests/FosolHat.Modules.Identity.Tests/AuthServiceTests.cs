@@ -1,8 +1,10 @@
+using FosolHat.Contracts.Settings;
 using FosolHat.Modules.Identity.Dtos;
 using FosolHat.Modules.Identity.Entities;
 using FosolHat.Modules.Identity.Repositories;
 using FosolHat.Modules.Identity.Services;
 using FosolHat.SharedKernel;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using NSubstitute;
 using Xunit;
@@ -12,6 +14,7 @@ namespace FosolHat.Modules.Identity.Tests;
 public class AuthServiceTests
 {
     private const string Phone = "+8801712345678";
+    private static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(5);
 
     private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
     private readonly IOtpCodeRepository _otpCodeRepository = Substitute.For<IOtpCodeRepository>();
@@ -19,6 +22,7 @@ public class AuthServiceTests
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly IOtpSender _otpSender = Substitute.For<IOtpSender>();
     private readonly ITokenService _tokenService = Substitute.For<ITokenService>();
+    private readonly IAppSettings _appSettings = Substitute.For<IAppSettings>();
     private readonly FixedTimeProvider _timeProvider = new();
     private readonly IdentitySettings _settings = new() { AdminPhoneNumbers = ["01900000000"] };
     private readonly AuthService _authService;
@@ -28,6 +32,12 @@ public class AuthServiceTests
         _tokenService.CreateAccessToken(Arg.Any<User>(), Arg.Any<DateTimeOffset>())
             .Returns(new AccessToken("access-token", _timeProvider.Now.AddMinutes(15)));
 
+        // Every runtime setting returns its default unless a test says otherwise.
+        _appSettings.GetAsync(Arg.Any<BooleanSetting>(), Arg.Any<CancellationToken>())
+            .Returns(call => Task.FromResult(call.Arg<BooleanSetting>().DefaultValue));
+        _appSettings.GetAsync(Arg.Any<IntegerSetting>(), Arg.Any<CancellationToken>())
+            .Returns(call => Task.FromResult(call.Arg<IntegerSetting>().DefaultValue));
+
         _authService = new AuthService(
             _userRepository,
             _otpCodeRepository,
@@ -35,8 +45,10 @@ public class AuthServiceTests
             _unitOfWork,
             _otpSender,
             _tokenService,
+            _appSettings,
             _timeProvider,
-            Options.Create(_settings));
+            Options.Create(_settings),
+            NullLogger<AuthService>.Instance);
     }
 
     // ---------- Request a code ----------
@@ -54,7 +66,7 @@ public class AuthServiceTests
     [Fact]
     public async Task Request_within_a_minute_of_the_last_code_is_refused()
     {
-        var lastCode = new OtpCode(Phone, "hash", _timeProvider.Now.AddSeconds(-30));
+        var lastCode = new OtpCode(Phone, "hash", _timeProvider.Now.AddSeconds(-30), CodeLifetime);
         _otpCodeRepository.GetLatestAsync(Phone, Arg.Any<CancellationToken>()).Returns(lastCode);
 
         var error = await Assert.ThrowsAsync<TooManyRequestsException>(
@@ -121,7 +133,7 @@ public class AuthServiceTests
     {
         const string adminPhone = "+8801900000000";
         _otpCodeRepository.GetLatestAsync(adminPhone, Arg.Any<CancellationToken>())
-            .Returns(new OtpCode(adminPhone, Secrets.HashOtpCode(adminPhone, "123456"), _timeProvider.Now));
+            .Returns(new OtpCode(adminPhone, Secrets.HashOtpCode(adminPhone, "123456"), _timeProvider.Now, CodeLifetime));
 
         var tokens = await _authService.VerifyOtpAsync(new VerifyOtpRequest(adminPhone, "123456"), CancellationToken.None);
 
@@ -155,6 +167,64 @@ public class AuthServiceTests
 
         Assert.Equal("user.deactivated", error.Code);
         _refreshTokenRepository.DidNotReceive().Add(Arg.Any<RefreshToken>());
+    }
+
+    [Fact]
+    public async Task Verify_without_a_code_while_otp_is_required_returns_code_required()
+    {
+        var error = await Assert.ThrowsAsync<BadRequestException>(
+            () => _authService.VerifyOtpAsync(new VerifyOtpRequest(Phone, null), CancellationToken.None));
+
+        Assert.Equal("otp.code_required", error.Code);
+    }
+
+    [Fact]
+    public async Task Wrong_attempt_limit_comes_from_the_runtime_setting()
+    {
+        GivenLatestCode("123456");
+        _appSettings.GetAsync(IdentityRuntimeSettings.OtpMaxWrongAttempts, Arg.Any<CancellationToken>()).Returns(1);
+
+        var error = await Assert.ThrowsAsync<UnauthorizedException>(
+            () => _authService.VerifyOtpAsync(new VerifyOtpRequest(Phone, "000000"), CancellationToken.None));
+
+        Assert.Equal("otp.too_many_attempts", error.Code);
+    }
+
+    // ---------- OTP switched off ----------
+
+    [Fact]
+    public async Task With_otp_off_and_allowed_request_sends_no_code()
+    {
+        GivenOtpSwitchedOff(allowedByServer: true);
+
+        var result = await _authService.RequestOtpAsync(new RequestOtpRequest(Phone), CancellationToken.None);
+
+        Assert.False(result.OtpRequired);
+        await _otpSender.DidNotReceive().SendAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _otpCodeRepository.DidNotReceive().Add(Arg.Any<OtpCode>());
+    }
+
+    [Fact]
+    public async Task With_otp_off_and_allowed_login_works_without_a_code()
+    {
+        GivenOtpSwitchedOff(allowedByServer: true);
+
+        var tokens = await _authService.VerifyOtpAsync(new VerifyOtpRequest(Phone, null), CancellationToken.None);
+
+        Assert.Equal(Phone, tokens.User.PhoneNumber);
+    }
+
+    [Fact]
+    public async Task With_otp_off_but_not_allowed_by_the_server_the_code_is_still_required()
+    {
+        GivenOtpSwitchedOff(allowedByServer: false);
+
+        var request = await _authService.RequestOtpAsync(new RequestOtpRequest(Phone), CancellationToken.None);
+        var error = await Assert.ThrowsAsync<BadRequestException>(
+            () => _authService.VerifyOtpAsync(new VerifyOtpRequest(Phone, null), CancellationToken.None));
+
+        Assert.True(request.OtpRequired);
+        Assert.Equal("otp.code_required", error.Code);
     }
 
     // ---------- Refresh ----------
@@ -237,9 +307,15 @@ public class AuthServiceTests
 
     private OtpCode GivenLatestCode(string code)
     {
-        var otpCode = new OtpCode(Phone, Secrets.HashOtpCode(Phone, code), _timeProvider.Now);
+        var otpCode = new OtpCode(Phone, Secrets.HashOtpCode(Phone, code), _timeProvider.Now, CodeLifetime);
         _otpCodeRepository.GetLatestAsync(Phone, Arg.Any<CancellationToken>()).Returns(otpCode);
         return otpCode;
+    }
+
+    private void GivenOtpSwitchedOff(bool allowedByServer)
+    {
+        _settings.AllowLoginWithoutOtp = allowedByServer;
+        _appSettings.GetAsync(IdentityRuntimeSettings.OtpEnabled, Arg.Any<CancellationToken>()).Returns(false);
     }
 
     private User GivenUser()

@@ -8,7 +8,7 @@ namespace FosolHat.ArchitectureTests;
 public class ModuleArchitectureTests
 {
     private static readonly string[] ModuleNames =
-        ["Identity", "Catalog", "Cycles", "Ordering", "Supply", "Fulfillment", "Money", "Notifications", "Support"];
+        ["Identity", "Catalog", "Cycles", "Ordering", "Supply", "Fulfillment", "Money", "Notifications", "Support", "Settings"];
 
     public static TheoryData<string> Modules => new(ModuleNames);
 

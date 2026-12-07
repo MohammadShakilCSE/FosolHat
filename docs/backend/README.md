@@ -69,6 +69,7 @@ The backend is a **modular monolith**:
 | [Money](../../backend/src/FosolHat.Modules.Money/README.md) | Wallets, ledger, invoices, payouts | Not started |
 | [Notifications](../../backend/src/FosolHat.Modules.Notifications/README.md) | SMS and WhatsApp messages | Not started |
 | [Support](../../backend/src/FosolHat.Modules.Support/README.md) | Complaints | Not started |
+| [Settings](../../backend/src/FosolHat.Modules.Settings/README.md) | Runtime settings admins change without a restart (feature switches, limits) | **Done** |
 
 **Why modules?** Think of them as departments. Accounts (Money) doesn't open the Orders department's filing cabinet; it asks, or gets a message. In code, that means **a module never reads or writes another module's tables or classes**. A change in one module can't quietly break another.
 
@@ -83,7 +84,7 @@ backend/
 ├── src/
 │   ├── FosolHat.Api/                # starts the app: Program.cs, error handling, settings
 │   ├── FosolHat.Modules.<Name>/     # one project per module (see table above)
-│   ├── FosolHat.Contracts/          # the few things modules share with each other (events), folder per module
+│   ├── FosolHat.Contracts/          # the few things modules share with each other (events, IAppSettings), folder per module
 │   └── FosolHat.SharedKernel/       # tiny shared basics: Entity base class, exception types, Roles, ICurrentUser
 └── tests/
     ├── FosolHat.ArchitectureTests/  # checks the structure rules (section 10)
@@ -153,6 +154,8 @@ Short version. Work inside-out, so each step only needs the previous ones:
 10. **Update the module's README.md**: new endpoints, rules, error codes or tables.
 
 **Git:** every feature has its own branch (`feature/<name>`), and changes go into `main` through a pull request. See [CLAUDE.md](../../CLAUDE.md).
+
+**Switches and limits admins may want to change** (a feature on/off, "max 5 attempts", "wait 60 seconds"): make them **runtime settings** instead of constants. Declare them in your module, register them, and read them with `IAppSettings`; they then appear in `/admin/settings`. How-to: [Settings README](../../backend/src/FosolHat.Modules.Settings/README.md#adding-a-setting-to-your-module). Secrets and connection strings stay in `appsettings.json`.
 
 ## 6. Errors and error codes
 

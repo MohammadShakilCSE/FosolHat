@@ -9,6 +9,7 @@
     <Project Path="src/FosolHat.Modules.Money/FosolHat.Modules.Money.csproj" />
     <Project Path="src/FosolHat.Modules.Notifications/FosolHat.Modules.Notifications.csproj" />
     <Project Path="src/FosolHat.Modules.Ordering/FosolHat.Modules.Ordering.csproj" />
+    <Project Path="src/FosolHat.Modules.Settings/FosolHat.Modules.Settings.csproj" />
     <Project Path="src/FosolHat.Modules.Supply/FosolHat.Modules.Supply.csproj" />
     <Project Path="src/FosolHat.Modules.Support/FosolHat.Modules.Support.csproj" />
     <Project Path="src/FosolHat.SharedKernel/FosolHat.SharedKernel.csproj" />
@@ -17,5 +18,6 @@
     <Project Path="tests/FosolHat.ArchitectureTests/FosolHat.ArchitectureTests.csproj" />
     <Project Path="tests/FosolHat.Modules.Catalog.Tests/FosolHat.Modules.Catalog.Tests.csproj" />
     <Project Path="tests/FosolHat.Modules.Identity.Tests/FosolHat.Modules.Identity.Tests.csproj" />
+    <Project Path="tests/FosolHat.Modules.Settings.Tests/FosolHat.Modules.Settings.Tests.csproj" />
   </Folder>
 </Solution>
