@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="..\FosolHat.Modules.Identity\FosolHat.Modules.Identity.csproj" />
+    <ProjectReference Include="..\FosolHat.Modules.Catalog\FosolHat.Modules.Catalog.csproj" />
+    <ProjectReference Include="..\FosolHat.Modules.Cycles\FosolHat.Modules.Cycles.csproj" />
+    <ProjectReference Include="..\FosolHat.Modules.Ordering\FosolHat.Modules.Ordering.csproj" />
+    <ProjectReference Include="..\FosolHat.Modules.Supply\FosolHat.Modules.Supply.csproj" />
+    <ProjectReference Include="..\FosolHat.Modules.Fulfillment\FosolHat.Modules.Fulfillment.csproj" />
+    <ProjectReference Include="..\FosolHat.Modules.Money\FosolHat.Modules.Money.csproj" />
+    <ProjectReference Include="..\FosolHat.Modules.Notifications\FosolHat.Modules.Notifications.csproj" />
+    <ProjectReference Include="..\FosolHat.Modules.Support\FosolHat.Modules.Support.csproj" />
+  </ItemGroup>
+</Project>

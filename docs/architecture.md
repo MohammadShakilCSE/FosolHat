@@ -67,20 +67,16 @@ flowchart LR
 ```
 FosolHat/
 ├── backend/
-│   ├── FosolHat.sln
+│   ├── FosolHat.slnx
 │   ├── src/
-│   │   ├── FosolHat.Api/            # host: endpoints, auth, Hangfire, DI
-│   │   ├── FosolHat.Modules.Identity/
-│   │   ├── FosolHat.Modules.Catalog/
-│   │   ├── FosolHat.Modules.Cycles/
-│   │   ├── FosolHat.Modules.Ordering/
-│   │   ├── FosolHat.Modules.Supply/
-│   │   ├── FosolHat.Modules.Fulfillment/
-│   │   ├── FosolHat.Modules.Money/
-│   │   ├── FosolHat.Modules.Notifications/
-│   │   ├── FosolHat.Modules.Support/
-│   │   └── FosolHat.SharedKernel/   # Money type, Result, clock, ids, events
+│   │   ├── FosolHat.Api/              # starts the app: auth, Hangfire, error handling, wires modules
+│   │   ├── FosolHat.Modules.<Name>/   # one per module (Identity, Catalog, Cycles, Ordering,
+│   │   │                              #   Supply, Fulfillment, Money, Notifications, Support)
+│   │   ├── FosolHat.Contracts/        # what modules share with each other (events), folder per module
+│   │   └── FosolHat.SharedKernel/     # Entity base class, NotFound/BusinessRule/Forbidden exceptions
 │   └── tests/
+│       ├── FosolHat.ArchitectureTests/    # checks the rules in 2.1
+│       └── FosolHat.Modules.<Name>.Tests/ # entity rule tests per module
 ├── apps/
 │   ├── web/                         # Next.js buyer site
 │   └── admin/                       # Vite: /admin + /field
@@ -90,7 +86,40 @@ FosolHat/
 └── docker-compose.yml
 ```
 
-Each module has its own Postgres schema (`catalog`, `ordering`, …), its own `DbContext`, and a public interface (`I<Module>Service`). Modules never query another module's tables directly.
+One PostgreSQL database; each module has its own schema (`catalog`, `ordering`, …) and its own `DbContext`. Modules never query another module's tables directly.
+
+### 2.1 Backend structure
+
+**Guiding rule: a junior developer with about 2 years of experience must be able to read the code.** We use a *modular monolith* (one app split into business modules) with a simple layered structure inside each module.
+
+```
+FosolHat.Modules.Ordering/
+├── Controllers/   # receives HTTP requests, calls a service, returns the result
+├── Services/      # the steps of each feature: load → call entity → save → return DTO
+├── Entities/      # data + business rules ("can't change an order after cut-off")
+├── Dtos/          # what the API sends and receives
+├── Data/          # DbContext and table configuration (EF Core)
+└── OrderingModule.cs  # registers the module's services
+```
+
+**One request:** `OrdersController` → `OrderService` → `order.Skip(now)` → `SaveChangesAsync()` → 204. If a rule is broken, the entity throws `BusinessRuleException`, and `AppExceptionHandler` in the API turns it into a 409 JSON error with a code such as `order.cutoff_passed`, which the frontend translates.
+
+**Rules** (1–4 are checked by `FosolHat.ArchitectureTests`)
+1. Controllers never touch the database; they call a service.
+2. Business rules live in entity methods, so they exist in one place and are tested without a database.
+3. Entities don't use EF Core, ASP.NET Core or services.
+4. A module never references another module. Shared things (events) go in `FosolHat.Contracts`.
+5. Controllers return DTOs, never entities.
+
+**Conventions**
+- One service per main entity (`OrderService`). Hangfire jobs call the same services as controllers.
+- Services use the module's `DbContext` directly: no repository layer, no MediatR, no AutoMapper. Mapping is a static `Dto.From(entity)`.
+- Errors are exceptions: `NotFoundException` (404), `BusinessRuleException` (409), `ForbiddenException` (403). Anything else is a 500.
+- External providers (bKash, Nagad, SSLCommerz, SMS, WhatsApp, maps, storage) each get an interface, so tests can use fakes. This is the one place we add interfaces up front.
+- Time comes from the injected .NET `TimeProvider`, never `DateTime.Now`. All schedule logic uses `Asia/Dhaka`.
+- Cross-module writes go through events (outbox), never another module's `DbContext`.
+
+The `backend-module` skill in `.claude/skills/` has step-by-step instructions and complete example code.
 
 ## 3. Modules
 

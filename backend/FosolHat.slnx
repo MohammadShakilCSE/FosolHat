@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FosolHat.Api/FosolHat.Api.csproj" />
+    <Project Path="src/FosolHat.Contracts/FosolHat.Contracts.csproj" />
+    <Project Path="src/FosolHat.Modules.Catalog/FosolHat.Modules.Catalog.csproj" />
+    <Project Path="src/FosolHat.Modules.Cycles/FosolHat.Modules.Cycles.csproj" />
+    <Project Path="src/FosolHat.Modules.Fulfillment/FosolHat.Modules.Fulfillment.csproj" />
+    <Project Path="src/FosolHat.Modules.Identity/FosolHat.Modules.Identity.csproj" />
+    <Project Path="src/FosolHat.Modules.Money/FosolHat.Modules.Money.csproj" />
+    <Project Path="src/FosolHat.Modules.Notifications/FosolHat.Modules.Notifications.csproj" />
+    <Project Path="src/FosolHat.Modules.Ordering/FosolHat.Modules.Ordering.csproj" />
+    <Project Path="src/FosolHat.Modules.Supply/FosolHat.Modules.Supply.csproj" />
+    <Project Path="src/FosolHat.Modules.Support/FosolHat.Modules.Support.csproj" />
+    <Project Path="src/FosolHat.SharedKernel/FosolHat.SharedKernel.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FosolHat.ArchitectureTests/FosolHat.ArchitectureTests.csproj" />
+  </Folder>
+</Solution>
