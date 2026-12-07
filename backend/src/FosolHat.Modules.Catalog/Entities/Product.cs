@@ -2,6 +2,10 @@ using FosolHat.SharedKernel;
 
 namespace FosolHat.Modules.Catalog.Entities;
 
+/// <summary>
+/// Something Fosol Hat can sell (e.g. Tomato, sold per Kg). This is the master record only:
+/// the price changes every week and will live in a price list per cycle, not here.
+/// </summary>
 public class Product : Entity
 {
     // Needed by EF Core to load products from the database.

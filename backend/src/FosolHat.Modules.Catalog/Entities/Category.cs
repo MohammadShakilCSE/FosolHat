@@ -2,6 +2,10 @@ using FosolHat.SharedKernel;
 
 namespace FosolHat.Modules.Catalog.Entities;
 
+/// <summary>
+/// A group of products shown together on the buyer site (e.g. Vegetables). Every product belongs to one category.
+/// Names are stored in Bangla and English; the website shows the one matching the buyer's language.
+/// </summary>
 public class Category : Entity
 {
     // Needed by EF Core to load categories from the database.

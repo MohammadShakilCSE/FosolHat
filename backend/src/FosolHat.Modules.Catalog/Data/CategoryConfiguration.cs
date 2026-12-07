@@ -14,6 +14,8 @@ public class CategoryConfiguration : IEntityTypeConfiguration<Category>
         builder.Property(c => c.NameBn).HasMaxLength(100);
         builder.Property(c => c.NameEn).HasMaxLength(100);
 
+        // Safety net only: this index is case-sensitive. The friendly, case-insensitive check
+        // (which returns "category.name_taken") is CategoryRepository.NameExistsAsync.
         builder.HasIndex(c => c.NameEn).IsUnique();
     }
 }

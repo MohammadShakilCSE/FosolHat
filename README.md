@@ -2,7 +2,9 @@
 
 Farm-to-buyer marketplace for Bangladesh: village hubs, business buyers first, pre-orders and farm boxes.
 
-- Architecture: [docs/architecture.md](docs/architecture.md)
+- Architecture (business and system design): [docs/architecture.md](docs/architecture.md)
+- Backend developer guide (setup, structure, how to add a feature): [docs/backend/README.md](docs/backend/README.md)
+- Each backend module has its own `README.md` in `backend/src/FosolHat.Modules.<Name>/`
 
 ## Planned structure
 
