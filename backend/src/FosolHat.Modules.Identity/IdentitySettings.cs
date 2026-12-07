@@ -14,6 +14,13 @@ public class IdentitySettings
     public bool LogOtpCodesInsteadOfSending { get; set; }
 
     /// <summary>
+    /// Safety lock for the "identity.otp.enabled" runtime setting. When false (the default, and production),
+    /// the SMS code is always required, even if an admin switches OTP off in /admin/settings.
+    /// One wrong click in the admin app must not let anyone log in as anyone.
+    /// </summary>
+    public bool AllowLoginWithoutOtp { get; set; }
+
+    /// <summary>
     /// Phone numbers that become Admin on their FIRST login (any format, e.g. "01700000000").
     /// This is how the very first admin is created; later admins are promoted through /admin/users.
     /// </summary>

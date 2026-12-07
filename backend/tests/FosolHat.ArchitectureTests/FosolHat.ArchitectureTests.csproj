@@ -15,6 +15,7 @@
     <ProjectReference Include="..\..\src\FosolHat.Modules.Money\FosolHat.Modules.Money.csproj" />
     <ProjectReference Include="..\..\src\FosolHat.Modules.Notifications\FosolHat.Modules.Notifications.csproj" />
     <ProjectReference Include="..\..\src\FosolHat.Modules.Support\FosolHat.Modules.Support.csproj" />
+    <ProjectReference Include="..\..\src\FosolHat.Modules.Settings\FosolHat.Modules.Settings.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />

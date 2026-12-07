@@ -71,7 +71,7 @@ FosolHat/
 │   ├── src/
 │   │   ├── FosolHat.Api/              # starts the app: auth, Hangfire, error handling, wires modules
 │   │   ├── FosolHat.Modules.<Name>/   # one per module (Identity, Catalog, Cycles, Ordering,
-│   │   │                              #   Supply, Fulfillment, Money, Notifications, Support)
+│   │   │                              #   Supply, Fulfillment, Money, Notifications, Support, Settings)
 │   │   ├── FosolHat.Contracts/        # what modules share with each other (events), folder per module
 │   │   └── FosolHat.SharedKernel/     # Entity base class, NotFound/BusinessRule/Forbidden exceptions
 │   └── tests/

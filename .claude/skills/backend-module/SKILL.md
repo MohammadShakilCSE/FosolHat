@@ -11,7 +11,7 @@ Complete, working code for every file type is in [references/templates.md](refer
 
 ## How the backend is organised
 
-The backend is one application with one PostgreSQL database. It is split into **modules**, one per business area: Identity, Catalog, Cycles, Ordering, Supply, Fulfillment, Money, Notifications, Support. Each module is one project, `src/FosolHat.Modules.<Name>/`, and owns its own tables in its own database schema (`catalog.products`, `ordering.orders`, …).
+The backend is one application with one PostgreSQL database. It is split into **modules**, one per business area: Identity, Catalog, Cycles, Ordering, Supply, Fulfillment, Money, Notifications, Support, plus Settings (runtime settings admins can change). Each module is one project, `src/FosolHat.Modules.<Name>/`, and owns its own tables in its own database schema (`catalog.products`, `ordering.orders`, …).
 
 Inside each module, every folder has one job:
 
@@ -81,7 +81,7 @@ Follow this order. Each step only needs the previous ones.
 
 ## A module's first database tables
 
-All nine modules exist as empty projects. The first time one needs a database:
+All modules exist as empty projects. The first time one needs a database:
 
 1. Add `Npgsql.EntityFrameworkCore.PostgreSQL` and `EFCore.NamingConventions` at their **10.x** versions (11.x requires .NET 11).
 2. Create `Repositories/I<Module>UnitOfWork.cs` and `Data/<Module>DbContext.cs`. The DbContext implements the unit of work, uses its own schema (the module name in lowercase) and keeps the `ValueGeneratedNever` loop. Copy from templates §6.
@@ -89,7 +89,7 @@ All nine modules exist as empty projects. The first time one needs a database:
 4. In `src/FosolHat.Api/Program.cs`, add the DbContext to the development auto-migration block, next to `CatalogDbContext`.
 5. Create a test project `tests/FosolHat.Modules.<Module>.Tests` (copy the Catalog one) and `dotnet sln add` it.
 
-A brand new module (not one of the nine) also needs: its project added to `moduleAssemblies` and `Add<Name>Module(...)` in `Program.cs`; references from `FosolHat.Api` and `FosolHat.ArchitectureTests`; and `"<Name>"` added to `ModuleNames` in the architecture tests.
+A brand new module (not one of the existing ones) also needs: its project added to `moduleAssemblies` and `Add<Name>Module(...)` in `Program.cs`; references from `FosolHat.Api` and `FosolHat.ArchitectureTests`; and `"<Name>"` added to `ModuleNames` in the architecture tests.
 
 ## Style: keep it junior-friendly
 
@@ -111,6 +111,7 @@ A brand new module (not one of the nine) also needs: its project added to `modul
 - **Tables:** set `ToTable("plural_snake_case")` explicitly and `.IsRequired()` on required relationships (otherwise the foreign key becomes nullable). Set `HasMaxLength` on strings to match the DTO's `StringLength`. Money is `HasPrecision(12, 2)`, quantities `HasPrecision(12, 3)`.
 - **Logging:** inject `ILogger<T>` and use message templates (`_logger.LogInformation("Payout batch {BatchId} created", batchId)`), never `$"..."` interpolation. Don't catch an exception just to log it: unhandled exceptions are already logged with their stack trace to the error file. Expected outcomes (`BusinessRuleException`, `NotFoundException`) are logged at Information by `AppExceptionHandler`. Never log OTP codes, tokens, passwords, phone, bKash or NID numbers. Details: `docs/backend/README.md` §7.
 - **Two writers at once:** if users and a background job can change the same row (orders around cut-off, wallets), add `builder.Property<uint>("Version").IsRowVersion();` in the configuration. In the service, catch `DbUpdateConcurrencyException` and throw a `BusinessRuleException`.
+- **Switches and limits:** a feature on/off or a business number admins may want to change ("max 5 attempts") is a runtime setting, not a constant: declare a `BooleanSetting`/`IntegerSetting` in `<Module>RuntimeSettings`, register each with `services.AddSingleton<SettingDefinition>(...)`, read it with `IAppSettings` (Contracts). See `backend/src/FosolHat.Modules.Settings/README.md`. A switch that turns off a security feature also needs a lock in appsettings (like `Identity:AllowLoginWithoutOtp`).
 - **Who can do what:** put `[Authorize(Roles = Roles.X)]` on every controller (constants from `FosolHat.SharedKernel.Roles`, never a typed string; plain `[Authorize]` = any logged-in user). Roles don't prove ownership: in the service, inject `ICurrentUser` and check that the record belongs to the caller (`if (order.BuyerId != _currentUser.UserId) throw new ForbiddenException(...)`). Never use `HttpContext` in services. Organization membership isn't built yet; if a feature needs "the caller's organization", tell the user rather than inventing it.
 
 ## Finish

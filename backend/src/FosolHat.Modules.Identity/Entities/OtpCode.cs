@@ -9,11 +9,6 @@ namespace FosolHat.Modules.Identity.Entities;
 /// </summary>
 public class OtpCode : Entity
 {
-    public static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(5);
-
-    /// <summary>After this many wrong guesses the code stops working, so nobody can try all 1,000,000 codes.</summary>
-    public const int MaxFailedAttempts = 5;
-
     // Needed by EF Core to load codes from the database.
     private OtpCode()
     {
@@ -21,12 +16,16 @@ public class OtpCode : Entity
         CodeHash = string.Empty;
     }
 
-    public OtpCode(string phoneNumber, string codeHash, DateTimeOffset now)
+    /// <param name="phoneNumber">Normalized phone number.</param>
+    /// <param name="codeHash">See <c>Secrets.HashOtpCode</c>.</param>
+    /// <param name="now">Current time.</param>
+    /// <param name="lifetime">How long the code works (runtime setting "identity.otp.lifetime_minutes").</param>
+    public OtpCode(string phoneNumber, string codeHash, DateTimeOffset now, TimeSpan lifetime)
     {
         PhoneNumber = phoneNumber;
         CodeHash = codeHash;
         CreatedAt = now;
-        ExpiresAt = now + Lifetime;
+        ExpiresAt = now + lifetime;
     }
 
     public string PhoneNumber { get; private set; }
@@ -40,7 +39,13 @@ public class OtpCode : Entity
     /// Checks a code the user typed (already hashed). A correct code is marked as used; a wrong one counts as a failed attempt.
     /// Returns a result instead of throwing, because the caller must save the changed attempt count either way.
     /// </summary>
-    public OtpCheckResult Check(string codeHash, DateTimeOffset now)
+    /// <param name="codeHash">Hash of the code the user typed.</param>
+    /// <param name="now">Current time.</param>
+    /// <param name="maxFailedAttempts">
+    /// After this many wrong guesses the code stops working, so nobody can try all 1,000,000 codes
+    /// (runtime setting "identity.otp.max_wrong_attempts").
+    /// </param>
+    public OtpCheckResult Check(string codeHash, DateTimeOffset now, int maxFailedAttempts)
     {
         if (UsedAt != null)
         {
@@ -52,7 +57,7 @@ public class OtpCode : Entity
             return OtpCheckResult.Expired;
         }
 
-        if (FailedAttempts >= MaxFailedAttempts)
+        if (FailedAttempts >= maxFailedAttempts)
         {
             return OtpCheckResult.TooManyAttempts;
         }
@@ -67,7 +72,7 @@ public class OtpCode : Entity
         {
             FailedAttempts++;
 
-            if (FailedAttempts >= MaxFailedAttempts)
+            if (FailedAttempts >= maxFailedAttempts)
             {
                 return OtpCheckResult.TooManyAttempts;
             }
