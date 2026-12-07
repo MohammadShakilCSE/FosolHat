@@ -36,7 +36,8 @@ public class ModuleArchitectureTests
 
         var result = Types.InAssembly(LoadModule(module))
             .That().ResideInNamespace($"{root}.Controllers")
-            .ShouldNot().HaveDependencyOnAny($"{root}.Data", "Microsoft.EntityFrameworkCore", "Npgsql")
+            .ShouldNot().HaveDependencyOnAny(
+                $"{root}.Data", $"{root}.Repositories", "Microsoft.EntityFrameworkCore", "Npgsql")
             .GetResult();
 
         AssertPassed(result);
@@ -44,13 +45,29 @@ public class ModuleArchitectureTests
 
     [Theory]
     [MemberData(nameof(Modules))]
-    public void Services_and_dtos_do_not_use_web_types(string module)
+    public void Services_use_repository_interfaces_not_the_database(string module)
     {
         var root = $"FosolHat.Modules.{module}";
 
         var result = Types.InAssembly(LoadModule(module))
-            .That().ResideInNamespace($"{root}.Services").Or().ResideInNamespace($"{root}.Dtos")
-            .ShouldNot().HaveDependencyOnAny($"{root}.Controllers", "Microsoft.AspNetCore")
+            .That().ResideInNamespace($"{root}.Services").Or().ResideInNamespace($"{root}.Repositories")
+            .ShouldNot().HaveDependencyOnAny(
+                $"{root}.Data", $"{root}.Controllers", "Microsoft.EntityFrameworkCore", "Npgsql", "Microsoft.AspNetCore")
+            .GetResult();
+
+        AssertPassed(result);
+    }
+
+    [Theory]
+    [MemberData(nameof(Modules))]
+    public void Dtos_do_not_use_web_or_database_types(string module)
+    {
+        var root = $"FosolHat.Modules.{module}";
+
+        var result = Types.InAssembly(LoadModule(module))
+            .That().ResideInNamespace($"{root}.Dtos")
+            .ShouldNot().HaveDependencyOnAny(
+                $"{root}.Data", $"{root}.Controllers", "Microsoft.EntityFrameworkCore", "Microsoft.AspNetCore")
             .GetResult();
 
         AssertPassed(result);

@@ -1,28 +1,29 @@
 ---
 name: backend-module
-description: How to write Fosol Hat backend code in backend/ (ASP.NET Core, EF Core + PostgreSQL, one project per business module, Controllers → Services → Entities → Data). Covers adding a feature end to end (controller, service, entity, DTO, table, tests) and creating a new module. Use it whenever the user asks to add or implement an API endpoint, controller, service, entity, table, or module in the backend, or asks how backend code should be structured, even if they don't say "module".
+description: How to write Fosol Hat backend code in backend/ (ASP.NET Core, EF Core + PostgreSQL, one project per business module, SOLID layering Controllers → Services → Repositories → Data with interfaces and a unit of work). Covers adding a feature end to end (controller, service, repository, entity, DTO, table, migration, tests) and creating a new module. Use it whenever the user asks to add or implement an API endpoint, controller, service, repository, entity, table, or module in the backend, or asks how backend code should be structured, even if they don't say "module".
 ---
 
 # Writing Fosol Hat backend code
 
-**The most important rule: a junior developer with about 2 years of experience must be able to read the code.** Use familiar ASP.NET Core patterns, plain constructors, `if` statements and clear names. When choosing between clever and obvious, choose obvious.
+**The most important rule: a junior developer with about 2 years of experience must be able to read the code.** Use familiar ASP.NET Core patterns: constructor injection, interfaces, repositories, `if` statements and clear names. When choosing between clever and obvious, choose obvious.
 
-Complete, working example code for every file type is in [references/templates.md](references/templates.md). Open it when you write the files, and copy its shape.
+Complete, working code for every file type is in [references/templates.md](references/templates.md). Sections 1–11 are the real Catalog module; section 12 shows an entity with business rules and child rows. Open it when you write the files, and copy its shape.
 
 ## How the backend is organised
 
-The backend is one application with one PostgreSQL database. It is split into **modules**, one per business area: Identity, Catalog, Cycles, Ordering, Supply, Fulfillment, Money, Notifications, Support. Each module is one project, `src/FosolHat.Modules.<Name>/`, and owns its own tables in its own database schema (`ordering.orders`, `money.wallets`, …).
+The backend is one application with one PostgreSQL database. It is split into **modules**, one per business area: Identity, Catalog, Cycles, Ordering, Supply, Fulfillment, Money, Notifications, Support. Each module is one project, `src/FosolHat.Modules.<Name>/`, and owns its own tables in its own database schema (`catalog.products`, `ordering.orders`, …).
 
 Inside each module, every folder has one job:
 
 ```
-FosolHat.Modules.Ordering/
-├── Controllers/   receives HTTP requests, calls a service, returns the result
-├── Services/      the steps of each feature: load → call entity → save → return DTO
-├── Entities/      the data + business rules ("can't change an order after cut-off")
-├── Dtos/          what the API sends and receives
-├── Data/          DbContext and table configuration (EF Core)
-└── OrderingModule.cs   registers the module's services
+FosolHat.Modules.Catalog/
+├── Controllers/    receives HTTP requests, calls a service interface, returns the result
+├── Services/       IProductService + ProductService: the steps of each feature
+├── Repositories/   interfaces only: IProductRepository, ICatalogUnitOfWork
+├── Data/           EF Core: CatalogDbContext (also the unit of work), ProductRepository, table configurations, migrations
+├── Entities/       the data + business rules (Product, Category)
+├── Dtos/           what the API sends and receives
+└── CatalogModule.cs   registers everything in dependency injection
 ```
 
 Shared projects:
@@ -33,66 +34,77 @@ Shared projects:
 ## One request, start to finish
 
 ```
-PATCH /orders/{id}/lines
-→ OrdersController.SetLine          calls _orderService.SetLineAsync(...)
-→ OrderService.SetLineAsync         loads the order from OrderingDbContext
-→ order.SetLine(product, qty, now)  checks the rules, throws BusinessRuleException if broken
-→ _db.SaveChangesAsync()            saves
-← OrderDto                          controller returns Ok(dto) → 200
-   or the exception                 AppExceptionHandler → 409 with { title: "order.cutoff_passed" }
+POST /admin/products/{id}/deactivate
+→ AdminProductsController.Deactivate     calls _productService.DeactivateAsync(...)    (IProductService)
+→ ProductService.DeactivateAsync         _productRepository.GetByIdAsync(...)          (IProductRepository)
+→ product.Deactivate()                   the entity changes itself; rules throw BusinessRuleException
+→ _unitOfWork.SaveChangesAsync()         saves all changes in one transaction           (ICatalogUnitOfWork)
+← controller returns NoContent()         → 204
+   or an exception                       AppExceptionHandler → 404 / 409 JSON with a code like "product.not_found"
 ```
 
-## The five rules the folders protect
+## The rules (SOLID in practice)
 
-The architecture tests (`tests/FosolHat.ArchitectureTests`) check rules 1 to 4 automatically.
+The architecture tests (`tests/FosolHat.ArchitectureTests`) check rules 1 to 5 automatically.
 
-1. **Controllers never touch the database.** They call one service method and return `Ok(...)` or `NoContent()`. This is why a Hangfire job can reuse the same service.
-2. **Business rules live in entity methods**, not in controllers or services. A service calls `order.Skip(now)` and does not check the cut-off itself. The rule then exists in one place and is tested once.
-3. **Entities don't know about the database, the web, or services.** They're plain C# classes, so tests run without a database.
-4. **A module never references another module's project or tables.** If Ordering needs something from Money, it goes through `FosolHat.Contracts`. If the mechanism for that doesn't exist yet (events, outbox), stop and ask the user instead of working around it.
-5. **Never return an entity from a controller.** Map it to a DTO, so the database can change without breaking the website.
+1. **Controllers depend on service interfaces** (`IProductService`). They never touch repositories, the DbContext or EF Core.
+2. **Services depend on repository and unit-of-work interfaces**, never on the DbContext or EF Core. That's the "D" in SOLID, and it's why services can be unit-tested with fakes.
+3. **EF Core lives only in `Data/`.** Repository implementations and the DbContext are the only classes that write queries.
+4. **Entities are plain C#.** No EF Core, ASP.NET or services. Business rules are entity methods (`order.Skip(now)`), so each rule exists in one place.
+5. **A module never references another module's project or tables.** Shared things go in `FosolHat.Contracts`. If the mechanism for that doesn't exist yet (events, outbox), stop and ask the user instead of working around it.
+6. **Controllers return DTOs, never entities**, so the database can change without breaking the website.
+
+**Repositories: specific, not generic.**
+- Make one repository per main entity, with only the methods services need: `GetByIdAsync`, `ListAsync(filters)`, `NameExistsAsync`, `Add`.
+- Don't add a generic `IRepository<T>`, and don't expose `IQueryable`. Both let query logic leak back into services.
+- Child rows (order lines) have no repository of their own; they're loaded and saved through their parent.
+
+**Unit of work: one per module.** `I<Module>UnitOfWork` has `SaveChangesAsync`, and the module's DbContext implements it. Repositories only add, load and change things. The service decides when to save by calling the unit of work once at the end, so everything is saved together.
 
 ## Adding a feature to an existing module
 
 Follow this order. Each step only needs the previous ones.
 
-1. **Entity:** add a method holding the rule, or a new entity class in `Entities/`. Throw `BusinessRuleException("<entity>.<reason>", "message")` when a rule is broken. The code is lower_snake_case, for example `order.cutoff_passed`, because the frontend translates it into Bangla or English.
-2. **Test the entity** in `tests/FosolHat.Modules.<Module>.Tests/`. Write one test for the allowed case and one for each rejected case.
-3. **DTOs:** add the request and response records in `Dtos/`. Give the response DTO a static `From(entity)` method.
-4. **Service:** add a method to the existing `<Entity>Service`, or create one for a new main entity: load → entity method → `SaveChangesAsync` → `Dto.From(...)`. Throw `NotFoundException` when the record doesn't exist.
-5. **Data:** for a new entity, add a `DbSet` to the module's DbContext and an `<Entity>Configuration` file.
-6. **Controller:** add an action that calls the service, plus `ProducesResponseType` attributes for each possible status.
-7. **Register** a new service in `<Module>Module.cs` with `services.AddScoped<XService>();`.
-8. **Migration**, if tables changed (see "Finish").
+1. **Entity:** add a method holding the rule, or a new entity class in `Entities/`. Throw `BusinessRuleException("<entity>.<reason>", "message")` when a rule is broken. The code is lower_snake_case, like `order.cutoff_passed`, because the frontend translates it into Bangla or English.
+2. **Entity test** in `tests/FosolHat.Modules.<Module>.Tests/`: one test for the allowed case and one for each rejected case.
+3. **DTOs** in `Dtos/`: the request record(s), plus a response record with a static `From(entity)`.
+4. **Repository:** add the query method the service needs to `I<Entity>Repository` and implement it in `Data/<Entity>Repository.cs`. For a new main entity, create both files, and add a `DbSet` plus an `<Entity>Configuration` in `Data/`.
+5. **Service:** add the method to `I<Entity>Service` and `<Entity>Service`: load via repository → entity method → `_unitOfWork.SaveChangesAsync` → `Dto.From(...)`. Throw `NotFoundException` when a record doesn't exist.
+6. **Service test** with NSubstitute fakes (see templates §11) for each branch: success, not found, rule broken.
+7. **Controller:** add an action that calls the service interface, plus `ProducesResponseType` for each possible status.
+8. **Register** new interfaces in `<Module>Module.cs`, e.g. `services.AddScoped<IProductRepository, ProductRepository>();` and `services.AddScoped<IProductService, ProductService>();`.
+9. **Migration**, if tables changed (see "Finish").
 
-## Creating a new module
+## A module's first database tables
 
-All nine modules already exist as empty projects. You only need this section for a brand new one, `<Name>`:
+All nine modules exist as empty projects. The first time one needs a database:
 
-1. Copy an existing module's `.csproj` into `src/FosolHat.Modules.<Name>/`, then add `<Name>Module.cs` with `Add<Name>Module(...)`.
-2. In `src/FosolHat.Api/Program.cs`, add `typeof(<Name>Module).Assembly` to `moduleAssemblies` and call `builder.Services.Add<Name>Module(builder.Configuration)`.
-3. Reference the new project from `FosolHat.Api` and `FosolHat.ArchitectureTests`, and add `"<Name>"` to `ModuleNames` in the architecture tests.
-4. Run `dotnet sln add` for the project and its test project.
+1. Add `Npgsql.EntityFrameworkCore.PostgreSQL` and `EFCore.NamingConventions` at their **10.x** versions (11.x requires .NET 11).
+2. Create `Repositories/I<Module>UnitOfWork.cs` and `Data/<Module>DbContext.cs`. The DbContext implements the unit of work, uses its own schema (the module name in lowercase) and keeps the `ValueGeneratedNever` loop. Copy from templates §6.
+3. Register the DbContext and the unit of work in `<Module>Module.cs` (templates §10).
+4. In `src/FosolHat.Api/Program.cs`, add the DbContext to the development auto-migration block, next to `CatalogDbContext`.
+5. Create a test project `tests/FosolHat.Modules.<Module>.Tests` (copy the Catalog one) and `dotnet sln add` it.
 
-The first time any module needs a database, add the packages `Npgsql.EntityFrameworkCore.PostgreSQL` and `EFCore.NamingConventions` at their **10.x** versions (11.x requires .NET 11). Then copy the DbContext and registration from the templates; the schema name is the module name in lowercase.
+A brand new module (not one of the nine) also needs: its project added to `moduleAssemblies` and `Add<Name>Module(...)` in `Program.cs`; references from `FosolHat.Api` and `FosolHat.ArchitectureTests`; and `"<Name>"` added to `ModuleNames` in the architecture tests.
 
 ## Style: keep it junior-friendly
 
-- Use constructors with `private readonly` fields, not primary constructors. Use block bodies `{ }`, not `=>` one-liners for methods with logic.
+- Use constructors with `private readonly` fields, not primary constructors. Use block bodies `{ }` for methods with logic.
 - Use `if (x == null) throw new NotFoundException(...)` instead of `?? throw` chains or clever LINQ.
-- Choose full, plain names: `orderService`, `cancellationToken`, `existingLine`.
-- Don't add interfaces, base classes, generic repositories, MediatR, AutoMapper or "helpers" unless a real problem needs them. Fewer files and less indirection beat flexibility we don't need yet.
-- Write a comment only where a junior would ask "why?". The `ValueGeneratedNever` loop in the DbContext is the example.
+- Choose full, plain names: `productRepository`, `cancellationToken`, `existingLine`.
+- Interfaces are for the boundaries above: services, repositories, unit of work, and external providers (bKash, SMS, …). Don't add interfaces for entities, DTOs or configurations. Don't add base classes, MediatR, AutoMapper or "helpers" unless a real problem needs them.
+- Write a comment only where a junior would ask "why?".
 
 ## Things that break silently if done wrong
 
-- **Time:** services use the injected `TimeProvider` (`_timeProvider.GetUtcNow()`) and pass `now` into entity methods. Never `DateTime.Now`, because tests and scheduled jobs need control over time.
+- **Time:** services get the current time from the injected `TimeProvider` (`_timeProvider.GetUtcNow()`) and pass `now` into entity methods. Never `DateTime.Now`, because tests and scheduled jobs need control over time.
 - **IDs** are created in C# (`Guid.CreateVersion7()` in `Entity`). Keep the `ValueGeneratedNever` loop in every DbContext, or EF Core will try to UPDATE new child rows and fail.
-- **Validation attributes** on record parameters must not use `[property: Range(...)]`; with it, ASP.NET Core crashes with a 500. Write `[Range(...)]`.
-- **Tables:** set `ToTable("plural_snake_case")` explicitly, and use `.IsRequired()` on required relationships (otherwise the foreign key becomes nullable). Money is `HasPrecision(12, 2)`, quantities `HasPrecision(12, 3)`, enums `HasConversion<string>()`.
-- **Read-only queries** use `.AsNoTracking()`. List endpoints use `.Select(x => new XDto(...))` instead of loading full entities.
+- **Tracking:** `GetByIdAsync` must return a tracked entity (no `AsNoTracking`), or the changes won't be saved. Use `AsNoTracking()` only in list and read-only methods.
+- **Validation attributes** on record parameters must not use `[property: Range(...)]`; with it, ASP.NET Core crashes with a 500. Write `[Range(...)]`. Add `[EnumDataType(typeof(X))]` to enum fields so a number like `7` is rejected.
+- **Enums** travel as text (`"Kg"`) because of the `JsonStringEnumConverter` in `Program.cs`. Store them as text too: `HasConversion<string>()`.
+- **Tables:** set `ToTable("plural_snake_case")` explicitly and `.IsRequired()` on required relationships (otherwise the foreign key becomes nullable). Set `HasMaxLength` on strings to match the DTO's `StringLength`. Money is `HasPrecision(12, 2)`, quantities `HasPrecision(12, 3)`.
 - **Two writers at once:** if users and a background job can change the same row (orders around cut-off, wallets), add `builder.Property<uint>("Version").IsRowVersion();` in the configuration. In the service, catch `DbUpdateConcurrencyException` and throw a `BusinessRuleException`.
-- **Who can do what:** put `[Authorize(Roles = "...")]` on controllers. Check in the service that the record belongs to the caller (for example, the order belongs to their organization). If the Identity module can't provide the current user yet, tell the user rather than inventing something.
+- **Who can do what:** put `[Authorize(Roles = "...")]` on controllers. Check in the service that the record belongs to the caller (for example, the order belongs to their organization). Until the Identity module provides login and the current user, endpoints are open; say so in the PR rather than inventing an auth mechanism.
 
 ## Finish
 
@@ -100,13 +112,15 @@ Run from `backend/`; both must pass:
 
 ```
 dotnet build    # warnings count as errors
-dotnet test     # architecture rules + entity tests
+dotnet test     # architecture rules + entity and service tests
 ```
 
-If tables changed, create a migration. The first time, this needs the `dotnet-ef` tool and the `Microsoft.EntityFrameworkCore.Design` package (10.x) in `FosolHat.Api`:
+If tables changed, create a migration (the `dotnet-ef` tool is in the repo's tool manifest; run `dotnet tool restore` once):
 
 ```
 dotnet ef migrations add <Name> --project src/FosolHat.Modules.<Module> --startup-project src/FosolHat.Api --context <Module>DbContext --output-dir Data/Migrations
 ```
 
-Open the generated migration and check table names, nullability and precision before keeping it.
+Open the generated migration and check table names, nullability, max lengths and precision before keeping it.
+
+To try it for real: `docker compose up -d` in the repo root starts PostgreSQL on port **5433**. Then run the API with the `http` launch profile; in Development it applies migrations on startup. Open http://localhost:5080/scalar to call the endpoints.
