@@ -12,66 +12,97 @@ using FosolHat.Modules.Supply;
 using FosolHat.Modules.Support;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
+using Serilog;
 
-var builder = WebApplication.CreateBuilder(args);
+// A simple logger that works before appsettings are loaded, so even a crash during startup is written to a file.
+Log.Logger = new LoggerConfiguration()
+    .WriteTo.Console()
+    .WriteTo.File("logs/errors/fosolhat-errors-.log", restrictedToMinimumLevel: Serilog.Events.LogEventLevel.Error, rollingInterval: RollingInterval.Day)
+    .CreateBootstrapLogger();
 
-// Controllers live inside the module projects, so tell ASP.NET Core where to find them.
-System.Reflection.Assembly[] moduleAssemblies =
-[
-    typeof(IdentityModule).Assembly,
-    typeof(CatalogModule).Assembly,
-    typeof(CyclesModule).Assembly,
-    typeof(OrderingModule).Assembly,
-    typeof(SupplyModule).Assembly,
-    typeof(FulfillmentModule).Assembly,
-    typeof(MoneyModule).Assembly,
-    typeof(NotificationsModule).Assembly,
-    typeof(SupportModule).Assembly,
-];
+try
+{
+    var builder = WebApplication.CreateBuilder(args);
 
-var mvc = builder.Services.AddControllers()
-    .AddJsonOptions(options =>
+    // Replace the startup logger with the full one configured in appsettings.json ("Serilog" section).
+    builder.Services.AddSerilog((services, loggerConfiguration) => loggerConfiguration
+        .ReadFrom.Configuration(builder.Configuration)
+        .ReadFrom.Services(services));
+
+    // Controllers live inside the module projects, so tell ASP.NET Core where to find them.
+    System.Reflection.Assembly[] moduleAssemblies =
+    [
+        typeof(IdentityModule).Assembly,
+        typeof(CatalogModule).Assembly,
+        typeof(CyclesModule).Assembly,
+        typeof(OrderingModule).Assembly,
+        typeof(SupplyModule).Assembly,
+        typeof(FulfillmentModule).Assembly,
+        typeof(MoneyModule).Assembly,
+        typeof(NotificationsModule).Assembly,
+        typeof(SupportModule).Assembly,
+    ];
+
+    var mvc = builder.Services.AddControllers()
+        .AddJsonOptions(options =>
+        {
+            // Send and receive enums as text ("Kg"), not numbers (0).
+            options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+        });
+
+    foreach (var assembly in moduleAssemblies)
     {
-        // Send and receive enums as text ("Kg"), not numbers (0).
-        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
-    });
+        mvc.AddApplicationPart(assembly);
+    }
 
-foreach (var assembly in moduleAssemblies)
-{
-    mvc.AddApplicationPart(assembly);
+    builder.Services.AddOpenApi();
+    builder.Services.AddProblemDetails();
+    builder.Services.AddExceptionHandler<AppExceptionHandler>();
+    builder.Services.AddSingleton(TimeProvider.System);
+
+    builder.Services.AddIdentityModule(builder.Configuration);
+    builder.Services.AddCatalogModule(builder.Configuration);
+    builder.Services.AddCyclesModule(builder.Configuration);
+    builder.Services.AddOrderingModule(builder.Configuration);
+    builder.Services.AddSupplyModule(builder.Configuration);
+    builder.Services.AddFulfillmentModule(builder.Configuration);
+    builder.Services.AddMoneyModule(builder.Configuration);
+    builder.Services.AddNotificationsModule(builder.Configuration);
+    builder.Services.AddSupportModule(builder.Configuration);
+
+    var app = builder.Build();
+
+    if (app.Environment.IsDevelopment())
+    {
+        // Create or update the local database tables on startup.
+        using var scope = app.Services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().Database.MigrateAsync();
+
+        app.MapOpenApi();              // /openapi/v1.json
+        app.MapScalarApiReference();   // /scalar: try the API in the browser
+    }
+
+    // One log line per HTTP request: method, path, status code and duration.
+    app.UseSerilogRequestLogging();
+
+    app.UseExceptionHandler();
+    app.UseStatusCodePages();
+
+    app.MapGet("/health", () => Results.Ok());
+    app.MapControllers();
+
+    app.Run();
 }
-
-builder.Services.AddOpenApi();
-builder.Services.AddProblemDetails();
-builder.Services.AddExceptionHandler<AppExceptionHandler>();
-builder.Services.AddSingleton(TimeProvider.System);
-
-builder.Services.AddIdentityModule(builder.Configuration);
-builder.Services.AddCatalogModule(builder.Configuration);
-builder.Services.AddCyclesModule(builder.Configuration);
-builder.Services.AddOrderingModule(builder.Configuration);
-builder.Services.AddSupplyModule(builder.Configuration);
-builder.Services.AddFulfillmentModule(builder.Configuration);
-builder.Services.AddMoneyModule(builder.Configuration);
-builder.Services.AddNotificationsModule(builder.Configuration);
-builder.Services.AddSupportModule(builder.Configuration);
-
-var app = builder.Build();
-
-if (app.Environment.IsDevelopment())
+// HostAbortedException is how "dotnet ef" stops the app after reading the DbContext. It is not an error.
+catch (Exception exception) when (exception is not HostAbortedException)
 {
-    // Create or update the local database tables on startup.
-    using var scope = app.Services.CreateScope();
-    await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().Database.MigrateAsync();
+    Log.Fatal(exception, "The API stopped because of an unexpected error during startup");
 
-    app.MapOpenApi();              // /openapi/v1.json
-    app.MapScalarApiReference();   // /scalar: try the API in the browser
+    // A non-zero exit code tells Docker or the server that the app failed, so it can restart it or alert someone.
+    Environment.ExitCode = 1;
 }
-
-app.UseExceptionHandler();
-app.UseStatusCodePages();
-
-app.MapGet("/health", () => Results.Ok());
-app.MapControllers();
-
-app.Run();
+finally
+{
+    // Write any log lines still waiting in memory before the process exits.
+    Log.CloseAndFlush();
+}

@@ -60,7 +60,7 @@ flowchart LR
 | API contract | OpenAPI from .NET → generated TypeScript client + TanStack Query hooks |
 | Files | S3-compatible object storage, pre-signed uploads |
 | Hosting (pilot) | One VM with Docker Compose (API, web, admin, reverse proxy) + managed Postgres + Spaces/S3 |
-| Observability | Serilog (structured logs), Sentry (errors), Hangfire dashboard |
+| Observability | Serilog structured logs: console, daily log file, separate error-only file (see [backend guide §7](backend/README.md#7-logging)). OpenTelemetry (traces, metrics, log export) later. Hangfire dashboard |
 
 ## 2. Repository layout
 

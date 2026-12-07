@@ -9,12 +9,13 @@ Start here if you are new to the backend. It explains how to run it, how the cod
 4. [One request, step by step](#4-one-request-step-by-step)
 5. [Adding a feature](#5-adding-a-feature)
 6. [Errors and error codes](#6-errors-and-error-codes)
-7. [Database and migrations](#7-database-and-migrations)
-8. [Tests](#8-tests)
-9. [Rules the build checks for you](#9-rules-the-build-checks-for-you)
-10. [Code style](#10-code-style)
-11. [Troubleshooting](#11-troubleshooting)
-12. [Module documentation](#12-module-documentation)
+7. [Logging](#7-logging)
+8. [Database and migrations](#8-database-and-migrations)
+9. [Tests](#9-tests)
+10. [Rules the build checks for you](#10-rules-the-build-checks-for-you)
+11. [Code style](#11-code-style)
+12. [Troubleshooting](#12-troubleshooting)
+13. [Module documentation](#13-module-documentation)
 
 ---
 
@@ -77,7 +78,7 @@ backend/
 │   ├── FosolHat.Contracts/          # the few things modules share with each other (events), folder per module
 │   └── FosolHat.SharedKernel/       # tiny shared basics: Entity base class, exception types
 └── tests/
-    ├── FosolHat.ArchitectureTests/  # checks the structure rules (section 9)
+    ├── FosolHat.ArchitectureTests/  # checks the structure rules (section 10)
     └── FosolHat.Modules.<Name>.Tests/  # tests for each module
 ```
 
@@ -140,7 +141,7 @@ Short version. Work inside-out, so each step only needs the previous ones:
 6. **Service test** with fake repositories (NSubstitute).
 7. **Controller action**: one service call, plus `ProducesResponseType` and `///` comments (they appear in Scalar).
 8. **Register** new classes in `<Module>Module.cs`.
-9. **Migration** if tables changed (section 7).
+9. **Migration** if tables changed (section 8).
 10. **Update the module's README.md**: new endpoints, rules, error codes or tables.
 
 **Git:** every feature has its own branch (`feature/<name>`), and changes go into `main` through a pull request. See [CLAUDE.md](../../CLAUDE.md).
@@ -168,7 +169,53 @@ Response body (standard "problem details" format):
 
 Each module's README lists its error codes.
 
-## 7. Database and migrations
+## 7. Logging
+
+We use **Serilog**. It's set up once in `FosolHat.Api` (`Program.cs` and the `"Serilog"` section of `appsettings.json`). Modules just use the normal .NET `ILogger<T>`, and Serilog writes what they log.
+
+**Where logs go** (folders relative to `src/FosolHat.Api/` when run locally; `logs/` is git-ignored):
+
+| Output | What's in it | Kept for |
+|---|---|---|
+| Console | Everything at Information and above | |
+| `logs/fosolhat-YYYYMMDD.log` | Everything at Information and above: one line per HTTP request, rejected requests (404/409 with their error code), startup, and SQL in Development | 30 days |
+| `logs/errors/fosolhat-errors-YYYYMMDD.log` | **Only Error and Fatal**: every unexpected exception with its stack trace, request path and trace id, plus startup crashes | 90 days |
+
+A new file starts every day, or at 100 MB.
+
+**What gets logged automatically:**
+- **Every request:** `HTTP POST /admin/categories responded 409 in 104 ms`. 5xx responses are logged at Error.
+- **Every unexpected exception (a bug)** goes to the error file with its full stack trace. You don't need to catch and log it yourself; just let it throw.
+- **Expected errors** (`NotFoundException`, `BusinessRuleException`, `ForbiddenException`) are logged at **Information**, not Error, by `AppExceptionHandler`: `Request rejected with 409 category.name_taken: ...`. They're normal business outcomes, so they don't fill the error file.
+- **A crash during startup** (for example, the database is down) is written to the error file as Fatal, and the process exits with code 1.
+
+**Trace ids.** Each line has `(trace 1066914c…)`. All lines from the same request share the same trace id, so to see everything about one failed request, search the log for its trace id. OpenTelemetry uses the same ids.
+
+**Logging from your own code:**
+
+```csharp
+public class ProductService : IProductService
+{
+    private readonly ILogger<ProductService> _logger;
+    // ... inject ILogger<ProductService> in the constructor like any other dependency
+
+    _logger.LogInformation("Product {ProductId} deactivated", productId);
+}
+```
+
+- Use **message templates** with `{Names}`, not string interpolation (`$"..."`). Serilog stores `ProductId` as a searchable field.
+- Pick the level:
+  - `LogDebug`: detail useful while developing; shown only in Development for our code.
+  - `LogInformation`: a normal business event worth recording (payout batch created).
+  - `LogWarning`: something odd, but handled (SMS provider slow, retrying).
+  - `LogError`: something failed and someone should look at it. Usually you don't need this, because unhandled exceptions are logged for you.
+- **Never log secrets or personal data:** OTP codes, passwords, tokens, full phone numbers, bKash numbers, NIDs.
+
+**Changing what's logged** without changing code: edit `"MinimumLevel"` in `appsettings.json` (or `appsettings.Development.json` for your machine). For example, `"Microsoft.EntityFrameworkCore.Database.Command": "Information"` shows every SQL query; it's on in Development only.
+
+**OpenTelemetry later.** Logs already carry trace ids and structured fields. Adding OpenTelemetry means adding an OpenTelemetry output to the `"WriteTo"` list (package `Serilog.Sinks.OpenTelemetry`) plus tracing and metrics in `Program.cs`. Code that uses `ILogger<T>` won't change.
+
+## 8. Database and migrations
 
 - **One PostgreSQL database, one schema per module** (`catalog.products`, `ordering.orders`). Table and column names are `snake_case`, automatically.
 - **Each module has its own DbContext and its own migrations**, in `Data/Migrations/`.
@@ -197,7 +244,7 @@ docker exec -it fosolhat-postgres-1 psql -U fosolhat -d fosolhat
 # select * from catalog.products;
 ```
 
-## 8. Tests
+## 9. Tests
 
 ```powershell
 dotnet test            # from backend/: runs everything
@@ -211,7 +258,7 @@ dotnet test            # from backend/: runs everything
 
 Test names are sentences (`Deactivate_marks_the_product_inactive_and_saves`). A failing test should tell you what broke without opening it.
 
-## 9. Rules the build checks for you
+## 10. Rules the build checks for you
 
 `FosolHat.ArchitectureTests` fail the build if someone breaks the structure:
 
@@ -226,7 +273,7 @@ Test names are sentences (`Deactivate_marks_the_product_inactive_and_saves`). A 
 
 If one fails, **move the code to the right layer**; don't change the test.
 
-## 10. Code style
+## 11. Code style
 
 The main rule: **a developer with about 2 years of experience must be able to read the code.**
 
@@ -241,7 +288,7 @@ The main rule: **a developer with about 2 years of experience must be able to re
 - Use `///` comments on controller actions, service and repository interfaces, DTOs and entities. They appear in IntelliSense and in Scalar, so write them for the person calling the code.
 - Use `//` comments only where a reader would ask "why?": a workaround, a hidden rule, a surprising choice. Don't repeat what the code already says.
 
-## 11. Troubleshooting
+## 12. Troubleshooting
 
 | Problem | Cause and fix |
 |---|---|
@@ -251,8 +298,9 @@ The main rule: **a developer with about 2 years of experience must be able to re
 | `dotnet ef` not found | Run `dotnet tool restore` in `backend/`. |
 | An NU1202 error when adding an EF package | You picked an 11.x version, which needs .NET 11. Use the **10.x** versions. |
 | A 500 error when sending a request with validation attributes | Don't write `[property: Range(...)]` on record parameters; write `[Range(...)]`. |
+| A request failed with 500 and you need to know why | Open today's file in `src/FosolHat.Api/logs/errors/`. The stack trace is there. Copy the trace id and search the main log for it to see the whole request. |
 | Bangla text looks like `à¦Ÿà¦®` in PowerShell | Usually just the console's display encoding, not the data. Check in Scalar or the browser. |
 
-## 12. Module documentation
+## 13. Module documentation
 
 Every module has a `README.md` next to its code, linked in the table in section 2. Read it before changing a module, and update it in the same pull request when you change endpoints, rules, error codes or tables.
