@@ -16,5 +16,6 @@
   <Folder Name="/tests/">
     <Project Path="tests/FosolHat.ArchitectureTests/FosolHat.ArchitectureTests.csproj" />
     <Project Path="tests/FosolHat.Modules.Catalog.Tests/FosolHat.Modules.Catalog.Tests.csproj" />
+    <Project Path="tests/FosolHat.Modules.Identity.Tests/FosolHat.Modules.Identity.Tests.csproj" />
   </Folder>
 </Solution>

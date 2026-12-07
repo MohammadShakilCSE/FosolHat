@@ -44,7 +44,7 @@ It does **not** hold prices. Prices change every week, so they'll live in a pric
 
 ## API
 
-All endpoints are for the admin app. **They are not protected by login yet**; `[Authorize(Roles = "Ops,Admin")]` will be added when the Identity module exists.
+All endpoints are for the admin app and need an access token with the role **Ops or Admin** (`[Authorize(Roles = Roles.OpsOrAdmin)]`). Without a token: 401. With another role: 403. See the [Identity README](../FosolHat.Modules.Identity/README.md) for how to log in.
 
 | Method | Path | What it does | Success | Errors |
 |---|---|---|---|---|
@@ -65,6 +65,7 @@ Try them at http://localhost:5080/scalar.
 
 ```http
 POST /admin/products
+Authorization: Bearer <access token of an Ops or Admin user>
 Content-Type: application/json
 
 { "nameBn": "টমেটো", "nameEn": "Tomato", "categoryId": "01a25179-ef7b-79bc-a459-65af858fb7be", "unit": "Kg" }
@@ -84,6 +85,7 @@ Content-Type: application/json
 | `category.name_taken` | 409 | Another category already has this English name |
 | `product.not_found` | 404 | No product with this id |
 | *(validation)* | 400 | A name is missing or too long, the sort order is out of range, or the unit isn't `Kg`, `Piece` or `Dozen` |
+| *(no body)* | 401 / 403 | No valid access token / the user is not Ops or Admin |
 
 ## Database
 
@@ -113,7 +115,6 @@ Tests: `backend/tests/FosolHat.Modules.Catalog.Tests/`. `ProductTests` covers th
 
 ## What's next
 
-- **Login protection**, when Identity exists: `[Authorize]` with the `Ops` and `Admin` roles on both controllers.
 - **Weekly price lists** (with Cycles): one published price list per cycle and market, with farmer price, buyer price and the grade-A premium. See `price_item` in [docs/architecture.md](../../../docs/architecture.md).
 - **Buyer catalogue** `GET /catalog?cycleId=&market=`: active products with this week's prices, for the buyer website.
 - **Product photo**, once uploads (pre-signed object-storage URLs) exist.

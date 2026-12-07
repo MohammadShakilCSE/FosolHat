@@ -4,7 +4,8 @@ Sections 1-11 are the real Catalog module (products and categories), tested agai
 
 Already in the repo and used below:
 - `FosolHat.SharedKernel.Entity`: base class that gives every entity a `Guid Id`.
-- `NotFoundException` (404), `BusinessRuleException` (409), `ForbiddenException` (403) in `FosolHat.SharedKernel`. `AppExceptionHandler` in the API turns them into JSON error responses.
+- `NotFoundException` (404), `BusinessRuleException` (409), `ForbiddenException` (403), `UnauthorizedException` (401), `TooManyRequestsException` (429), `BadRequestException` (400) in `FosolHat.SharedKernel`. `AppExceptionHandler` in the API turns them into JSON error responses.
+- `Roles` (for `[Authorize(Roles = ...)]`) and `ICurrentUser` (the caller's user id, for ownership checks in services) in `FosolHat.SharedKernel`. Login itself is in the Identity module.
 
 ## Contents
 1. Module project file
@@ -570,13 +571,15 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
 
 ## 9. Controller
 
-Depends on the service interface. One service call per action; return Ok / CreatedAtAction / NoContent. List every status code the action can return.
+Depends on the service interface. One service call per action; return Ok / CreatedAtAction / NoContent. List every status code the action can return. Protect it with `[Authorize(Roles = Roles.X)]` from `FosolHat.SharedKernel.Roles`.
 
 `backend/src/FosolHat.Modules.Catalog/Controllers/AdminProductsController.cs`
 
 ```csharp
 using FosolHat.Modules.Catalog.Dtos;
 using FosolHat.Modules.Catalog.Services;
+using FosolHat.SharedKernel;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
@@ -588,6 +591,9 @@ namespace FosolHat.Modules.Catalog.Controllers;
 /// </summary>
 [ApiController]
 [Route("admin/products")]
+[Authorize(Roles = Roles.OpsOrAdmin)]
+[ProducesResponseType(StatusCodes.Status401Unauthorized)]
+[ProducesResponseType(StatusCodes.Status403Forbidden)]
 public class AdminProductsController : ControllerBase
 {
     private readonly IProductService _productService;

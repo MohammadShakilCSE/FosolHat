@@ -1,11 +1,12 @@
 using FosolHat.SharedKernel;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 
 namespace FosolHat.Api;
 
 /// <summary>
-/// Turns our own exceptions (NotFound, BusinessRule, Forbidden) into JSON error responses.
+/// Turns our own exceptions (NotFound, BusinessRule, Forbidden, ...) and EF Core concurrency conflicts into JSON error responses.
 /// Any other exception is a bug: it is left to ASP.NET Core, which logs it as an Error and returns a 500.
 /// </summary>
 public sealed class AppExceptionHandler : IExceptionHandler
@@ -21,6 +22,13 @@ public sealed class AppExceptionHandler : IExceptionHandler
 
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
+        if (exception is DbUpdateConcurrencyException)
+        {
+            // Two requests changed the same row at the same time (tables with a Version column, e.g. otp_codes).
+            // The first one won; this one must not overwrite it. The caller can simply try again.
+            exception = new BusinessRuleException("request.conflict", "Someone else changed this at the same time. Please try again.");
+        }
+
         if (exception is not AppException appException)
         {
             return false; // Unexpected error: let the default handler log it and return a 500.
@@ -28,9 +36,12 @@ public sealed class AppExceptionHandler : IExceptionHandler
 
         httpContext.Response.StatusCode = appException switch
         {
+            BadRequestException => StatusCodes.Status400BadRequest,
             NotFoundException => StatusCodes.Status404NotFound,
             BusinessRuleException => StatusCodes.Status409Conflict,
             ForbiddenException => StatusCodes.Status403Forbidden,
+            UnauthorizedException => StatusCodes.Status401Unauthorized,
+            TooManyRequestsException => StatusCodes.Status429TooManyRequests,
             _ => StatusCodes.Status400BadRequest,
         };
 

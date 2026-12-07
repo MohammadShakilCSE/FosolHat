@@ -1,5 +1,7 @@
 using FosolHat.Modules.Catalog.Dtos;
 using FosolHat.Modules.Catalog.Services;
+using FosolHat.SharedKernel;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
@@ -11,6 +13,9 @@ namespace FosolHat.Modules.Catalog.Controllers;
 /// </summary>
 [ApiController]
 [Route("admin/products")]
+[Authorize(Roles = Roles.OpsOrAdmin)]
+[ProducesResponseType(StatusCodes.Status401Unauthorized)]
+[ProducesResponseType(StatusCodes.Status403Forbidden)]
 public class AdminProductsController : ControllerBase
 {
     private readonly IProductService _productService;
