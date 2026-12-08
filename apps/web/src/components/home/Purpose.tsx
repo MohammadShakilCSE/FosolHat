@@ -19,7 +19,7 @@ export async function Purpose() {
 
         <figure className="relative rounded-lg bg-primary-dark p-8 text-text-on-primary shadow-md sm:p-10">
           <Icon name="leaf" className="size-10 text-accent" />
-          <blockquote className="mt-5 text-2xl leading-snug font-semibold sm:text-3xl">{t("purposeQuote")}</blockquote>
+          <blockquote className="mt-5 font-display text-2xl leading-snug font-semibold sm:text-3xl">{t("purposeQuote")}</blockquote>
           <figcaption className="mt-6 text-sm font-semibold tracking-widest text-accent-light uppercase">
             Fosol Hat · ফসল হাট
           </figcaption>

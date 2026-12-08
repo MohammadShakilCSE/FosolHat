@@ -14,7 +14,7 @@ export async function Promises() {
   ];
 
   return (
-    <section id="promises" className="scroll-mt-24 rounded-lg bg-surface-secondary px-6 py-12 sm:px-10">
+    <section id="promises" className="scroll-mt-24 rounded-lg bg-secondary-light px-6 py-12 sm:px-10">
       <SectionHeading eyebrow={t("promisesEyebrow")} title={t("promisesTitle")} />
       <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
         {promises.map((promise) => (

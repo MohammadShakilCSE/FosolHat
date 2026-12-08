@@ -9,14 +9,15 @@ import { MobileMenu } from "./MobileMenu";
 import { NavLink } from "./NavLink";
 
 /**
- * The header: a floating white card that stays at the top while you scroll.
- * Left: logo. Middle (laptop and wider): links to the parts of the home page. Right: language and the login button.
+ * The header: a full-width white bar that stays at the top while you scroll.
+ * Left: logo. Middle (laptop and wider): Home and links to the parts of the home page. Right: language and the gold login button.
  * On phones the links and the button move into the ☰ menu.
  */
 export function Header() {
   const t = useTranslations("Header");
 
   const links = [
+    { href: "/", label: t("home") },
     { href: "/#purpose", label: t("purpose") },
     { href: "/#how-it-works", label: t("howItWorks") },
     { href: "/#this-week", label: t("thisWeek") },
@@ -24,17 +25,21 @@ export function Header() {
   ];
 
   return (
-    <header className="sticky top-0 z-20 px-4 pt-3">
-      <div className="relative mx-auto flex max-w-6xl items-center gap-3 rounded-lg border border-border bg-surface/95 px-4 py-2.5 shadow-md backdrop-blur">
+    <header className="sticky top-0 z-20 border-b border-border bg-surface/95 backdrop-blur">
+      <div className="relative mx-auto flex max-w-6xl items-center gap-3 px-4 py-3.5">
         <Link href="/" className="group flex items-center gap-2.5">
           {/* Placeholder logo until the real one is designed: the first letter of ফসল. */}
-          <span className="flex size-9 items-center justify-center rounded-sm bg-primary-dark text-lg font-bold text-accent-light transition-transform duration-200 group-hover:scale-105">
+          <span className="flex size-9 items-center justify-center rounded-full bg-primary-dark text-lg font-bold text-accent transition-transform duration-200 group-hover:scale-105">
             ফ
           </span>
-          <span className="text-lg font-bold text-primary-dark">{t("logo")}</span>
+          {/* Two-tone name: "Fosol" in green, "Hat" in gold. */}
+          <span className="font-display text-xl font-bold">
+            <span className="text-primary-dark">{t("logoFirst")}</span>{" "}
+            <span className="text-accent-dark">{t("logoSecond")}</span>
+          </span>
         </Link>
 
-        <nav className="mx-auto hidden items-center gap-6 lg:flex">
+        <nav className="mx-auto hidden items-center gap-8 lg:flex">
           {links.map((link) => (
             <NavLink key={link.href} href={link.href}>
               {link.label}
@@ -66,7 +71,7 @@ export function Header() {
   );
 }
 
-/** The solid button: "Log in" for visitors, "My account" for logged-in buyers. */
+/** The gold pill button: "Log in" for visitors, "My account" for logged-in buyers. */
 async function AccountButton() {
   const t = await getTranslations("Header");
   const cookieStore = await cookies();
@@ -75,7 +80,7 @@ async function AccountButton() {
   return (
     <Link
       href={isLoggedIn ? "/account" : "/login"}
-      className="block rounded-sm bg-primary-dark px-5 py-2.5 text-center text-sm font-bold text-text-on-primary shadow-sm transition-colors duration-200 hover:bg-primary-hover"
+      className="block rounded-full bg-accent px-5 py-2.5 text-center text-sm font-semibold text-text-primary shadow-sm transition-colors duration-200 hover:bg-accent-light"
     >
       {isLoggedIn ? t("account") : t("logIn")}
     </Link>

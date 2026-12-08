@@ -1,5 +1,6 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { Suspense } from "react";
+import { Container } from "@/components/Container";
 import { CallToAction } from "@/components/home/CallToAction";
 import { CurrentCycles } from "@/components/home/CurrentCycles";
 import { Hero } from "@/components/home/Hero";
@@ -8,6 +9,7 @@ import { ProduceList } from "@/components/home/ProduceList";
 import { Promises } from "@/components/home/Promises";
 import { Purpose } from "@/components/home/Purpose";
 import { SectionHeading } from "@/components/home/SectionHeading";
+import { StatsBand } from "@/components/home/StatsBand";
 import { WhatWeDo } from "@/components/home/WhatWeDo";
 
 /**
@@ -23,30 +25,35 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
   const tHeader = await getTranslations("Header");
 
   return (
-    <div className="space-y-20 sm:space-y-24">
+    <>
       <Hero />
-      <Purpose />
-      <WhatWeDo />
-      <HowItWorks />
+      {/* The stats band runs the full width of the screen, so it sits outside the Container. */}
+      <StatsBand />
 
-      <section id="this-week" className="scroll-mt-24">
-        <SectionHeading eyebrow={tHeader("thisWeek")} title={t("cyclesTitle")} />
-        <Suspense fallback={<Loading text={t("loading")} />}>
-          <CurrentCycles />
-        </Suspense>
-      </section>
+      <Container className="space-y-20 py-20 sm:space-y-28 sm:py-28">
+        <Purpose />
+        <WhatWeDo />
+        <HowItWorks />
 
-      <Promises />
+        <section id="this-week" className="scroll-mt-24">
+          <SectionHeading eyebrow={tHeader("thisWeek")} title={t("cyclesTitle")} />
+          <Suspense fallback={<Loading text={t("loading")} />}>
+            <CurrentCycles />
+          </Suspense>
+        </section>
 
-      <section id="produce" className="scroll-mt-24">
-        <SectionHeading eyebrow={tHeader("produce")} title={t("produceTitle")} text={t("produceText")} />
-        <Suspense fallback={<Loading text={t("loading")} />}>
-          <ProduceList />
-        </Suspense>
-      </section>
+        <Promises />
 
-      <CallToAction />
-    </div>
+        <section id="produce" className="scroll-mt-24">
+          <SectionHeading eyebrow={tHeader("produce")} title={t("produceTitle")} text={t("produceText")} />
+          <Suspense fallback={<Loading text={t("loading")} />}>
+            <ProduceList />
+          </Suspense>
+        </section>
+
+        <CallToAction />
+      </Container>
+    </>
   );
 }
 

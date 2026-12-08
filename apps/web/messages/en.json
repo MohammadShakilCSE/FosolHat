@@ -13,20 +13,21 @@
     "closeMenu": "Close menu",
     "switchLanguage": "বাংলা",
     "purpose": "Our purpose",
-    "thisWeek": "This week"
+    "thisWeek": "This week",
+    "home": "Home",
+    "logoFirst": "Fosol",
+    "logoSecond": "Hat"
   },
   "Footer": {
     "tagline": "Fresh produce from Bangladeshi farms, harvested to order."
   },
   "Home": {
     "eyebrow": "Straight from village farms",
-    "heroTitle": "Fresh from the farm, every week",
+    "heroTitleLead": "Fresh from the farm,",
+    "heroTitleHighlight": "every week",
     "heroText": "Order before the weekly cut-off. Farmers harvest only what was ordered, and we deliver it to your door.",
     "ctaThisWeek": "See this week",
     "ctaHowItWorks": "How it works",
-    "highlight1": "Harvested after you order",
-    "highlight2": "Price agreed before harvest",
-    "highlight3": "Delivered within two days",
     "weekCardTitle": "A typical Fosol Hat week",
     "weekDay1": "Saturday",
     "weekText1": "Ordering opens",
@@ -80,7 +81,15 @@
     "ctaTitle": "Ready for fresher produce?",
     "ctaText": "Log in with your mobile number. No password: we send you a code by SMS.",
     "ctaButton": "Get started",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "stat1Value": "0",
+    "stat1Label": "Days in a warehouse",
+    "stat2Value": "1 day",
+    "stat2Label": "From harvest to your door",
+    "stat3Value": "100%",
+    "stat3Label": "Of every harvest is already ordered",
+    "stat4Value": "2",
+    "stat4Label": "Languages: Bangla and English"
   },
   "Cycle": {
     "closesIn": "Orders close in {time}",

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Link, usePathname } from "@/i18n/navigation";
 
 /**
- * A text link in the header. The link of the page you are on gets an accent underline.
+ * A text link in the header. The link of the page you are on is bold and dark, with a small gold dot under it.
  * Links to a part of the home page ("/#produce") are never marked: only real pages are.
  */
 export function NavLink({ href, children, onClick }: { href: string; children: ReactNode; onClick?: () => void }) {
@@ -17,10 +17,10 @@ export function NavLink({ href, children, onClick }: { href: string; children: R
       href={href}
       onClick={onClick}
       aria-current={isActive ? "page" : undefined}
-      className={`w-fit border-b-2 py-1 text-sm font-semibold transition-colors duration-200 ${
+      className={`relative w-fit py-1 text-sm transition-colors duration-200 ${
         isActive
-          ? "border-accent text-primary-dark"
-          : "border-transparent text-text-secondary hover:border-accent/50 hover:text-primary-dark"
+          ? "font-bold text-text-primary after:absolute after:-bottom-1 after:left-1/2 after:size-1.5 after:-translate-x-1/2 after:rounded-full after:bg-accent"
+          : "font-medium text-text-secondary hover:text-primary"
       }`}
     >
       {children}

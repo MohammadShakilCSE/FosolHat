@@ -1,6 +1,7 @@
 import { getFormatter, getTranslations, setRequestLocale } from "next-intl/server";
 import { cookies } from "next/headers";
 import { Suspense } from "react";
+import { Container } from "@/components/Container";
 import { logOut } from "@/auth/actions";
 import { ACCESS_TOKEN_COOKIE } from "@/auth/cookies";
 import { redirect } from "@/i18n/navigation";
@@ -12,13 +13,15 @@ export default async function AccountPage({ params }: PageProps<"/[locale]/accou
   const t = await getTranslations("Account");
 
   return (
-    <div className="mx-auto max-w-lg space-y-6">
-      <h1 className="text-2xl font-bold">{t("title")}</h1>
-      {/* Who is logged in is known only per request (cookie), so this part streams in. */}
-      <Suspense fallback={<div className="h-48 animate-pulse rounded-lg bg-surface-secondary" />}>
-        <AccountDetails locale={locale} />
-      </Suspense>
-    </div>
+    <Container className="py-10 sm:py-14">
+      <div className="mx-auto max-w-lg space-y-6">
+        <h1 className="text-2xl font-bold">{t("title")}</h1>
+        {/* Who is logged in is known only per request (cookie), so this part streams in. */}
+        <Suspense fallback={<div className="h-48 animate-pulse rounded-lg bg-surface-secondary" />}>
+          <AccountDetails locale={locale} />
+        </Suspense>
+      </div>
+    </Container>
   );
 }
 

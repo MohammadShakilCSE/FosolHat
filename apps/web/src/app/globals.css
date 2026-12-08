@@ -15,57 +15,63 @@
     (Tailwind's own colours such as green-600 are switched off below, so they don't even exist.)
   - Change --color-primary (and its hover/light/dark shades) to change the identity of the whole site.
   - Contrast: text-text-muted is too light for real text; use it only for placeholders.
-    Links in running text use primary-hover, which is dark enough on the light backgrounds.
+    Gold text on light backgrounds uses accent-dark; plain accent is for dark backgrounds and fills.
 */
 @theme {
   /* Switch off Tailwind's default colours: only the colours below exist. */
   --color-*: initial;
 
-  /* Primary brand colours */
-  --color-primary: #b76545;
-  --color-primary-hover: #9f5035;
-  --color-primary-light: #f3e2d9;
-  --color-primary-dark: #783d2b;
+  /* Primary brand colours: forest green */
+  --color-primary: #2e6b45;
+  --color-primary-hover: #245636;
+  --color-primary-light: #e3eedf;
+  --color-primary-dark: #1d3a29;
+  /* The lighter green for highlighted words in big headings ("every week"). */
+  --color-primary-bright: #5a9e6a;
 
-  /* Secondary colours */
-  --color-secondary: #e8d8c3;
-  --color-secondary-light: #f4ebdd;
-  --color-secondary-dark: #cbb596;
+  /* Secondary colours: warm field beige */
+  --color-secondary: #e7e1cc;
+  --color-secondary-light: #f0ecdf;
+  --color-secondary-dark: #cdc5a8;
 
-  /* Accent colours */
-  --color-accent: #c69b55;
-  --color-accent-light: #f5ebd7;
+  /* Accent colours: harvest gold */
+  --color-accent: #d6b04a;
+  --color-accent-light: #f5ecce;
+  /* Gold that is dark enough to read on cream (the logo, small gold text). */
+  --color-accent-dark: #9a7a22;
 
   /* Background colours */
-  --color-background: #faf7f2;
-  --color-surface: #fffdf9;
-  --color-surface-secondary: #f3ede5;
+  --color-background: #f4f1e6;
+  --color-surface: #fcfbf6;
+  --color-surface-secondary: #ebe7d8;
 
   /* Text colours */
-  --color-text-primary: #302b27;
-  --color-text-secondary: #766b62;
-  --color-text-muted: #a49a90;
+  --color-text-primary: #1d2a21;
+  --color-text-secondary: #57615a;
+  --color-text-muted: #959c90;
   --color-text-on-primary: #ffffff;
 
   /* Border colours */
-  --color-border: #e7ded3;
-  --color-border-light: #f0eae2;
+  --color-border: #e0dbc8;
+  --color-border-light: #ebe7d8;
 
   /* Status colours */
-  --color-success: #548264;
-  --color-warning: #d39a42;
-  --color-danger: #b94b45;
-  --color-info: #66899b;
+  --color-success: #3f7d50;
+  --color-warning: #c9962e;
+  --color-danger: #b4473f;
+  --color-info: #4f7c8a;
 
   /* UI effects */
-  --shadow-sm: 0 2px 8px rgba(48, 43, 39, 0.06);
-  --shadow-md: 0 6px 20px rgba(48, 43, 39, 0.09);
+  --shadow-sm: 0 2px 8px rgba(29, 42, 33, 0.06);
+  --shadow-md: 0 10px 28px rgba(29, 42, 33, 0.12);
   --radius-sm: 6px;
   --radius-md: 12px;
-  --radius-lg: 18px;
+  --radius-lg: 24px;
 
-  /* Latin text uses Geist; Bangla letters aren't in Geist, so the browser takes them from Noto Sans Bengali. */
-  --font-sans: var(--font-geist), var(--font-bengali), ui-sans-serif, system-ui, sans-serif;
+  /* Body text: DM Sans for Latin letters; Bangla letters come from Noto Sans Bengali. */
+  --font-sans: var(--font-dm-sans), var(--font-bengali), ui-sans-serif, system-ui, sans-serif;
+  /* Big headings (class font-display): Playfair Display for Latin, Noto Serif Bengali for Bangla. */
+  --font-display: var(--font-playfair), var(--font-bengali-serif), Georgia, serif;
 }
 
 html {

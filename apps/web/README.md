@@ -45,9 +45,9 @@ src/
 │       ├── account/        the logged-in buyer's details, "Log out"
 │       ├── not-found.tsx   404 page
 │       └── [...rest]/      sends unknown addresses to the 404 page
-├── components/             Header (+ NavLink, MobileMenu), Footer, LanguageSwitch, Notice, icons
+├── components/             Header (+ NavLink, MobileMenu), Footer, Container, LanguageSwitch, Notice, icons
 │   └── home/               one file per landing page section: Hero, Purpose, WhatWeDo, HowItWorks,
-│                           CurrentCycles (live), Promises, ProduceList (live), CallToAction
+│                           StatsBand, CurrentCycles (live), Promises, ProduceList (live), CallToAction
 ├── auth/
 │   ├── actions.ts          server actions: requestCode, logIn, logOut
 │   ├── cookies.ts          the two login cookies and how they are saved
@@ -101,10 +101,12 @@ Any phone number can log in. New numbers become **Buyer** accounts.
 | Page background | `bg-background` (set on `<html>`) |
 | Cards, forms, content boxes | `bg-surface border border-border rounded-lg shadow-sm`; quiet boxes `bg-surface-secondary` |
 | Main buttons and important actions | `bg-primary text-text-on-primary hover:bg-primary-hover` |
-| Links in text | `text-primary-hover` (plain `primary` is too light for small text) |
-| Header | A floating card (`bg-surface`, `border-border`, `rounded-lg`, `shadow-md`) that stays at the top. Links `text-text-secondary`, the current page gets a `border-accent` underline (`NavLink.tsx`); one solid `bg-primary-dark` button (Log in / My account). On phones the links and the button move into the ☰ menu (`MobileMenu.tsx`). |
+| Links in text | `text-primary` (green, dark enough on cream) |
+| Header | A full-width white bar (`bg-surface`, `border-b border-border`) that stays at the top. Two-tone name (green + `text-accent-dark` gold) in the display font. Links `text-text-secondary`; the current page is bold with a small gold dot (`NavLink.tsx`). One gold pill button `bg-accent rounded-full` (Log in / My account). On phones the links and the button move into the ☰ menu (`MobileMenu.tsx`). |
 | Supporting sections (the hero box) | `bg-secondary-light border-secondary` |
-| Highlights and badges (countdown, product letters) | `bg-accent-light text-primary-dark`, `ring-accent` |
+| Highlights and badges (countdown, product letters) | `bg-accent-light text-primary-dark`, `ring-accent`; gold text on cream: `text-accent-dark` |
+| Highlighted words in big headings | `text-primary-bright` (the lighter green, e.g. "every week") |
+| Full-width dark band (stats) | `bg-primary-dark`, numbers `font-display text-accent`, labels `text-secondary-light` |
 | Headings / descriptions and labels | `text-text-primary` / `text-text-secondary` |
 | Dividers and input borders | `border-border`, `border-border-light`; focus `focus:border-primary focus:ring-primary-light` |
 | Errors | `text-danger bg-danger/10` (also `success`, `warning`, `info` for later) |
@@ -113,7 +115,8 @@ Any phone number can log in. New numbers become **Buyer** accounts.
 - Hover effects use `transition-colors duration-200` or `transition-shadow duration-200`.
 - Icons: `<Icon name="leaf" />` from `components/icons.tsx` (simple line icons that take the text colour). Add a new one there as one SVG path.
 - Header links to parts of the home page use ids on its sections (`/#purpose`, `/#how-it-works`, `/#this-week`, `/#produce`); give a new section `scroll-mt-24` so its heading isn't hidden under the header.
-- Fonts: Geist for Latin letters, Noto Sans Bengali for Bangla. Bangla pages get slightly bigger text and more line spacing.
+- Fonts: body text DM Sans (Latin) + Noto Sans Bengali. Big headings use the class `font-display`: Playfair Display (Latin) + Noto Serif Bengali. Bangla pages get slightly bigger text and more line spacing.
+- Page width: pages wrap their content in `<Container>` (`components/Container.tsx`, `max-w-6xl`). Something that should run the full screen width, like the stats band, simply stays outside it.
 - The logo is a placeholder (ফ on a leaf shape in the accent colour, in `components/Header.tsx`) until the real one exists.
 
 ## Adding a page
