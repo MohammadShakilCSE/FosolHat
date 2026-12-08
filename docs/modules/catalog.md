@@ -1,6 +1,6 @@
 # Catalog module
 
-**Status:** admin API done. Weekly prices and the buyer-facing catalogue come later (see [What's next](#whats-next)).
+**Status:** admin API and public product list done. Weekly prices come later (see [What's next](#whats-next)).
 
 ## What it does
 
@@ -8,7 +8,7 @@ Catalog keeps the **master list of what Fosol Hat can sell**: products (Tomato, 
 
 It does **not** hold prices. Prices change every week, so they'll live in a price list per cycle, added together with the Cycles module.
 
-**Who uses it:** the Fosol Hat team, through the admin app. Other modules (Ordering, Supply) will use product ids, but never Catalog's tables directly.
+**Who uses it:** the Fosol Hat team, through the admin app, and the buyer website, which shows the active products (`GET /catalog`). Other modules (Ordering, Supply) will use product ids, but never Catalog's tables directly.
 
 ## Entities and rules
 
@@ -44,7 +44,21 @@ It does **not** hold prices. Prices change every week, so they'll live in a pric
 
 ## API
 
-All endpoints are for the admin app and need an access token with the role **Ops or Admin** (`[Authorize(Roles = Roles.OpsOrAdmin)]`). Without a token: 401. With another role: 403. See [Identity](identity.md) for how to log in.
+### Public
+
+| Method | Path | What it does | Success | Errors |
+|---|---|---|---|---|
+| GET | `/catalog` | Active products grouped by category, for the buyer website. No login needed. Categories in sort order, then by English name; products by English name. Categories without active products are left out. No prices yet. | 200 | |
+
+```json
+200 OK
+[ { "id": "01a2…", "nameBn": "সবজি", "nameEn": "Vegetables",
+    "products": [ { "id": "01a2…", "nameBn": "টমেটো", "nameEn": "Tomato", "unit": "Kg" } ] } ]
+```
+
+### Admin
+
+All admin endpoints are for the admin app and need an access token with the role **Ops or Admin** (`[Authorize(Roles = Roles.OpsOrAdmin)]`). Without a token: 401. With another role: 403. See [Identity](identity.md) for how to log in.
 
 | Method | Path | What it does | Success | Errors |
 |---|---|---|---|---|
@@ -103,20 +117,22 @@ All paths are under `backend/src/`.
 | File | Purpose |
 |---|---|
 | `FosolHat.Domain/Catalog/Category.cs`, `Product.cs`, `ProductUnit.cs` | The business objects |
-| `FosolHat.Application/Catalog/Dtos/CategoryDtos.cs`, `ProductDtos.cs` | API request and response shapes, with validation |
+| `FosolHat.Application/Catalog/Dtos/CategoryDtos.cs`, `ProductDtos.cs`, `CatalogDtos.cs` | API request and response shapes, with validation; `CatalogDtos` is the public list |
 | `FosolHat.Application/Catalog/Interfaces/ICategoryRepository.cs`, `IProductRepository.cs`, `ICatalogUnitOfWork.cs` | Interfaces the services use |
 | `FosolHat.Application/Catalog/Services/ICategoryService.cs`, `CategoryService.cs` | Category use cases; the unique-name check |
 | `FosolHat.Application/Catalog/Services/IProductService.cs`, `ProductService.cs` | Product use cases; the category-exists check |
+| `FosolHat.Application/Catalog/Services/ICatalogService.cs`, `CatalogService.cs` | The public list: active products grouped by category |
 | `FosolHat.Infrastructure/Catalog/CatalogDbContext.cs` | EF Core context for schema `catalog`; also the unit of work |
 | `FosolHat.Infrastructure/Catalog/CategoryRepository.cs`, `ProductRepository.cs` | The EF Core queries |
 | `FosolHat.Infrastructure/Catalog/CategoryConfiguration.cs`, `ProductConfiguration.cs` | Table names, lengths, indexes, foreign key |
-| `FosolHat.Api/Controllers/Catalog/AdminCategoriesController.cs`, `AdminProductsController.cs` | The endpoints above |
+| `FosolHat.Api/Controllers/Catalog/AdminCategoriesController.cs`, `AdminProductsController.cs`, `CatalogController.cs` | The endpoints above |
 
 Registration: services in `FosolHat.Application/DependencyInjection.cs`; DbContext, unit of work and repositories in `FosolHat.Infrastructure/DependencyInjection.cs`.
 
-Tests: `backend/tests/FosolHat.Domain.Tests/Catalog/` (`ProductTests`) and `backend/tests/FosolHat.Application.Tests/Catalog/` (`CategoryServiceTests`, `ProductServiceTests`, with fake repositories).
+Tests: `backend/tests/FosolHat.Domain.Tests/Catalog/` (`ProductTests`) and `backend/tests/FosolHat.Application.Tests/Catalog/` (`CategoryServiceTests`, `ProductServiceTests`, `CatalogServiceTests`, with fake repositories).
+
 ## What's next
 
 - **Weekly price lists** (with Cycles): one published price list per cycle and market, with farmer price, buyer price and the grade-A premium. See `price_item` in [docs/architecture.md](../architecture.md).
-- **Buyer catalogue** `GET /catalog?cycleId=&market=`: active products with this week's prices, for the buyer website.
+- **Prices in the buyer catalogue:** extend `GET /catalog` (e.g. `?cycleId=&market=`) with this week's prices once price lists exist.
 - **Product photo**, once uploads (pre-signed object-storage URLs) exist.

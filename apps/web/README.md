@@ -1,0 +1,103 @@
+# Buyer website
+
+The public Fosol Hat website for buyers, in **English** (`/`) and **Bangla** (`/bn`). Right now it shows this week's ordering windows (cycles) with a countdown to the cut-off, the list of produce, and lets buyers log in with their phone number and see their account. Weekly prices and ordering come next.
+
+Stack: [Next.js 16](https://nextjs.org) (App Router, Cache Components), [next-intl](https://next-intl.dev) for the two languages, [Tailwind CSS 4](https://tailwindcss.com) for styling. API calls go through the typed client in [`packages/api-client`](../../packages/api-client/README.md).
+
+The same rule as the rest of the repo: **a developer with about 2 years of experience must be able to read the code.**
+
+> Next.js 16 differs from older versions (for example `middleware.ts` is now `proxy.ts`). The matching docs are in `node_modules/next/dist/docs/`; read them before using an API you don't know (see `AGENTS.md`).
+
+## Run it
+
+1. Start PostgreSQL and the API (see [docs/backend/README.md](../../docs/backend/README.md) section 1). The API must run on http://localhost:5080.
+2. Once, in the repo root: `npm install`.
+3. In the repo root: `npm run web`. Open http://localhost:3000 (English) or http://localhost:3000/bn (Bangla).
+4. To log in, use any Bangladeshi mobile number, e.g. `01700000000`. No SMS is sent in Development: the code is in the API console, `Login code for +8801700000000: 123456`.
+
+The API address comes from the `API_URL` environment variable (default `http://localhost:5080`). The browser never calls the API itself: only the Next.js server does (see "Login" below).
+
+| Command (in `apps/web`) | What it does |
+|---|---|
+| `npm run dev` | Development server with instant reload |
+| `npm run build` | Type-checks and builds for production |
+| `npm run start` | Runs the production build on port 3000 |
+| `npm run lint` | ESLint |
+
+## Structure
+
+```
+messages/
+├── en.json                 every English text, grouped by page or component
+└── bn.json                 the same keys in Bangla
+src/
+├── proxy.ts                runs before each request: renews an expired login, picks the language
+├── i18n/
+│   ├── routing.ts          the languages: en (default, no prefix) and bn (/bn)
+│   ├── navigation.ts       Link, redirect, usePathname that keep the language in the URL
+│   └── request.ts          loads the texts of the current language; Bangladesh time zone
+├── app/
+│   ├── globals.css         Tailwind + the Fosol Hat colours (leaf, harvest, cream, soil)
+│   └── [locale]/           every page, once per language
+│       ├── layout.tsx      <html>, fonts, header and footer
+│       ├── page.tsx        home: hero, current cycles, how it works, produce list
+│       ├── login/          phone → SMS code → logged in
+│       ├── account/        the logged-in buyer's details, "Log out"
+│       ├── not-found.tsx   404 page
+│       └── [...rest]/      sends unknown addresses to the 404 page
+├── components/             Header, Footer, LanguageSwitch, Notice; home/ holds the home page's parts
+├── auth/
+│   ├── actions.ts          server actions: requestCode, logIn, logOut
+│   ├── cookies.ts          the two login cookies and how they are saved
+│   └── refresh.ts          renews tokens, at most once per refresh token
+└── lib/
+    ├── api.ts              the API client (server only) and bearer(token)
+    └── dates.ts            parseDateOnly for "2026-12-15"-style dates
+```
+
+## Languages
+
+- English is the default and has no prefix: `/`, `/login`. Bangla adds `/bn`: `/bn`, `/bn/login`. `/en/...` redirects to `/...`.
+- Only the URL decides the language. The site doesn't guess from the browser and doesn't remember the last choice, so `/` is always English. The switch in the header goes to the same page in the other language.
+- **Every visible text** lives in `messages/en.json` **and** `messages/bn.json` under the same key. Never write text directly in a component.
+  - In a server component: `const t = await getTranslations("Home"); t("heroTitle")`.
+  - In a client component (`"use client"`): `const t = useTranslations("Home");`.
+- Numbers in Bangla texts: write `{count, number}`, not `{count}`, so they are shown in Bangla digits (৮ instead of 8).
+- Names from the API come in both languages (`nameBn`, `nameEn`): pick with `locale === "bn" ? x.nameBn : x.nameEn`.
+- Dates and times: use next-intl's `format.dateTime(...)` (`getFormatter()` on the server). It uses the page's language and Bangladesh time. For calendar days such as the harvest date, use `parseDateOnly(...)` with `timeZone: "UTC"`.
+- API errors are shown with our own texts: the API's error code (`otp.expired`) is a key under `"Errors"` in both message files. Add a text there when the API gets a new error code buyers can hit.
+
+## How a page gets its data
+
+Next.js 16 with **Cache Components** builds as much of each page as it can ahead of time (texts, layout) and streams the rest in when someone visits. The rule:
+
+- Parts that need data that changes (cycles, products) or the visitor's cookies sit in a `<Suspense fallback={...}>` box. Inside, the component calls `await connection()` (or reads `cookies()`) and then the API. See `components/home/CurrentCycles.tsx`.
+- Everything else is static and needs nothing special.
+- `next build` tells you if a part reads request data outside a `<Suspense>` box.
+
+The cycles and produce list are loaded fresh on every visit, so changes in the admin app show up immediately.
+
+## Login
+
+1. `/login` asks for the mobile number (Bangla digits are fine), then the SMS code. The form calls the **server actions** in `auth/actions.ts`, which call the API.
+2. On success the API's tokens are saved in two **httpOnly cookies** (`fh_access`, 15 minutes; `fh_refresh`, longer). JavaScript in the browser can't read them, so a malicious script can't steal the login.
+3. When the access cookie has expired, `proxy.ts` uses the refresh cookie to get new tokens before the page renders. Each refresh token works only once, and the API logs the user out everywhere if one is reused, so `auth/refresh.ts` makes sure parallel requests with the same token share a single refresh. This relies on one website server process; with several, the refresh would need a shared store (for example Redis).
+4. Pages that need the user (`account/page.tsx`) read the access cookie and call the API with `bearer(accessToken)`. No cookie means not logged in: redirect to `/login`.
+5. "Log out" tells the API to forget the refresh token and deletes both cookies.
+
+Any phone number can log in. New numbers become **Buyer** accounts.
+
+## Design
+
+- Mobile first: design for a 390 px wide phone, then add `sm:` / `lg:` classes for wider screens.
+- Colours are in `globals.css` (`@theme`): `leaf` (greens, main), `harvest` (warm orange, highlights such as the countdown), `cream` (background), `soil` (text), `tomato` (errors).
+- Fonts: Geist for Latin letters, Noto Sans Bengali for Bangla. Bangla pages get slightly bigger text and more line spacing.
+- The logo is a placeholder (ফ on a green leaf shape, in `components/Header.tsx`) until the real one exists.
+
+## Adding a page
+
+1. Create `src/app/[locale]/<name>/page.tsx`. Start it with `const { locale } = await params; setRequestLocale(locale);` like the other pages.
+2. Add its texts to **both** `messages/en.json` and `messages/bn.json`.
+3. Link to it with `Link` from `@/i18n/navigation` (not `next/link`), so the language stays.
+4. If it needs a new or changed endpoint, change the backend first, then regenerate the client (`npm run api-client:update` in the repo root, with the API running).
+5. `npm run build` and `npm run lint` must pass. Check the page in both languages and on a phone-sized window.

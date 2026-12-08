@@ -11,7 +11,8 @@ Architecture: [docs/architecture.md](docs/architecture.md). Backend developer gu
 
 ## Frontend
 
-- The admin app is in `apps/admin` (React, Vite, Ant Design, TanStack Query); see its README. The same rule applies: code a junior with about 2 years of experience can read.
+- The admin app is in `apps/admin` (React, Vite, Ant Design, TanStack Query); the buyer website is in `apps/web` (Next.js 16, next-intl, Tailwind); see their READMEs. The same rule applies: code a junior with about 2 years of experience can read.
+- The buyer website is in English and Bangla: every visible text goes in both `apps/web/messages/en.json` and `bn.json`.
 - The frontends call the API only through the generated client in `packages/api-client`. When a backend change adds or changes endpoints or DTOs, regenerate it (`npm run api-client:update` with the API running) in the same pull request.
 
 ## Git workflow

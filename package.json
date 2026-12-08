@@ -7,6 +7,10 @@
   ],
   "scripts": {
     "admin": "npm run dev --workspace apps/admin",
+    "web": "npm run dev --workspace apps/web",
     "api-client:update": "npm run update --workspace packages/api-client"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.3"
   }
 }

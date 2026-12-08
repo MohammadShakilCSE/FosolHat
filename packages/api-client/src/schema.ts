@@ -2501,6 +2501,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Everything buyers can see: categories in their sort order, each with its active products.
+         *     No login needed. Prices will be added with the weekly price lists.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CatalogCategoryDto"][];
+                        "application/json": components["schemas"]["CatalogCategoryDto"][];
+                        "text/json": components["schemas"]["CatalogCategoryDto"][];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2526,6 +2567,34 @@ export interface components {
             refreshTokenExpiresAt: string;
             /** @description The logged-in user. */
             user: components["schemas"]["UserDto"];
+        };
+        /** @description A category in the public catalogue, with its active products. */
+        CatalogCategoryDto: {
+            /**
+             * Format: uuid
+             * @description Category id.
+             */
+            id: string;
+            /** @description Name in Bangla. */
+            nameBn: string;
+            /** @description Name in English. */
+            nameEn: string;
+            /** @description Active products in this category, ordered by English name. Never empty. */
+            products: components["schemas"]["CatalogProductDto"][];
+        };
+        /** @description A product in the public catalogue. Prices come with the weekly price lists (not built yet). */
+        CatalogProductDto: {
+            /**
+             * Format: uuid
+             * @description Product id.
+             */
+            id: string;
+            /** @description Name in Bangla. */
+            nameBn: string;
+            /** @description Name in English. */
+            nameEn: string;
+            /** @description How it is sold: Kg, Piece or Dozen. */
+            unit: components["schemas"]["ProductUnit"];
         };
         /** @description A category as returned by the API. */
         CategoryDto: {

@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+/*
+  Fosol Hat colours. Use them in classes like bg-leaf-700, text-soil, border-harvest-300.
+  leaf    = fresh green, the main colour (buttons, links, the logo)
+  harvest = warm orange-yellow, for highlights (the countdown, badges)
+  cream   = the page background
+  soil    = the text colour
+*/
+@theme {
+  --color-leaf-50: #f0f8ec;
+  --color-leaf-100: #dcefd2;
+  --color-leaf-200: #b9dfa6;
+  --color-leaf-500: #4c9a2a;
+  --color-leaf-600: #3b8121;
+  --color-leaf-700: #2f671c;
+  --color-leaf-800: #27521a;
+  --color-leaf-900: #1d3d14;
+
+  --color-harvest-100: #fdf0d5;
+  --color-harvest-300: #f8cf7a;
+  --color-harvest-500: #e99a1d;
+  --color-harvest-700: #a8620c;
+
+  --color-tomato-500: #d9482b;
+
+  --color-cream: #fbf8f1;
+  --color-soil: #2b2a26;
+  --color-soil-muted: #6b675d;
+
+  /* Latin text uses Geist; Bangla letters aren't in Geist, so the browser takes them from Noto Sans Bengali. */
+  --font-sans: var(--font-geist), var(--font-bengali), ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  background: var(--color-cream);
+  color: var(--color-soil);
+}
+
+/* Bangla letters are more detailed than Latin ones: a little bigger and more line space make them easier to read. */
+html[lang="bn"] {
+  font-size: 106.25%;
+}
+
+html[lang="bn"] body {
+  line-height: 1.7;
+}

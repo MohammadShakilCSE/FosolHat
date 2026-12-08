@@ -1,0 +1,95 @@
+{
+  "Metadata": {
+    "title": "Fosol Hat: fresh from the farm, every week",
+    "description": "Order fresh vegetables and fruit straight from Bangladeshi farms. Harvested after you order, delivered the same week."
+  },
+  "Header": {
+    "logo": "Fosol Hat",
+    "home": "This week",
+    "logIn": "Log in",
+    "account": "My account",
+    "switchLanguage": "বাংলা"
+  },
+  "Footer": {
+    "tagline": "Fresh produce from Bangladeshi farms, harvested to order."
+  },
+  "Home": {
+    "heroTitle": "Fresh from the farm, every week",
+    "heroText": "Order before the weekly cut-off. Farmers harvest only what was ordered, and we deliver it to your door.",
+    "howTitle": "How it works",
+    "step1Title": "Order by the cut-off",
+    "step1Text": "Each week has a deadline for orders. Order or change your order until then.",
+    "step2Title": "Farmers harvest",
+    "step2Text": "After the cut-off, farmers pick exactly what was ordered. Nothing waits in a warehouse.",
+    "step3Title": "We deliver",
+    "step3Text": "Your produce arrives a day or two after harvest.",
+    "cyclesTitle": "Taking orders now",
+    "noCycles": "Ordering is closed right now. The next week opens soon, check back on Saturday.",
+    "cyclesError": "We couldn't load this week's ordering times. Please try again in a moment.",
+    "produceTitle": "What's growing",
+    "produceText": "Prices are published with each week's price list.",
+    "noProduce": "The produce list is being prepared.",
+    "produceError": "We couldn't load the produce list. Please try again in a moment.",
+    "loading": "Loading…"
+  },
+  "Cycle": {
+    "closesIn": "Orders close in {time}",
+    "closed": "Orders are closed",
+    "orderBy": "Order by",
+    "harvest": "Harvest",
+    "delivery": "Delivery",
+    "days": "{count, plural, one {# day} other {# days}}",
+    "hours": "{count, plural, one {# hour} other {# hours}}",
+    "minutes": "{count, plural, one {# minute} other {# minutes}}",
+    "lessThanAMinute": "less than a minute"
+  },
+  "Units": {
+    "Kg": "by the kg",
+    "Piece": "by the piece",
+    "Dozen": "by the dozen"
+  },
+  "Login": {
+    "title": "Log in",
+    "intro": "No password needed. We send a code to your phone by SMS.",
+    "phoneLabel": "Mobile number",
+    "sendCode": "Send code",
+    "codeSentTo": "Enter the 6-digit code we sent to {phone}.",
+    "noCodeNeeded": "No code is needed right now. Tap “Log in”.",
+    "codeLabel": "Code",
+    "logIn": "Log in",
+    "otherNumber": "Use another number",
+    "pleaseWait": "Please wait…"
+  },
+  "Account": {
+    "title": "My account",
+    "phone": "Mobile number",
+    "memberSince": "Member since",
+    "lastLogin": "Last login",
+    "logOut": "Log out",
+    "ordersSoon": "Ordering from this website is coming soon. Your orders will appear here."
+  },
+  "Errors": {
+    "network": "We couldn't reach Fosol Hat. Check your internet connection and try again.",
+    "unknown": "Something went wrong. Please try again.",
+    "invalid_input": "Please check what you entered.",
+    "otp": {
+      "code_required": "Enter the code from the SMS.",
+      "expired": "This code has expired. Ask for a new one.",
+      "invalid": "That code is not right. Check the SMS and try again.",
+      "too_many_attempts": "Too many wrong codes. Ask for a new code.",
+      "too_many_requests": "Too many codes were sent to this number. Try again in an hour.",
+      "too_soon": "A code was just sent. Wait a minute before asking for another."
+    },
+    "phone": {
+      "invalid": "Enter a Bangladeshi mobile number, for example 01712345678."
+    },
+    "user": {
+      "deactivated": "This account has been deactivated. Contact Fosol Hat support."
+    }
+  },
+  "NotFound": {
+    "title": "Page not found",
+    "text": "This page doesn't exist or has moved.",
+    "home": "Go to the home page"
+  }
+}

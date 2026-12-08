@@ -3580,6 +3580,45 @@
           }
         }
       }
+    },
+    "/catalog": {
+      "get": {
+        "tags": [
+          "Catalog"
+        ],
+        "summary": "Everything buyers can see: categories in their sort order, each with its active products.\r\nNo login needed. Prices will be added with the weekly price lists.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CatalogCategoryDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CatalogCategoryDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CatalogCategoryDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -3618,6 +3657,67 @@
           }
         },
         "description": "Returned after login and after refresh.\r\nSend the access token as \"Authorization: Bearer &lt;token&gt;\". When it expires, call /auth/refresh with the refresh token."
+      },
+      "CatalogCategoryDto": {
+        "required": [
+          "id",
+          "nameBn",
+          "nameEn",
+          "products"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Category id.",
+            "format": "uuid"
+          },
+          "nameBn": {
+            "type": "string",
+            "description": "Name in Bangla."
+          },
+          "nameEn": {
+            "type": "string",
+            "description": "Name in English."
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CatalogProductDto"
+            },
+            "description": "Active products in this category, ordered by English name. Never empty."
+          }
+        },
+        "description": "A category in the public catalogue, with its active products."
+      },
+      "CatalogProductDto": {
+        "required": [
+          "id",
+          "nameBn",
+          "nameEn",
+          "unit"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Product id.",
+            "format": "uuid"
+          },
+          "nameBn": {
+            "type": "string",
+            "description": "Name in Bangla."
+          },
+          "nameEn": {
+            "type": "string",
+            "description": "Name in English."
+          },
+          "unit": {
+            "description": "How it is sold: Kg, Piece or Dozen.",
+            "$ref": "#/components/schemas/ProductUnit"
+          }
+        },
+        "description": "A product in the public catalogue. Prices come with the weekly price lists (not built yet)."
       },
       "CategoryDto": {
         "required": [
@@ -4316,6 +4416,9 @@
     },
     {
       "name": "AdminProducts"
+    },
+    {
+      "name": "Catalog"
     }
   ]
 }
