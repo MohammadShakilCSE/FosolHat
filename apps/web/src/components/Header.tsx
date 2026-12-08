@@ -11,18 +11,18 @@ export function Header() {
   const t = useTranslations("Header");
 
   return (
-    <header className="sticky top-0 z-10 border-b border-leaf-100 bg-cream/90 backdrop-blur">
+    <header className="sticky top-0 z-10 border-b border-stone-200 bg-white/90 backdrop-blur">
       <div className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-3">
         <Link href="/" className="flex items-center gap-2">
           {/* Placeholder logo until the real one is designed: the first letter of ফসল on a green leaf shape. */}
-          <span className="flex size-9 items-center justify-center rounded-tl-2xl rounded-br-2xl bg-leaf-600 text-lg font-bold text-white">
+          <span className="flex size-9 items-center justify-center rounded-tl-2xl rounded-br-2xl bg-brand-600 text-lg font-bold text-white">
             ফ
           </span>
-          <span className="text-lg font-bold text-leaf-800">{t("logo")}</span>
+          <span className="text-lg font-bold text-stone-900">{t("logo")}</span>
         </Link>
 
         <nav className="ml-auto flex items-center gap-1 sm:gap-2">
-          <Link href="/" className="hidden rounded-full px-3 py-2 text-soil-muted hover:text-leaf-700 sm:inline">
+          <Link href="/" className="hidden rounded-full px-3 py-2 text-stone-600 hover:text-stone-900 sm:inline">
             {t("home")}
           </Link>
           {/* Reading the login cookie happens per request, so it streams in after the rest of the header. */}
@@ -45,7 +45,7 @@ async function AccountLink() {
   return (
     <Link
       href={isLoggedIn ? "/account" : "/login"}
-      className="rounded-full px-3 py-2 font-medium text-leaf-700 hover:bg-leaf-50"
+      className="rounded-full px-3 py-2 font-medium text-brand-700 hover:bg-brand-50"
     >
       {isLoggedIn ? t("account") : t("logIn")}
     </Link>

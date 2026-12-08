@@ -37,7 +37,7 @@ src/
 │   ├── navigation.ts       Link, redirect, usePathname that keep the language in the URL
 │   └── request.ts          loads the texts of the current language; Bangladesh time zone
 ├── app/
-│   ├── globals.css         Tailwind + the Fosol Hat colours (leaf, harvest, cream, soil)
+│   ├── globals.css         Tailwind + the brand colour and fonts
 │   └── [locale]/           every page, once per language
 │       ├── layout.tsx      <html>, fonts, header and footer
 │       ├── page.tsx        home: hero, current cycles, how it works, produce list
@@ -90,7 +90,9 @@ Any phone number can log in. New numbers become **Buyer** accounts.
 ## Design
 
 - Mobile first: design for a 390 px wide phone, then add `sm:` / `lg:` classes for wider screens.
-- Colours are in `globals.css` (`@theme`): `leaf` (greens, main), `harvest` (warm orange, highlights such as the countdown), `cream` (background), `soil` (text), `tomato` (errors).
+- Keep the colours calm: white pages, Tailwind's `stone` greys for text (`text-stone-900`, muted `text-stone-500`), borders (`border-stone-200`) and quiet boxes (`bg-stone-50`).
+- `brand` (green, defined in `globals.css`) is the **one** main colour: buttons, links, the logo, the step numbers, the light hero box (`bg-brand-50`). Change it there and the whole site follows.
+- `amber` only for the cut-off countdown, `red` only for errors. Don't add other colours; cards use a thin border, not shadows.
 - Fonts: Geist for Latin letters, Noto Sans Bengali for Bangla. Bangla pages get slightly bigger text and more line spacing.
 - The logo is a placeholder (ফ on a green leaf shape, in `components/Header.tsx`) until the real one exists.
 

@@ -51,9 +51,9 @@ export function LoginForm() {
   const errorMessage = errorCode === null ? null : t.has(`Errors.${errorCode}`) ? t(`Errors.${errorCode}`) : t("Errors.unknown");
 
   const inputClass =
-    "mt-1 w-full rounded-xl border border-leaf-200 bg-cream px-4 py-3 text-lg outline-none focus:border-leaf-500 focus:ring-2 focus:ring-leaf-200";
+    "mt-1 w-full rounded-xl border border-stone-300 bg-white px-4 py-3 text-lg outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100";
   const buttonClass =
-    "w-full rounded-xl bg-leaf-600 px-4 py-3 text-lg font-semibold text-white hover:bg-leaf-700 disabled:opacity-60";
+    "w-full rounded-xl bg-brand-600 px-4 py-3 text-lg font-semibold text-white hover:bg-brand-700 disabled:opacity-60";
 
   return (
     <div>
@@ -98,14 +98,14 @@ export function LoginForm() {
           <button type="submit" disabled={isBusy} className={buttonClass}>
             {isBusy ? t("Login.pleaseWait") : t("Login.logIn")}
           </button>
-          <button type="button" onClick={useAnotherNumber} className="w-full py-2 text-leaf-700 hover:underline">
+          <button type="button" onClick={useAnotherNumber} className="w-full py-2 text-stone-600 hover:text-stone-900 hover:underline">
             {t("Login.otherNumber")}
           </button>
         </form>
       )}
 
       {errorMessage !== null && (
-        <p role="alert" className="mt-4 rounded-xl bg-tomato-500/10 p-3 text-tomato-500">
+        <p role="alert" className="mt-4 rounded-xl bg-red-50 p-3 text-red-700">
           {errorMessage}
         </p>
       )}

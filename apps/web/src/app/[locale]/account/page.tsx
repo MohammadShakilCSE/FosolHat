@@ -15,7 +15,7 @@ export default async function AccountPage({ params }: PageProps<"/[locale]/accou
     <div className="mx-auto max-w-lg space-y-6">
       <h1 className="text-2xl font-bold">{t("title")}</h1>
       {/* Who is logged in is known only per request (cookie), so this part streams in. */}
-      <Suspense fallback={<div className="h-48 animate-pulse rounded-3xl bg-leaf-50" />}>
+      <Suspense fallback={<div className="h-48 animate-pulse rounded-2xl bg-stone-50" />}>
         <AccountDetails locale={locale} />
       </Suspense>
     </div>
@@ -42,7 +42,7 @@ async function AccountDetails({ locale }: { locale: string }) {
 
   return (
     <div className="space-y-6">
-      <dl className="divide-y divide-leaf-50 rounded-3xl bg-white p-6 shadow-sm">
+      <dl className="divide-y divide-stone-100 rounded-2xl border border-stone-200 px-6 py-2">
         <Row label={t("phone")} value={user.phoneNumber} />
         <Row label={t("memberSince")} value={format.dateTime(new Date(user.createdAt), dateFormat)} />
         {user.lastLoginAt && (
@@ -53,13 +53,13 @@ async function AccountDetails({ locale }: { locale: string }) {
         )}
       </dl>
 
-      <p className="rounded-2xl bg-harvest-100 p-5 text-harvest-700">{t("ordersSoon")}</p>
+      <p className="rounded-2xl bg-brand-50 p-5 text-brand-800">{t("ordersSoon")}</p>
 
       {/* A form calling a server action: works even before the page's JavaScript has loaded. */}
       <form action={logOut.bind(null, locale)}>
         <button
           type="submit"
-          className="w-full rounded-xl border border-leaf-200 px-4 py-3 font-semibold text-leaf-800 hover:border-leaf-500"
+          className="w-full rounded-xl border border-stone-300 px-4 py-3 font-semibold text-stone-700 hover:bg-stone-50"
         >
           {t("logOut")}
         </button>
@@ -71,7 +71,7 @@ async function AccountDetails({ locale }: { locale: string }) {
 function Row({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex justify-between gap-4 py-3">
-      <dt className="text-soil-muted">{label}</dt>
+      <dt className="text-stone-500">{label}</dt>
       <dd className="text-right font-medium">{value}</dd>
     </div>
   );

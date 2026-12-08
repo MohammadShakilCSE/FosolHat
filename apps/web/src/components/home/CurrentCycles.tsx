@@ -56,8 +56,8 @@ async function CycleCard({ cycle }: { cycle: Cycle }) {
   const delivery = format.dateTime(parseDateOnly(cycle.deliveryDate), dayFormat);
 
   return (
-    <article className="rounded-3xl border border-harvest-300 bg-white p-5 shadow-sm">
-      <p className="text-sm font-medium tracking-wide text-soil-muted uppercase">{cycle.scheduleName}</p>
+    <article className="rounded-2xl border border-stone-200 bg-white p-5">
+      <p className="text-sm font-medium text-stone-500">{cycle.scheduleName}</p>
       <Countdown cutoffAt={cycle.cutoffAt} />
 
       <dl className="mt-4 grid gap-2 text-sm sm:text-base">
@@ -71,8 +71,8 @@ async function CycleCard({ cycle }: { cycle: Cycle }) {
 
 function DateRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex justify-between gap-4 border-t border-leaf-50 pt-2">
-      <dt className="text-soil-muted">{label}</dt>
+    <div className="flex justify-between gap-4 border-t border-stone-100 pt-2">
+      <dt className="text-stone-500">{label}</dt>
       <dd className="text-right font-medium">{value}</dd>
     </div>
   );

@@ -20,9 +20,9 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
 
   return (
     <div className="space-y-12">
-      <section className="rounded-3xl bg-leaf-700 px-6 py-10 text-white sm:px-10 sm:py-14">
-        <h1 className="max-w-2xl text-3xl leading-tight font-bold sm:text-5xl">{t("heroTitle")}</h1>
-        <p className="mt-4 max-w-xl text-lg text-leaf-100">{t("heroText")}</p>
+      <section className="rounded-2xl bg-brand-50 px-6 py-10 sm:px-10 sm:py-14">
+        <h1 className="max-w-2xl text-3xl leading-tight font-bold text-stone-900 sm:text-5xl">{t("heroTitle")}</h1>
+        <p className="mt-4 max-w-xl text-lg text-stone-600">{t("heroText")}</p>
       </section>
 
       <section>
@@ -36,12 +36,12 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
         <h2 className="mb-4 text-2xl font-bold">{t("howTitle")}</h2>
         <ol className="grid gap-4 sm:grid-cols-3">
           {steps.map((step, index) => (
-            <li key={step.title} className="rounded-3xl bg-white p-5 shadow-sm">
-              <span className="flex size-9 items-center justify-center rounded-full bg-harvest-100 font-bold text-harvest-700">
+            <li key={step.title} className="rounded-2xl border border-stone-200 p-5">
+              <span className="flex size-8 items-center justify-center rounded-full bg-brand-600 font-semibold text-white">
                 {(index + 1).toLocaleString(locale)}
               </span>
               <h3 className="mt-3 text-lg font-semibold">{step.title}</h3>
-              <p className="mt-1 text-soil-muted">{step.text}</p>
+              <p className="mt-1 text-stone-600">{step.text}</p>
             </li>
           ))}
         </ol>
@@ -49,7 +49,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
 
       <section>
         <h2 className="text-2xl font-bold">{t("produceTitle")}</h2>
-        <p className="mb-4 text-soil-muted">{t("produceText")}</p>
+        <p className="mb-4 text-stone-500">{t("produceText")}</p>
         <Suspense fallback={<Loading text={t("loading")} />}>
           <ProduceList />
         </Suspense>
@@ -59,5 +59,5 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
 }
 
 function Loading({ text }: { text: string }) {
-  return <p className="animate-pulse rounded-2xl bg-leaf-50 p-5 text-leaf-700">{text}</p>;
+  return <p className="animate-pulse rounded-2xl bg-stone-50 p-5 text-stone-500">{text}</p>;
 }
