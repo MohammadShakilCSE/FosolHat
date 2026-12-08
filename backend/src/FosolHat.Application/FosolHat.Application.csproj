@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Use cases: services, DTOs, and the interfaces (repositories, unit of work, SMS, tokens) that Infrastructure implements.
+       References only Domain and small Microsoft.Extensions abstractions. No EF Core, no ASP.NET Core. -->
+  <ItemGroup>
+    <ProjectReference Include="..\FosolHat.Domain\FosolHat.Domain.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Caching.Memory" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.15" />
+    <PackageReference Include="Microsoft.Extensions.Options" Version="10.0.15" />
+  </ItemGroup>
+</Project>

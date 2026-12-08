@@ -4,18 +4,7 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\FosolHat.SharedKernel\FosolHat.SharedKernel.csproj" />
-    <ProjectReference Include="..\..\src\FosolHat.Contracts\FosolHat.Contracts.csproj" />
-    <ProjectReference Include="..\..\src\FosolHat.Modules.Identity\FosolHat.Modules.Identity.csproj" />
-    <ProjectReference Include="..\..\src\FosolHat.Modules.Catalog\FosolHat.Modules.Catalog.csproj" />
-    <ProjectReference Include="..\..\src\FosolHat.Modules.Cycles\FosolHat.Modules.Cycles.csproj" />
-    <ProjectReference Include="..\..\src\FosolHat.Modules.Ordering\FosolHat.Modules.Ordering.csproj" />
-    <ProjectReference Include="..\..\src\FosolHat.Modules.Supply\FosolHat.Modules.Supply.csproj" />
-    <ProjectReference Include="..\..\src\FosolHat.Modules.Fulfillment\FosolHat.Modules.Fulfillment.csproj" />
-    <ProjectReference Include="..\..\src\FosolHat.Modules.Money\FosolHat.Modules.Money.csproj" />
-    <ProjectReference Include="..\..\src\FosolHat.Modules.Notifications\FosolHat.Modules.Notifications.csproj" />
-    <ProjectReference Include="..\..\src\FosolHat.Modules.Support\FosolHat.Modules.Support.csproj" />
-    <ProjectReference Include="..\..\src\FosolHat.Modules.Settings\FosolHat.Modules.Settings.csproj" />
+    <ProjectReference Include="..\..\src\FosolHat.Api\FosolHat.Api.csproj" />
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />

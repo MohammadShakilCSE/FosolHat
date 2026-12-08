@@ -69,60 +69,70 @@ FosolHat/
 ├── backend/
 │   ├── FosolHat.slnx
 │   ├── src/
-│   │   ├── FosolHat.Api/              # starts the app: auth, Hangfire, error handling, wires modules
-│   │   ├── FosolHat.Modules.<Name>/   # one per module (Identity, Catalog, Cycles, Ordering,
-│   │   │                              #   Supply, Fulfillment, Money, Notifications, Support, Settings)
-│   │   ├── FosolHat.Contracts/        # what modules share with each other (events), folder per module
-│   │   └── FosolHat.SharedKernel/     # Entity base class, NotFound/BusinessRule/Forbidden exceptions
+│   │   ├── FosolHat.Domain/           # entities + business rules. References nothing.
+│   │   ├── FosolHat.Application/      # use cases: services, DTOs, repository interfaces. References Domain.
+│   │   ├── FosolHat.Infrastructure/   # EF Core (DbContexts, repositories, migrations), JWT, SMS. References Application.
+│   │   └── FosolHat.Api/              # controllers, Program.cs, auth setup, error handling
 │   └── tests/
-│       ├── FosolHat.ArchitectureTests/    # checks the rules in 2.1
-│       └── FosolHat.Modules.<Name>.Tests/ # entity rule tests per module
+│       ├── FosolHat.Domain.Tests/        # entity rule tests
+│       ├── FosolHat.Application.Tests/   # service tests with fake repositories
+│       └── FosolHat.ArchitectureTests/   # checks the rules in 2.1
 ├── apps/
 │   ├── web/                         # Next.js buyer site
 │   └── admin/                       # Vite: /admin + /field
 ├── packages/
 │   └── api-client/                  # generated TS client
 ├── docs/
+│   └── modules/                     # one page per business area (identity.md, catalog.md, ...)
 └── docker-compose.yml
 ```
 
-One PostgreSQL database; each module has its own schema (`catalog`, `ordering`, …) and its own `DbContext`. Modules never query another module's tables directly.
+One PostgreSQL database; each business area has its own schema (`catalog`, `ordering`, …) and its own `DbContext`. A business area never queries another area's tables directly.
 
 ### 2.1 Backend structure
 
-**Guiding rule: a junior developer with about 2 years of experience must be able to read the code.** We use a *modular monolith* (one app split into business modules). Inside each module is a layered structure following SOLID: controllers, services and repositories talk to each other through interfaces, and a unit of work saves changes.
+**Guiding rule: a junior developer with about 2 years of experience must be able to read the code.** We use **Clean Architecture**: four projects (layers), and dependencies point inward only.
 
 ```
-FosolHat.Modules.Catalog/
-├── Controllers/    # receives HTTP requests, calls a service interface, returns the result
-├── Services/       # IProductService + ProductService: the steps of each feature
-├── Repositories/   # interfaces only: IProductRepository, ICatalogUnitOfWork
-├── Data/           # EF Core: DbContext (also the unit of work), repository implementations, table configs, migrations
-├── Entities/       # data + business rules ("can't change an order after cut-off")
-├── Dtos/           # what the API sends and receives
-└── CatalogModule.cs  # registers everything in dependency injection
+   Api  ─────►  Application  ─────►  Domain
+    │                ▲
+    └──►  Infrastructure  (implements the interfaces declared in Application)
 ```
+
+Inside every layer there is **one folder per business area** (Identity, Catalog, Settings, Cycles, …), so everything about Catalog is found in `Domain/Catalog`, `Application/Catalog`, `Infrastructure/Catalog` and `Api/Controllers/Catalog`:
+
+```
+FosolHat.Domain/Catalog/               Category, Product, ProductUnit          (data + business rules)
+FosolHat.Application/Catalog/
+├── Dtos/                              what the API sends and receives
+├── Interfaces/                        ICategoryRepository, IProductRepository, ICatalogUnitOfWork
+└── Services/                          IProductService + ProductService: the steps of each feature
+FosolHat.Infrastructure/Catalog/       CatalogDbContext (also the unit of work), repositories,
+                                       table configurations, Migrations/
+FosolHat.Api/Controllers/Catalog/      AdminCategoriesController, AdminProductsController
+```
+
+Each layer registers its classes in one file: `Application/DependencyInjection.cs` (`AddApplication`) and `Infrastructure/DependencyInjection.cs` (`AddInfrastructure`), both called from `Program.cs`.
 
 **One request:** `AdminProductsController` → `IProductService.DeactivateAsync` → `IProductRepository.GetByIdAsync` → `product.Deactivate()` → `ICatalogUnitOfWork.SaveChangesAsync()` → 204. If a rule is broken, the entity throws `BusinessRuleException`, and `AppExceptionHandler` in the API turns it into a 409 JSON error with a code such as `order.cutoff_passed`, which the frontend translates.
 
 **Rules** (1–5 are checked by `FosolHat.ArchitectureTests`)
-1. Controllers depend on service interfaces; they never touch repositories, the DbContext or EF Core.
-2. Services depend on repository and unit-of-work interfaces, never on the DbContext or EF Core, so they can be unit-tested with fakes.
-3. EF Core lives only in `Data/`.
-4. Entities are plain C# (no EF Core, ASP.NET Core or services). Business rules are entity methods, so they exist in one place.
-5. A module never references another module. Shared things (events) go in `FosolHat.Contracts`.
+1. Domain references no other project and no EF Core, ASP.NET Core or Microsoft.Extensions packages. Business rules are entity methods, so they exist in one place.
+2. Application references only Domain. Services depend on repository and unit-of-work interfaces, never on the DbContext or EF Core, so they can be unit-tested with fakes.
+3. EF Core lives only in Infrastructure.
+4. Controllers depend on service interfaces; they never touch repositories, Infrastructure or EF Core.
+5. A business area's folder never uses another area's folder (e.g. `Application/Catalog` never uses `Application/Identity`). What all areas share is in the `Common` folders.
 6. Controllers return DTOs, never entities.
 
 **Conventions**
 - One service and one repository per main entity (`ProductService`, `ProductRepository`). Repositories are specific: only the methods services need, with no generic `IRepository<T>` and no `IQueryable`. Child rows are saved through their parent.
-- One unit of work per module (`ICatalogUnitOfWork`), implemented by the module's DbContext. A service calls `SaveChangesAsync` once at the end, so all changes are saved together.
+- One unit of work per business area (`ICatalogUnitOfWork`), implemented by the area's DbContext. A service calls `SaveChangesAsync` once at the end, so all changes are saved together.
 - Hangfire jobs call the same services as controllers.
 - No MediatR, no AutoMapper. Mapping is a static `Dto.From(entity)`.
-- Errors are exceptions: `NotFoundException` (404), `BusinessRuleException` (409), `ForbiddenException` (403). Anything else is a 500.
-- External providers (bKash, Nagad, SSLCommerz, SMS, WhatsApp, maps, storage) each get an interface, so tests can use fakes.
+- Errors are exceptions: `BusinessRuleException` (409, Domain) and `NotFoundException` (404), `ForbiddenException` (403), `BadRequestException` (400), `UnauthorizedException` (401), `TooManyRequestsException` (429) from Application. Anything else is a 500.
+- External providers (bKash, Nagad, SSLCommerz, SMS, WhatsApp, maps, storage) each get an interface in Application and an implementation in Infrastructure, so tests can use fakes.
 - Time comes from the injected .NET `TimeProvider`, never `DateTime.Now`. All schedule logic uses `Asia/Dhaka`.
-- Cross-module writes go through events (outbox), never another module's `DbContext`.
-
+- Cross-area writes go through events (outbox), never another area's `DbContext`.
 The `backend-module` skill in `.claude/skills/` has step-by-step instructions and complete example code.
 
 **Local development:** `docker compose up -d` starts PostgreSQL on port 5433 (5432 is often taken by a locally installed PostgreSQL). Run the API with the `http` launch profile. In Development it applies migrations on startup and serves interactive API docs at http://localhost:5080/scalar.

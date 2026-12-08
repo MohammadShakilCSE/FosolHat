@@ -1,5 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <ProjectReference Include="..\FosolHat.SharedKernel\FosolHat.SharedKernel.csproj" />
-  </ItemGroup>
-</Project>

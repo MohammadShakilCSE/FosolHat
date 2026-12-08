@@ -50,30 +50,43 @@ dotnet run --project src/FosolHat.Api --launch-profile http
 3. Call `POST /auth/otp/verify` with the number and the code. Copy `accessToken` from the response.
 4. Paste it into Scalar's **Authentication → Bearer** box. It works for 15 minutes; then verify again, or call `/auth/refresh`.
 
-Any other number logs in as a **Buyer**. Details: [Identity README](../../backend/src/FosolHat.Modules.Identity/README.md).
+Any other number logs in as a **Buyer**. Details: [Identity](../modules/identity.md).
 
 ## 2. The big picture
 
-The backend is a **modular monolith**:
-- **Monolith:** one ASP.NET Core application, deployed once, with one PostgreSQL database.
-- **Modular:** the code is split into **modules**, one per business area. Each module owns its own tables, in its own database schema.
+The backend follows **Clean Architecture**: one ASP.NET Core application, one PostgreSQL database, and the code split into **four layers** (projects). Dependencies point inward only:
 
-| Module | Business area | Status |
+```
+   Api  ─────►  Application  ─────►  Domain
+    │                ▲
+    └──►  Infrastructure  (implements the interfaces declared in Application)
+```
+
+| Layer | Project | What's in it | References |
+|---|---|---|---|
+| Domain | `FosolHat.Domain` | Entities and their business rules (Product, User, Cycle) | nothing |
+| Application | `FosolHat.Application` | Use cases: services, DTOs, and the interfaces they need (repositories, unit of work, SMS sender) | Domain |
+| Infrastructure | `FosolHat.Infrastructure` | EF Core: DbContexts, repositories, table configurations, migrations. JWT and SMS implementations | Application |
+| Api | `FosolHat.Api` | Controllers, `Program.cs`, login setup, error handling | Application (+ Infrastructure, only in `Program.cs`) |
+
+Inside each layer there is **one folder per business area**. Each area owns its own tables, in its own database schema:
+
+| Business area | What it covers | Status |
 |---|---|---|
-| [Identity](../../backend/src/FosolHat.Modules.Identity/README.md) | Login (phone + OTP), users, organizations, roles | **Done (login, tokens, roles, admin users)**; organizations next |
-| [Catalog](../../backend/src/FosolHat.Modules.Catalog/README.md) | Products and categories | **Done (admin API)** |
-| [Cycles](../../backend/src/FosolHat.Modules.Cycles/README.md) | Weekly order cycles, cut-off times | Not started |
-| [Ordering](../../backend/src/FosolHat.Modules.Ordering/README.md) | Standing orders, weekly orders | Not started |
-| [Supply](../../backend/src/FosolHat.Modules.Supply/README.md) | Hubs, farmers, allocations, harvest | Not started |
-| [Fulfillment](../../backend/src/FosolHat.Modules.Fulfillment/README.md) | Crates, shipments, deliveries | Not started |
-| [Money](../../backend/src/FosolHat.Modules.Money/README.md) | Wallets, ledger, invoices, payouts | Not started |
-| [Notifications](../../backend/src/FosolHat.Modules.Notifications/README.md) | SMS and WhatsApp messages | Not started |
-| [Support](../../backend/src/FosolHat.Modules.Support/README.md) | Complaints | Not started |
-| [Settings](../../backend/src/FosolHat.Modules.Settings/README.md) | Runtime settings admins change without a restart (feature switches, limits) | **Done** |
+| [Identity](../modules/identity.md) | Login (phone + OTP), users, organizations, roles | **Done (login, tokens, roles, admin users)**; organizations next |
+| [Catalog](../modules/catalog.md) | Products and categories | **Done (admin API)** |
+| [Cycles](../modules/cycles.md) | Weekly order cycles, cut-off times | Not started |
+| [Ordering](../modules/ordering.md) | Standing orders, weekly orders | Not started |
+| [Supply](../modules/supply.md) | Hubs, farmers, allocations, harvest | Not started |
+| [Fulfillment](../modules/fulfillment.md) | Crates, shipments, deliveries | Not started |
+| [Money](../modules/money.md) | Wallets, ledger, invoices, payouts | Not started |
+| [Notifications](../modules/notifications.md) | SMS and WhatsApp messages | Not started |
+| [Support](../modules/support.md) | Complaints | Not started |
+| [Settings](../modules/settings.md) | Runtime settings admins change without a restart (feature switches, limits) | **Done** |
 
-**Why modules?** Think of them as departments. Accounts (Money) doesn't open the Orders department's filing cabinet; it asks, or gets a message. In code, that means **a module never reads or writes another module's tables or classes**. A change in one module can't quietly break another.
+**Why separate business areas?** Think of them as departments. Accounts (Money) doesn't open the Orders department's filing cabinet; it asks, or gets a message. In code, that means **an area's folder never uses another area's folder or tables**. Things every area shares live in the `Common` folders (`Domain/Common`: `Entity`, `BusinessRuleException`; `Application/Common`: `Roles`, `ICurrentUser`, the other exceptions, runtime settings).
 
-**Projects in `backend/`:**
+**Files in `backend/`:**
 
 ```
 backend/
@@ -82,44 +95,45 @@ backend/
 ├── global.json                      # pins the .NET SDK and the test runner
 ├── dotnet-tools.json                # local tools (dotnet-ef)
 ├── src/
-│   ├── FosolHat.Api/                # starts the app: Program.cs, error handling, settings
-│   ├── FosolHat.Modules.<Name>/     # one project per module (see table above)
-│   ├── FosolHat.Contracts/          # the few things modules share with each other (events, IAppSettings), folder per module
-│   └── FosolHat.SharedKernel/       # tiny shared basics: Entity base class, exception types, Roles, ICurrentUser
+│   ├── FosolHat.Domain/
+│   ├── FosolHat.Application/
+│   ├── FosolHat.Infrastructure/
+│   └── FosolHat.Api/
 └── tests/
-    ├── FosolHat.ArchitectureTests/  # checks the structure rules (section 10)
-    └── FosolHat.Modules.<Name>.Tests/  # tests for each module
+    ├── FosolHat.Domain.Tests/       # entity rule tests, folder per business area
+    ├── FosolHat.Application.Tests/  # service tests with fake repositories, folder per business area
+    └── FosolHat.ArchitectureTests/  # checks the layer rules (section 10)
 ```
 
-## 3. Inside a module
+## 3. Where the code for one business area lives
 
-Every module has the same folders. Each folder has one job:
+Everything about Catalog:
 
 ```
-FosolHat.Modules.Catalog/
-├── Controllers/    HTTP: receive the request, call a service, return the response
-├── Services/       IProductService + ProductService: the steps of each feature (use case)
-├── Repositories/   interfaces only: IProductRepository, ICatalogUnitOfWork
-├── Data/           EF Core: CatalogDbContext, repository implementations, table configurations, Migrations/
-├── Entities/       the business objects and their rules (Product, Category)
-├── Dtos/           the JSON shapes the API sends and receives
-├── CatalogModule.cs   registers all of the above in dependency injection
-└── README.md       what this module does: read it first
+FosolHat.Domain/Catalog/                 Category, Product, ProductUnit: the business objects and their rules
+FosolHat.Application/Catalog/
+├── Dtos/                                the JSON shapes the API sends and receives
+├── Interfaces/                          ICategoryRepository, IProductRepository, ICatalogUnitOfWork
+└── Services/                            IProductService + ProductService: the steps of each feature (use case)
+FosolHat.Infrastructure/Catalog/         CatalogDbContext, repository implementations, table configurations, Migrations/
+FosolHat.Api/Controllers/Catalog/        HTTP: receive the request, call a service, return the response
+docs/modules/catalog.md                  what this area does: read it first
 ```
+
+New classes are registered in one place per layer: `FosolHat.Application/DependencyInjection.cs` (services) and `FosolHat.Infrastructure/DependencyInjection.cs` (DbContext, unit of work, repositories, outside services). Both are called from `Program.cs`.
 
 A restaurant comparison:
 
-| Folder | Role | Never does |
+| Layer | Role | Never does |
 |---|---|---|
-| Controllers | **Waiter**: takes the order, brings the result | Cooking (business logic), going to the storeroom (database) |
-| Services | **Manager**: decides the steps for each request | Talks to the database directly; asks the storekeeper |
-| Repositories + Data | **Storekeeper**: fetches and stores things | Business decisions |
-| Entities | **The rulebook**: "an order can't change after cut-off" | Knows nothing about the web or the database |
+| Api (controllers) | **Waiter**: takes the order, brings the result | Cooking (business logic), going to the storeroom (database) |
+| Application (services) | **Manager**: decides the steps for each request | Talks to the database directly; asks the storekeeper |
+| Infrastructure (repositories) | **Storekeeper**: fetches and stores things | Business decisions |
+| Domain (entities) | **The rulebook**: "an order can't change after cut-off" | Knows nothing about the web or the database |
 
-**Interfaces (SOLID).** Controllers know only `IProductService`, services know only `IProductRepository` and `ICatalogUnitOfWork`, and only `Data/` knows EF Core. That's why a service can be tested with fake repositories (no database), and why the database code can change without touching services.
+**Interfaces (SOLID).** Controllers know only `IProductService`, services know only `IProductRepository` and `ICatalogUnitOfWork`, and only Infrastructure knows EF Core. That's why a service can be tested with fake repositories (no database), and why the database code can change without touching services.
 
-**Unit of work.** Repositories load and add objects, but don't save. At the end of a use case, the service calls `_unitOfWork.SaveChangesAsync()` once, so all changes are written together in one transaction. The module's DbContext *is* the unit of work.
-
+**Unit of work.** Repositories load and add objects, but don't save. At the end of a use case, the service calls `_unitOfWork.SaveChangesAsync()` once, so all changes are written together in one transaction. The area's DbContext *is* the unit of work.
 ## 4. One request, step by step
 
 `POST /admin/products/{id}/deactivate`:
@@ -145,21 +159,21 @@ Short version. Work inside-out, so each step only needs the previous ones:
 1. **Entity**: add the data and a method holding the rule. Break a rule → `throw new BusinessRuleException("order.cutoff_passed", "...")`.
 2. **Entity test**: allowed case + each rejected case.
 3. **DTOs**: request record (with validation attributes) and response record (with `From(entity)`).
-4. **Repository**: add the query method to the interface (`Repositories/`) and implement it (`Data/`).
+4. **Repository**: add the query method to the interface (`Application/<Area>/Interfaces/`) and implement it (`Infrastructure/<Area>/`).
 5. **Service**: add the method to the interface and the class: load → entity method → save → DTO.
 6. **Service test** with fake repositories (NSubstitute).
 7. **Controller action**: one service call, plus `ProducesResponseType` and `///` comments (they appear in Scalar).
-8. **Register** new classes in `<Module>Module.cs`.
+8. **Register** new classes in `DependencyInjection.cs` (services in Application, repositories in Infrastructure).
 9. **Migration** if tables changed (section 8).
-10. **Update the module's README.md**: new endpoints, rules, error codes or tables.
+10. **Update the area's page in docs/modules/**: new endpoints, rules, error codes or tables.
 
 **Git:** every feature has its own branch (`feature/<name>`), and changes go into `main` through a pull request. See [CLAUDE.md](../../CLAUDE.md).
 
-**Switches and limits admins may want to change** (a feature on/off, "max 5 attempts", "wait 60 seconds"): make them **runtime settings** instead of constants. Declare them in your module, register them, and read them with `IAppSettings`; they then appear in `/admin/settings`. How-to: [Settings README](../../backend/src/FosolHat.Modules.Settings/README.md#adding-a-setting-to-your-module). Secrets and connection strings stay in `appsettings.json`.
+**Switches and limits admins may want to change** (a feature on/off, "max 5 attempts", "wait 60 seconds"): make them **runtime settings** instead of constants. Declare them in your business area, register them, and read them with `IAppSettings`; they then appear in `/admin/settings`. How-to: [Settings README](../modules/settings.md#adding-a-setting-to-your-module). Secrets and connection strings stay in `appsettings.json`.
 
 ## 6. Errors and error codes
 
-Services and entities **throw** these exceptions (from `FosolHat.SharedKernel`). `AppExceptionHandler` in `FosolHat.Api` turns them into JSON responses:
+Services and entities **throw** these exceptions (`BusinessRuleException` from `FosolHat.Domain.Common`, the others from `FosolHat.Application.Common`). `AppExceptionHandler` in `FosolHat.Api` turns them into JSON responses:
 
 | Exception | HTTP | When |
 |---|---|---|
@@ -183,13 +197,13 @@ Response body (standard "problem details" format):
 - **`title` is the error code**: lower_snake_case, `<entity>.<reason>`. It never changes, so the frontend uses it to show a Bangla or English message.
 - `detail` is for developers and logs.
 
-Each module's README lists its error codes.
+Each business area's page in docs/modules/ lists its error codes.
 
 ### Login and permissions
 
-Apps send `Authorization: Bearer <access token>` (from `/auth/otp/verify`). The API checks the token on every request; the Identity module sets this up.
+Apps send `Authorization: Bearer <access token>` (from `/auth/otp/verify`). The API checks the token on every request; it is set up in `FosolHat.Api/Common/AuthenticationSetup.cs`.
 
-**Protect a controller** with a role from `FosolHat.SharedKernel.Roles` (never type the role as a string):
+**Protect a controller** with a role from `FosolHat.Application.Common.Roles` (never type the role as a string):
 
 ```csharp
 [ApiController]
@@ -198,7 +212,7 @@ Apps send `Authorization: Bearer <access token>` (from `/auth/otp/verify`). The 
 public class AdminProductsController : ControllerBase
 ```
 
-**Check ownership in the service**, not the controller. A role says what *kind* of user is calling; it doesn't say the order belongs to them. Inject `ICurrentUser` (SharedKernel):
+**Check ownership in the service**, not the controller. A role says what *kind* of user is calling; it doesn't say the order belongs to them. Inject `ICurrentUser` (`FosolHat.Application.Common`):
 
 ```csharp
 public OrderService(IOrderRepository orderRepository, ICurrentUser currentUser, ...)
@@ -213,7 +227,7 @@ Services never use `HttpContext`. `ICurrentUser` is implemented in the Api proje
 
 ## 7. Logging
 
-We use **Serilog**. It's set up once in `FosolHat.Api` (`Program.cs` and the `"Serilog"` section of `appsettings.json`). Modules just use the normal .NET `ILogger<T>`, and Serilog writes what they log.
+We use **Serilog**. It's set up once in `FosolHat.Api` (`Program.cs` and the `"Serilog"` section of `appsettings.json`). Services just use the normal .NET `ILogger<T>`, and Serilog writes what they log.
 
 **Where logs go** (folders relative to `src/FosolHat.Api/` when run locally; `logs/` is git-ignored):
 
@@ -259,8 +273,8 @@ public class ProductService : IProductService
 
 ## 8. Database and migrations
 
-- **One PostgreSQL database, one schema per module** (`catalog.products`, `ordering.orders`). Table and column names are `snake_case`, automatically.
-- **Each module has its own DbContext and its own migrations**, in `Data/Migrations/`.
+- **One PostgreSQL database, one schema per business area** (`catalog.products`, `ordering.orders`). Table and column names are `snake_case`, automatically.
+- **Each business area has its own DbContext and its own migrations**, in `FosolHat.Infrastructure/<Area>/Migrations/`.
 - **IDs** are GUIDs created in C# (`Entity` base class), not by the database.
 
 **Changing tables:**
@@ -268,10 +282,10 @@ public class ProductService : IProductService
 ```powershell
 # from backend/
 dotnet ef migrations add <WhatChanged> `
-  --project src/FosolHat.Modules.<Module> `
+  --project src/FosolHat.Infrastructure `
   --startup-project src/FosolHat.Api `
-  --context <Module>DbContext `
-  --output-dir Data/Migrations
+  --context <Area>DbContext `
+  --output-dir <Area>/Migrations
 ```
 
 Then **open the generated migration and read it**. Check table names, nullable columns, string lengths and decimal precision. The next API start (Development) applies it.
@@ -295,8 +309,8 @@ dotnet test            # from backend/: runs everything
 | Kind | Where | Needs a database? | Example |
 |---|---|---|---|
 | Architecture tests | `tests/FosolHat.ArchitectureTests` | No | "Controllers don't use the database directly" |
-| Entity tests | `tests/FosolHat.Modules.<Name>.Tests` | No | "Skip after cut-off is not allowed" |
-| Service tests | same project | No (fake repositories with NSubstitute) | "Create with a taken name returns category.name_taken" |
+| Entity tests | `tests/FosolHat.Domain.Tests/<Area>` | No | "Skip after cut-off is not allowed" |
+| Service tests | `tests/FosolHat.Application.Tests/<Area>` | No (fake repositories with NSubstitute) | "Create with a taken name returns category.name_taken" |
 
 Test names are sentences (`Deactivate_marks_the_product_inactive_and_saves`). A failing test should tell you what broke without opening it.
 
@@ -306,13 +320,11 @@ Test names are sentences (`Deactivate_marks_the_product_inactive_and_saves`). A 
 
 | Test | Rule |
 |---|---|
-| `Entities_do_not_use_the_database_web_or_services` | Entities are plain C# |
-| `Controllers_do_not_use_the_database_directly` | Controllers use services only (no repositories, no EF Core) |
-| `Services_use_repository_interfaces_not_the_database` | Services and repository interfaces don't touch EF Core or `Data/` |
-| `Dtos_do_not_use_web_or_database_types` | DTOs are plain records |
-| `Modules_do_not_reference_other_modules` | No module uses another module's code |
-| `Contracts_reference_only_the_shared_kernel` / `Shared_kernel_references_no_other_project` | Shared projects stay small and independent |
-
+| `Domain_references_no_other_project` / `Domain_does_not_use_the_database_or_the_web` | Entities are plain C# |
+| `Application_references_only_the_domain` / `Application_does_not_use_the_database_or_the_web` | Services use interfaces, never EF Core |
+| `Infrastructure_references_only_application_and_domain` | Infrastructure never uses the Api |
+| `Controllers_do_not_use_infrastructure_or_the_database` | Controllers use services only (no repositories, no EF Core) |
+| `A_business_area_does_not_use_another_business_area` | e.g. `Application/Catalog` never uses `Application/Identity` |
 If one fails, **move the code to the right layer**; don't change the test.
 
 ## 11. Code style
@@ -347,6 +359,6 @@ The main rule: **a developer with about 2 years of experience must be able to re
 | A request failed with 500 and you need to know why | Open today's file in `src/FosolHat.Api/logs/errors/`. The stack trace is there. Copy the trace id and search the main log for it to see the whole request. |
 | Bangla text looks like `à¦Ÿà¦®` in PowerShell | Usually just the console's display encoding, not the data. Check in Scalar or the browser. |
 
-## 13. Module documentation
+## 13. Business area documentation
 
-Every module has a `README.md` next to its code, linked in the table in section 2. Read it before changing a module, and update it in the same pull request when you change endpoints, rules, error codes or tables.
+Every business area has a page in `docs/modules/`, linked in the table in section 2. Read it before changing that area, and update it in the same pull request when you change endpoints, rules, error codes or tables.

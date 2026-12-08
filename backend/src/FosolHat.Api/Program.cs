@@ -1,20 +1,8 @@
 using System.Text.Json.Serialization;
-using FosolHat.Api;
-using FosolHat.Modules.Catalog;
-using FosolHat.Modules.Catalog.Data;
-using FosolHat.Modules.Cycles;
-using FosolHat.Modules.Fulfillment;
-using FosolHat.Modules.Identity;
-using FosolHat.Modules.Identity.Data;
-using FosolHat.Modules.Money;
-using FosolHat.Modules.Notifications;
-using FosolHat.Modules.Ordering;
-using FosolHat.Modules.Settings;
-using FosolHat.Modules.Settings.Data;
-using FosolHat.Modules.Supply;
-using FosolHat.Modules.Support;
-using FosolHat.SharedKernel;
-using Microsoft.EntityFrameworkCore;
+using FosolHat.Api.Common;
+using FosolHat.Application;
+using FosolHat.Application.Common;
+using FosolHat.Infrastructure;
 using Scalar.AspNetCore;
 using Serilog;
 
@@ -33,32 +21,12 @@ try
         .ReadFrom.Configuration(builder.Configuration)
         .ReadFrom.Services(services));
 
-    // Controllers live inside the module projects, so tell ASP.NET Core where to find them.
-    System.Reflection.Assembly[] moduleAssemblies =
-    [
-        typeof(IdentityModule).Assembly,
-        typeof(CatalogModule).Assembly,
-        typeof(CyclesModule).Assembly,
-        typeof(OrderingModule).Assembly,
-        typeof(SupplyModule).Assembly,
-        typeof(FulfillmentModule).Assembly,
-        typeof(MoneyModule).Assembly,
-        typeof(NotificationsModule).Assembly,
-        typeof(SupportModule).Assembly,
-        typeof(SettingsModule).Assembly,
-    ];
-
-    var mvc = builder.Services.AddControllers()
+    builder.Services.AddControllers()
         .AddJsonOptions(options =>
         {
             // Send and receive enums as text ("Kg"), not numbers (0).
             options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
         });
-
-    foreach (var assembly in moduleAssemblies)
-    {
-        mvc.AddApplicationPart(assembly);
-    }
 
     builder.Services.AddOpenApi(options => options.AddDocumentTransformer<BearerSecuritySchemeTransformer>());
     builder.Services.AddProblemDetails();
@@ -69,26 +37,19 @@ try
     builder.Services.AddHttpContextAccessor();
     builder.Services.AddScoped<ICurrentUser, HttpCurrentUser>();
 
-    builder.Services.AddIdentityModule(builder.Configuration);
-    builder.Services.AddCatalogModule(builder.Configuration);
-    builder.Services.AddCyclesModule(builder.Configuration);
-    builder.Services.AddOrderingModule(builder.Configuration);
-    builder.Services.AddSupplyModule(builder.Configuration);
-    builder.Services.AddFulfillmentModule(builder.Configuration);
-    builder.Services.AddMoneyModule(builder.Configuration);
-    builder.Services.AddNotificationsModule(builder.Configuration);
-    builder.Services.AddSupportModule(builder.Configuration);
-    builder.Services.AddSettingsModule(builder.Configuration);
+    // The layers: Application = use cases (services), Infrastructure = database and outside services.
+    builder.Services.AddApplication();
+    builder.Services.AddInfrastructure(builder.Configuration);
+
+    builder.Services.AddJwtAuthentication(builder.Configuration);
+    builder.Services.AddLoginRateLimit();
 
     var app = builder.Build();
 
     if (app.Environment.IsDevelopment())
     {
         // Create or update the local database tables on startup.
-        using var scope = app.Services.CreateScope();
-        await scope.ServiceProvider.GetRequiredService<SettingsDbContext>().Database.MigrateAsync();
-        await scope.ServiceProvider.GetRequiredService<IdentityDbContext>().Database.MigrateAsync();
-        await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().Database.MigrateAsync();
+        await app.Services.MigrateDatabaseAsync();
 
         app.MapOpenApi();              // /openapi/v1.json
         app.MapScalarApiReference();   // /scalar: try the API in the browser
