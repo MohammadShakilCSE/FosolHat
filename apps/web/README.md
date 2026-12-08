@@ -37,7 +37,7 @@ src/
 │   ├── navigation.ts       Link, redirect, usePathname that keep the language in the URL
 │   └── request.ts          loads the texts of the current language; Bangladesh time zone
 ├── app/
-│   ├── globals.css         Tailwind + the brand colour and fonts
+│   ├── globals.css         the design system: every colour, shadow and corner size; fonts
 │   └── [locale]/           every page, once per language
 │       ├── layout.tsx      <html>, fonts, header and footer
 │       ├── page.tsx        home: hero, current cycles, how it works, produce list
@@ -45,7 +45,7 @@ src/
 │       ├── account/        the logged-in buyer's details, "Log out"
 │       ├── not-found.tsx   404 page
 │       └── [...rest]/      sends unknown addresses to the 404 page
-├── components/             Header, Footer, LanguageSwitch, Notice; home/ holds the home page's parts
+├── components/             Header, NavLink, Footer, LanguageSwitch, Notice; home/ holds the home page's parts
 ├── auth/
 │   ├── actions.ts          server actions: requestCode, logIn, logOut
 │   ├── cookies.ts          the two login cookies and how they are saved
@@ -90,11 +90,27 @@ Any phone number can log in. New numbers become **Buyer** accounts.
 ## Design
 
 - Mobile first: design for a 390 px wide phone, then add `sm:` / `lg:` classes for wider screens.
-- Keep the colours calm: white pages, Tailwind's `stone` greys for text (`text-stone-900`, muted `text-stone-500`), borders (`border-stone-200`) and quiet boxes (`bg-stone-50`).
-- `brand` (green, defined in `globals.css`) is the **one** main colour: buttons, links, the logo, the step numbers, the light hero box (`bg-brand-50`). Change it there and the whole site follows.
-- `amber` only for the cut-off countdown, `red` only for errors. Don't add other colours; cards use a thin border, not shadows.
+- **Every colour, shadow and corner size comes from the design system** in `src/app/globals.css` (`@theme`). Tailwind writes each variable to `:root` and makes a class for it: `--color-primary` → `bg-primary`, `--color-text-secondary` → `text-text-secondary`, `--radius-lg` → `rounded-lg`, `--shadow-sm` → `shadow-sm`. Tailwind's own colours (`green-600`, `stone-200`, `white`) are switched off, so a hex code or another palette in a component won't work, by design.
+- Change `--color-primary` (with its `-hover`, `-light` and `-dark` shades) and the whole site takes the new identity.
+- What each colour is for:
+
+| Use | Classes |
+|---|---|
+| Page background | `bg-background` (set on `<html>`) |
+| Cards, forms, content boxes | `bg-surface border border-border rounded-lg shadow-sm`; quiet boxes `bg-surface-secondary` |
+| Main buttons and important actions | `bg-primary text-text-on-primary hover:bg-primary-hover` |
+| Links in text | `text-primary-hover` (plain `primary` is too light for small text) |
+| Header | `bg-primary-dark`, ivory text `text-secondary-light`; the active page gets an `border-accent` underline (`components/NavLink.tsx`) |
+| Supporting sections (the hero box) | `bg-secondary-light border-secondary` |
+| Highlights and badges (countdown, product letters) | `bg-accent-light text-primary-dark`, `ring-accent` |
+| Headings / descriptions and labels | `text-text-primary` / `text-text-secondary` |
+| Dividers and input borders | `border-border`, `border-border-light`; focus `focus:border-primary focus:ring-primary-light` |
+| Errors | `text-danger bg-danger/10` (also `success`, `warning`, `info` for later) |
+
+- `text-text-muted` is too light for real text: use it for placeholders only.
+- Hover effects use `transition-colors duration-200` or `transition-shadow duration-200`.
 - Fonts: Geist for Latin letters, Noto Sans Bengali for Bangla. Bangla pages get slightly bigger text and more line spacing.
-- The logo is a placeholder (ফ on a green leaf shape, in `components/Header.tsx`) until the real one exists.
+- The logo is a placeholder (ফ on a leaf shape in the accent colour, in `components/Header.tsx`) until the real one exists.
 
 ## Adding a page
 

@@ -33,7 +33,7 @@ export async function ProduceList() {
     <div className="space-y-8">
       {categories.map((category) => (
         <section key={category.id}>
-          <h3 className="mb-3 text-lg font-semibold text-stone-900">
+          <h3 className="mb-3 text-lg font-semibold text-text-primary">
             {locale === "bn" ? category.nameBn : category.nameEn}
           </h3>
 
@@ -42,13 +42,13 @@ export async function ProduceList() {
               const name = locale === "bn" ? product.nameBn : product.nameEn;
 
               return (
-                <li key={product.id} className="flex items-center gap-3 rounded-2xl border border-stone-200 p-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-lg font-semibold text-brand-700">
+                <li key={product.id} className="flex items-center gap-3 rounded-md border border-border bg-surface p-3 shadow-sm transition-shadow duration-200 hover:shadow-md">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-accent-light text-lg font-semibold text-primary-dark">
                     {name.charAt(0)}
                   </span>
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{name}</span>
-                    <span className="block text-sm text-stone-500">{t(`Units.${product.unit}`)}</span>
+                    <span className="block text-sm text-text-secondary">{t(`Units.${product.unit}`)}</span>
                   </span>
                 </li>
               );

@@ -1,27 +1,76 @@
 @import "tailwindcss";
 
 /*
-  Fosol Hat colours: keep it calm.
-  - brand (green) is the ONE main colour: buttons, links, the logo, small highlights.
-  - Text, borders and backgrounds use Tailwind's neutral "stone" greys on white.
-  - amber is used only for the cut-off countdown; red only for errors.
-  Change the brand colour here and the whole site follows.
+  Fosol Hat design system: the ONLY place colours, shadows and corner sizes are defined.
+
+  Tailwind writes every variable below into :root (so plain CSS can use var(--color-primary)),
+  and turns each one into classes:
+    --color-primary        → bg-primary, text-primary, border-primary, ring-primary …
+    --color-text-secondary → text-text-secondary
+    --shadow-sm            → shadow-sm
+    --radius-lg            → rounded-lg
+
+  Rules:
+  - Components use these classes only, never a hex code and never another palette.
+    (Tailwind's own colours such as green-600 are switched off below, so they don't even exist.)
+  - Change --color-primary (and its hover/light/dark shades) to change the identity of the whole site.
+  - Contrast: text-text-muted is too light for real text; use it only for placeholders.
+    Links in running text use primary-hover, which is dark enough on the light backgrounds.
 */
 @theme {
-  --color-brand-50: var(--color-green-50);
-  --color-brand-100: var(--color-green-100);
-  --color-brand-200: var(--color-green-200);
-  --color-brand-600: var(--color-green-600);
-  --color-brand-700: var(--color-green-700);
-  --color-brand-800: var(--color-green-800);
+  /* Switch off Tailwind's default colours: only the colours below exist. */
+  --color-*: initial;
+
+  /* Primary brand colours */
+  --color-primary: #b76545;
+  --color-primary-hover: #9f5035;
+  --color-primary-light: #f3e2d9;
+  --color-primary-dark: #783d2b;
+
+  /* Secondary colours */
+  --color-secondary: #e8d8c3;
+  --color-secondary-light: #f4ebdd;
+  --color-secondary-dark: #cbb596;
+
+  /* Accent colours */
+  --color-accent: #c69b55;
+  --color-accent-light: #f5ebd7;
+
+  /* Background colours */
+  --color-background: #faf7f2;
+  --color-surface: #fffdf9;
+  --color-surface-secondary: #f3ede5;
+
+  /* Text colours */
+  --color-text-primary: #302b27;
+  --color-text-secondary: #766b62;
+  --color-text-muted: #a49a90;
+  --color-text-on-primary: #ffffff;
+
+  /* Border colours */
+  --color-border: #e7ded3;
+  --color-border-light: #f0eae2;
+
+  /* Status colours */
+  --color-success: #548264;
+  --color-warning: #d39a42;
+  --color-danger: #b94b45;
+  --color-info: #66899b;
+
+  /* UI effects */
+  --shadow-sm: 0 2px 8px rgba(48, 43, 39, 0.06);
+  --shadow-md: 0 6px 20px rgba(48, 43, 39, 0.09);
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
 
   /* Latin text uses Geist; Bangla letters aren't in Geist, so the browser takes them from Noto Sans Bengali. */
   --font-sans: var(--font-geist), var(--font-bengali), ui-sans-serif, system-ui, sans-serif;
 }
 
 html {
-  background: var(--color-white);
-  color: var(--color-stone-900);
+  background: var(--color-background);
+  color: var(--color-text-primary);
 }
 
 /* Bangla letters are more detailed than Latin ones: a little bigger and more line space make them easier to read. */

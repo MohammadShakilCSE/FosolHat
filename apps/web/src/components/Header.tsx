@@ -5,26 +5,27 @@ import { Suspense } from "react";
 import { REFRESH_TOKEN_COOKIE } from "@/auth/cookies";
 import { Link } from "@/i18n/navigation";
 import { LanguageSwitch } from "./LanguageSwitch";
+import { NavLink } from "./NavLink";
 
 /** The bar at the top of every page: logo, "This week", log in or account, language. */
 export function Header() {
   const t = useTranslations("Header");
 
   return (
-    <header className="sticky top-0 z-10 border-b border-stone-200 bg-white/90 backdrop-blur">
+    <header className="sticky top-0 z-10 bg-primary-dark shadow-md">
       <div className="mx-auto flex max-w-5xl items-center gap-2 px-4 py-3">
-        <Link href="/" className="flex items-center gap-2">
-          {/* Placeholder logo until the real one is designed: the first letter of ফসল on a green leaf shape. */}
-          <span className="flex size-9 items-center justify-center rounded-tl-2xl rounded-br-2xl bg-brand-600 text-lg font-bold text-white">
+        <Link href="/" className="group flex items-center gap-2">
+          {/* Placeholder logo until the real one is designed: the first letter of ফসল on a leaf shape. */}
+          <span className="flex size-9 items-center justify-center rounded-tl-lg rounded-br-lg bg-accent text-lg font-bold text-text-primary transition-transform duration-200 group-hover:scale-105">
             ফ
           </span>
-          <span className="text-lg font-bold text-stone-900">{t("logo")}</span>
+          <span className="text-lg font-bold text-surface">{t("logo")}</span>
         </Link>
 
-        <nav className="ml-auto flex items-center gap-1 sm:gap-2">
-          <Link href="/" className="hidden rounded-full px-3 py-2 text-stone-600 hover:text-stone-900 sm:inline">
-            {t("home")}
-          </Link>
+        <nav className="ml-auto flex items-center gap-1 sm:gap-3">
+          <span className="hidden sm:inline">
+            <NavLink href="/">{t("home")}</NavLink>
+          </span>
           {/* Reading the login cookie happens per request, so it streams in after the rest of the header. */}
           <Suspense fallback={<span className="inline-block w-20" />}>
             <AccountLink />
@@ -42,12 +43,5 @@ async function AccountLink() {
   const cookieStore = await cookies();
   const isLoggedIn = cookieStore.has(REFRESH_TOKEN_COOKIE);
 
-  return (
-    <Link
-      href={isLoggedIn ? "/account" : "/login"}
-      className="rounded-full px-3 py-2 font-medium text-brand-700 hover:bg-brand-50"
-    >
-      {isLoggedIn ? t("account") : t("logIn")}
-    </Link>
-  );
+  return isLoggedIn ? <NavLink href="/account">{t("account")}</NavLink> : <NavLink href="/login">{t("logIn")}</NavLink>;
 }

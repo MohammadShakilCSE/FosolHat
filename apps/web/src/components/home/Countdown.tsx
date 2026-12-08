@@ -15,7 +15,7 @@ export function Countdown({ cutoffAt }: { cutoffAt: string }) {
 
   const minutesLeft = Math.floor((new Date(cutoffAt).getTime() - currentMinute * 60_000) / 60_000);
   if (minutesLeft < 0) {
-    return <p className="mt-2 inline-block rounded-full bg-stone-100 px-3 py-1 font-semibold text-stone-600">{t("closed")}</p>;
+    return <p className="mt-2 inline-block rounded-full bg-surface-secondary px-3 py-1 font-semibold text-text-secondary">{t("closed")}</p>;
   }
 
   const days = Math.floor(minutesLeft / (24 * 60));
@@ -40,7 +40,7 @@ export function Countdown({ cutoffAt }: { cutoffAt: string }) {
     parts.push(t("lessThanAMinute"));
   }
 
-  return <p className="mt-2 inline-block rounded-full bg-amber-50 px-3 py-1 font-semibold text-amber-800 ring-1 ring-amber-200">{t("closesIn", { time: parts.join(" ") })}</p>;
+  return <p className="mt-2 inline-block rounded-full bg-accent-light px-3 py-1 font-semibold text-primary-dark ring-1 ring-accent">{t("closesIn", { time: parts.join(" ") })}</p>;
 }
 
 // A tiny "clock" for useSyncExternalStore: React re-renders when the minute changes.
