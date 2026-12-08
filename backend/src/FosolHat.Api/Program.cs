@@ -3,6 +3,8 @@ using FosolHat.Api.Common;
 using FosolHat.Application;
 using FosolHat.Application.Common;
 using FosolHat.Infrastructure;
+using FosolHat.Infrastructure.Catalog;
+using Microsoft.Extensions.FileProviders;
 using Scalar.AspNetCore;
 using Serilog;
 
@@ -65,6 +67,24 @@ try
     app.UseAuthentication();
     app.UseAuthorization();
     app.UseRateLimiter();
+
+    // Product photos saved by LocalProductImageStorage, served as plain files (no login needed: they are public).
+    var productImages = builder.Configuration.GetSection(ProductImageSettings.SectionName).Get<ProductImageSettings>()
+        ?? new ProductImageSettings();
+    var productImageFolder = productImages.GetFullFolderPath(app.Environment.ContentRootPath);
+    Directory.CreateDirectory(productImageFolder);
+    app.UseStaticFiles(new StaticFileOptions
+    {
+        FileProvider = new PhysicalFileProvider(productImageFolder),
+        RequestPath = productImages.RequestPath,
+        OnPrepareResponse = context =>
+        {
+            // Every upload gets a new file name, so a photo never changes: browsers may keep it for a year.
+            context.Context.Response.Headers.CacheControl = "public, max-age=31536000, immutable";
+            // The browser must treat the file as the image type we say it is, never guess something else.
+            context.Context.Response.Headers.XContentTypeOptions = "nosniff";
+        },
+    });
 
     app.MapGet("/health", () => Results.Ok());
     app.MapControllers();

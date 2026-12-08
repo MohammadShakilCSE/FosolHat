@@ -90,6 +90,40 @@ public class AdminProductsController : ControllerBase
         return NoContent();
     }
 
+    /// <summary>
+    /// Uploads a product photo, replacing the old one: multipart/form-data with the photo in a field named "file".
+    /// JPEG, PNG or WebP, at most 5 MB. Square photos look best.
+    /// </summary>
+    /// <response code="400">`product.image_invalid` (not a JPEG, PNG or WebP image), `product.image_too_large` (over 5 MB), or no file.</response>
+    /// <response code="404">`product.not_found`: no product with this id.</response>
+    /// <response code="413">The upload is far over 5 MB; the server stopped reading it.</response>
+    [HttpPut("{productId:guid}/image")]
+    [Consumes("multipart/form-data")]
+    // A little room above the photo limit for the rest of the form, so a 5 MB photo isn't cut off.
+    [RequestSizeLimit(ProductImageFormat.MaxSizeInBytes + 100_000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = ProductImageFormat.MaxSizeInBytes + 100_000)]
+    [ProducesResponseType<ProductDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status413PayloadTooLarge)]
+    public async Task<ActionResult<ProductDto>> SetImage(Guid productId, IFormFile file, CancellationToken cancellationToken)
+    {
+        await using var stream = file.OpenReadStream();
+        var product = await _productService.SetImageAsync(productId, stream, cancellationToken);
+        return Ok(product);
+    }
+
+    /// <summary>Removes the product photo. Safe to call when it has none.</summary>
+    /// <response code="404">`product.not_found`: no product with this id.</response>
+    [HttpDelete("{productId:guid}/image")]
+    [ProducesResponseType<ProductDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ProductDto>> RemoveImage(Guid productId, CancellationToken cancellationToken)
+    {
+        var product = await _productService.RemoveImageAsync(productId, cancellationToken);
+        return Ok(product);
+    }
+
     /// <summary>Makes a deactivated product available again.</summary>
     /// <response code="404">`product.not_found`: no product with this id.</response>
     [HttpPost("{productId:guid}/activate")]

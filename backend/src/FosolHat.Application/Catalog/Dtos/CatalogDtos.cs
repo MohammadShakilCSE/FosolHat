@@ -14,10 +14,11 @@ public record CatalogCategoryDto(Guid Id, string NameBn, string NameEn, List<Cat
 /// <param name="NameBn">Name in Bangla.</param>
 /// <param name="NameEn">Name in English.</param>
 /// <param name="Unit">How it is sold: Kg, Piece or Dozen.</param>
-public record CatalogProductDto(Guid Id, string NameBn, string NameEn, ProductUnit Unit)
+/// <param name="ImageUrl">Full address of the product photo, or null when it has none.</param>
+public record CatalogProductDto(Guid Id, string NameBn, string NameEn, ProductUnit Unit, string? ImageUrl)
 {
-    public static CatalogProductDto From(Product product)
+    public static CatalogProductDto From(Product product, string? imageUrl)
     {
-        return new CatalogProductDto(product.Id, product.NameBn, product.NameEn, product.Unit);
+        return new CatalogProductDto(product.Id, product.NameBn, product.NameEn, product.Unit, imageUrl);
     }
 }

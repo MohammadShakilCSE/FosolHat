@@ -14,6 +14,7 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
         builder.Property(p => p.NameBn).HasMaxLength(150);
         builder.Property(p => p.NameEn).HasMaxLength(150);
         builder.Property(p => p.Unit).HasConversion<string>().HasMaxLength(20);
+        builder.Property(p => p.ImageFileName).HasMaxLength(100);
 
         // A category that still has products cannot be deleted.
         builder.HasOne<Category>()

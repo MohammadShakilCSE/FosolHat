@@ -1,5 +1,6 @@
 using FosolHat.Application.Catalog.Dtos;
 using FosolHat.Application.Catalog.Interfaces;
+using FosolHat.Domain.Catalog;
 
 namespace FosolHat.Application.Catalog.Services;
 
@@ -7,11 +8,16 @@ public class CatalogService : ICatalogService
 {
     private readonly ICategoryRepository _categoryRepository;
     private readonly IProductRepository _productRepository;
+    private readonly IProductImageStorage _imageStorage;
 
-    public CatalogService(ICategoryRepository categoryRepository, IProductRepository productRepository)
+    public CatalogService(
+        ICategoryRepository categoryRepository,
+        IProductRepository productRepository,
+        IProductImageStorage imageStorage)
     {
         _categoryRepository = categoryRepository;
         _productRepository = productRepository;
+        _imageStorage = imageStorage;
     }
 
     public async Task<List<CatalogCategoryDto>> GetCatalogAsync(CancellationToken cancellationToken)
@@ -25,7 +31,7 @@ public class CatalogService : ICatalogService
         {
             var products = activeProducts
                 .Where(p => p.CategoryId == category.Id)
-                .Select(CatalogProductDto.From)
+                .Select(ToDto)
                 .ToList();
 
             // An empty heading on the website would only confuse buyers.
@@ -38,5 +44,16 @@ public class CatalogService : ICatalogService
         }
 
         return result;
+    }
+
+    private CatalogProductDto ToDto(Product product)
+    {
+        string? imageUrl = null;
+        if (product.ImageFileName != null)
+        {
+            imageUrl = _imageStorage.GetUrl(product.ImageFileName);
+        }
+
+        return CatalogProductDto.From(product, imageUrl);
     }
 }

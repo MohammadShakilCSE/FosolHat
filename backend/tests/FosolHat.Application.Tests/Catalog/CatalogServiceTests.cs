@@ -10,11 +10,31 @@ public class CatalogServiceTests
 {
     private readonly ICategoryRepository _categoryRepository = Substitute.For<ICategoryRepository>();
     private readonly IProductRepository _productRepository = Substitute.For<IProductRepository>();
+    private readonly IProductImageStorage _imageStorage = Substitute.For<IProductImageStorage>();
     private readonly CatalogService _service;
 
     public CatalogServiceTests()
     {
-        _service = new CatalogService(_categoryRepository, _productRepository);
+        _service = new CatalogService(_categoryRepository, _productRepository, _imageStorage);
+    }
+
+    [Fact]
+    public async Task Gives_products_with_a_photo_its_url_and_others_none()
+    {
+        var vegetables = new Category("সবজি", "Vegetables", sortOrder: 1);
+        var tomato = new Product("টমেটো", "Tomato", vegetables.Id, ProductUnit.Kg);
+        var potato = new Product("আলু", "Potato", vegetables.Id, ProductUnit.Kg);
+        tomato.SetImage("tomato.jpg");
+        _imageStorage.GetUrl("tomato.jpg").Returns("http://localhost:5080/uploads/products/tomato.jpg");
+
+        _categoryRepository.ListAsync(Arg.Any<CancellationToken>()).Returns([vegetables]);
+        _productRepository.ListAsync(null, false, Arg.Any<CancellationToken>()).Returns([potato, tomato]);
+
+        var catalog = await _service.GetCatalogAsync(TestContext.Current.CancellationToken);
+
+        var products = catalog[0].Products;
+        Assert.Null(products.Single(p => p.NameEn == "Potato").ImageUrl);
+        Assert.Equal("http://localhost:5080/uploads/products/tomato.jpg", products.Single(p => p.NameEn == "Tomato").ImageUrl);
     }
 
     [Fact]

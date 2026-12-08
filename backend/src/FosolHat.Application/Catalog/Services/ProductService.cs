@@ -11,27 +11,30 @@ public class ProductService : IProductService
     private readonly IProductRepository _productRepository;
     private readonly ICategoryRepository _categoryRepository;
     private readonly ICatalogUnitOfWork _unitOfWork;
+    private readonly IProductImageStorage _imageStorage;
 
     public ProductService(
         IProductRepository productRepository,
         ICategoryRepository categoryRepository,
-        ICatalogUnitOfWork unitOfWork)
+        ICatalogUnitOfWork unitOfWork,
+        IProductImageStorage imageStorage)
     {
         _productRepository = productRepository;
         _categoryRepository = categoryRepository;
         _unitOfWork = unitOfWork;
+        _imageStorage = imageStorage;
     }
 
     public async Task<List<ProductDto>> GetAllAsync(Guid? categoryId, bool includeInactive, CancellationToken cancellationToken)
     {
         var products = await _productRepository.ListAsync(categoryId, includeInactive, cancellationToken);
-        return products.Select(ProductDto.From).ToList();
+        return products.Select(ToDto).ToList();
     }
 
     public async Task<ProductDto> GetAsync(Guid productId, CancellationToken cancellationToken)
     {
         var product = await LoadProductAsync(productId, cancellationToken);
-        return ProductDto.From(product);
+        return ToDto(product);
     }
 
     public async Task<ProductDto> CreateAsync(SaveProductRequest request, CancellationToken cancellationToken)
@@ -43,7 +46,7 @@ public class ProductService : IProductService
         _productRepository.Add(product);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return ProductDto.From(product);
+        return ToDto(product);
     }
 
     public async Task<ProductDto> UpdateAsync(Guid productId, SaveProductRequest request, CancellationToken cancellationToken)
@@ -54,7 +57,7 @@ public class ProductService : IProductService
         product.Update(request.NameBn, request.NameEn, request.CategoryId, request.Unit);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return ProductDto.From(product);
+        return ToDto(product);
     }
 
     public async Task DeactivateAsync(Guid productId, CancellationToken cancellationToken)
@@ -71,6 +74,73 @@ public class ProductService : IProductService
 
         product.Activate();
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<ProductDto> SetImageAsync(Guid productId, Stream image, CancellationToken cancellationToken)
+    {
+        var product = await LoadProductAsync(productId, cancellationToken);
+
+        var content = await ReadImageAsync(image, cancellationToken);
+        var extension = ProductImageFormat.DetectExtension(content);
+        if (extension == null)
+        {
+            throw new BadRequestException("product.image_invalid", "The photo must be a JPEG, PNG or WebP image.");
+        }
+
+        var oldFileName = product.ImageFileName;
+        var newFileName = await _imageStorage.SaveAsync(product.Id, content, extension, cancellationToken);
+
+        product.SetImage(newFileName);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        // Only now that the database points to the new photo is it safe to delete the old one.
+        if (oldFileName != null)
+        {
+            await _imageStorage.DeleteAsync(oldFileName, cancellationToken);
+        }
+
+        return ToDto(product);
+    }
+
+    public async Task<ProductDto> RemoveImageAsync(Guid productId, CancellationToken cancellationToken)
+    {
+        var product = await LoadProductAsync(productId, cancellationToken);
+
+        var oldFileName = product.ImageFileName;
+        if (oldFileName == null)
+        {
+            return ToDto(product);
+        }
+
+        product.RemoveImage();
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        await _imageStorage.DeleteAsync(oldFileName, cancellationToken);
+
+        return ToDto(product);
+    }
+
+    private ProductDto ToDto(Product product)
+    {
+        string? imageUrl = null;
+        if (product.ImageFileName != null)
+        {
+            imageUrl = _imageStorage.GetUrl(product.ImageFileName);
+        }
+
+        return ProductDto.From(product, imageUrl);
+    }
+
+    private static async Task<byte[]> ReadImageAsync(Stream image, CancellationToken cancellationToken)
+    {
+        using var memory = new MemoryStream();
+        await image.CopyToAsync(memory, cancellationToken);
+
+        if (memory.Length > ProductImageFormat.MaxSizeInBytes)
+        {
+            throw new BadRequestException("product.image_too_large", "The photo must be 5 MB or smaller.");
+        }
+
+        return memory.ToArray();
     }
 
     private async Task<Product> LoadProductAsync(Guid productId, CancellationToken cancellationToken)

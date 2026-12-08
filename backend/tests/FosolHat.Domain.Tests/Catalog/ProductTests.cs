@@ -45,4 +45,17 @@ public class ProductTests
         Assert.Equal(newCategoryId, product.CategoryId);
         Assert.Equal(ProductUnit.Dozen, product.Unit);
     }
+
+    [Fact]
+    public void New_product_has_no_photo_and_SetImage_then_RemoveImage_change_it()
+    {
+        var product = CreateProduct();
+        Assert.Null(product.ImageFileName);
+
+        product.SetImage("tomato-1a2b3c4d.jpg");
+        Assert.Equal("tomato-1a2b3c4d.jpg", product.ImageFileName);
+
+        product.RemoveImage();
+        Assert.Null(product.ImageFileName);
+    }
 }
