@@ -25,14 +25,15 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
         <p className="mt-4 max-w-xl text-lg text-text-secondary">{t("heroText")}</p>
       </section>
 
-      <section>
+      <section id="this-week" className="scroll-mt-24">
         <h2 className="mb-4 text-2xl font-bold">{t("cyclesTitle")}</h2>
         <Suspense fallback={<Loading text={t("loading")} />}>
           <CurrentCycles />
         </Suspense>
       </section>
 
-      <section>
+      {/* The ids are the targets of the header links ("/#how-it-works"); scroll-mt keeps the heading below the header. */}
+      <section id="how-it-works" className="scroll-mt-24">
         <h2 className="mb-4 text-2xl font-bold">{t("howTitle")}</h2>
         <ol className="grid gap-4 sm:grid-cols-3">
           {steps.map((step, index) => (
@@ -47,7 +48,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
         </ol>
       </section>
 
-      <section>
+      <section id="produce" className="scroll-mt-24">
         <h2 className="text-2xl font-bold">{t("produceTitle")}</h2>
         <p className="mb-4 text-text-secondary">{t("produceText")}</p>
         <Suspense fallback={<Loading text={t("loading")} />}>

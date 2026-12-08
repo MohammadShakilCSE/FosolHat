@@ -45,7 +45,7 @@ src/
 │       ├── account/        the logged-in buyer's details, "Log out"
 │       ├── not-found.tsx   404 page
 │       └── [...rest]/      sends unknown addresses to the 404 page
-├── components/             Header, NavLink, Footer, LanguageSwitch, Notice; home/ holds the home page's parts
+├── components/             Header (+ NavLink, MobileMenu), Footer, LanguageSwitch, Notice; home/ holds the home page's parts
 ├── auth/
 │   ├── actions.ts          server actions: requestCode, logIn, logOut
 │   ├── cookies.ts          the two login cookies and how they are saved
@@ -100,7 +100,7 @@ Any phone number can log in. New numbers become **Buyer** accounts.
 | Cards, forms, content boxes | `bg-surface border border-border rounded-lg shadow-sm`; quiet boxes `bg-surface-secondary` |
 | Main buttons and important actions | `bg-primary text-text-on-primary hover:bg-primary-hover` |
 | Links in text | `text-primary-hover` (plain `primary` is too light for small text) |
-| Header | `bg-primary-dark`, ivory text `text-secondary-light`; the active page gets an `border-accent` underline (`components/NavLink.tsx`) |
+| Header | A floating card (`bg-surface`, `border-border`, `rounded-lg`, `shadow-md`) that stays at the top. Links `text-text-secondary`, the current page gets a `border-accent` underline (`NavLink.tsx`); one solid `bg-primary-dark` button (Log in / My account). On phones the links and the button move into the ☰ menu (`MobileMenu.tsx`). |
 | Supporting sections (the hero box) | `bg-secondary-light border-secondary` |
 | Highlights and badges (countdown, product letters) | `bg-accent-light text-primary-dark`, `ring-accent` |
 | Headings / descriptions and labels | `text-text-primary` / `text-text-secondary` |
@@ -109,6 +109,7 @@ Any phone number can log in. New numbers become **Buyer** accounts.
 
 - `text-text-muted` is too light for real text: use it for placeholders only.
 - Hover effects use `transition-colors duration-200` or `transition-shadow duration-200`.
+- Header links to parts of the home page use ids on its sections (`/#how-it-works`, `/#produce`); give a new section `scroll-mt-24` so its heading isn't hidden under the header.
 - Fonts: Geist for Latin letters, Noto Sans Bengali for Bangla. Bangla pages get slightly bigger text and more line spacing.
 - The logo is a placeholder (ফ on a leaf shape in the accent colour, in `components/Header.tsx`) until the real one exists.
 

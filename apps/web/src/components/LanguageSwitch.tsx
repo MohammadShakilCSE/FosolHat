@@ -15,7 +15,7 @@ export function LanguageSwitch() {
       href={pathname}
       locale={otherLocale}
       lang={otherLocale}
-      className="rounded-full border border-secondary-dark/60 px-3 py-1.5 text-sm font-medium text-secondary-light transition-colors duration-200 hover:border-accent hover:bg-primary hover:text-text-on-primary"
+      className="rounded-sm px-3 py-2 text-sm font-semibold text-text-secondary transition-colors duration-200 hover:bg-surface-secondary hover:text-primary-dark"
     >
       {t("switchLanguage")}
     </Link>
