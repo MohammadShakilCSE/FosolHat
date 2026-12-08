@@ -1,3 +1,18 @@
 body {
   margin: 0;
 }
+
+/*
+ * Every table sits on a light card with a thin border and rounded corners, so it stands out from the cream page.
+ * Done here once instead of wrapping each <Table> in a <Card>. The --ant-* colours come from src/theme.ts.
+ */
+.ant-table-wrapper {
+  background: var(--ant-color-bg-container);
+  border: 1px solid var(--ant-color-border-secondary);
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.ant-table-wrapper .ant-table-pagination {
+  padding: 0 16px;
+}

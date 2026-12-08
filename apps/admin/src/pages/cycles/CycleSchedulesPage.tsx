@@ -1,10 +1,11 @@
 import { PlusOutlined } from "@ant-design/icons";
 import type { Schema } from "@fosolhat/api-client";
-import { Alert, App, Button, Flex, Space, Table, Tag, Typography } from "antd";
+import { Alert, App, Button, Space, Table, Tag } from "antd";
 import { useState } from "react";
 import { api, queryClient } from "../../api";
 import { isAdmin, useSession } from "../../auth/session";
 import { getErrorMessage } from "../../common/errors";
+import { PageHeader } from "../../layout/PageHeader";
 import { formatTime } from "../../common/format";
 import { CycleScheduleFormModal } from "./CycleScheduleFormModal";
 
@@ -37,17 +38,17 @@ export function CycleSchedulesPage() {
 
   return (
     <>
-      <Flex justify="space-between" align="center">
-        <Typography.Title level={3}>Cycle schedules</Typography.Title>
-        {canEdit && (
-          <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing(null)}>
-            New schedule
-          </Button>
-        )}
-      </Flex>
-      <Typography.Paragraph type="secondary">
-        All days and times are Bangladesh time. A change applies to cycles created after it; open cycles keep their dates.
-      </Typography.Paragraph>
+      <PageHeader
+        title="Cycle schedules"
+        description="All days and times are Bangladesh time. A change applies to cycles created after it; open cycles keep their dates."
+        extra={
+          canEdit && (
+            <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing(null)}>
+              New schedule
+            </Button>
+          )
+        }
+      />
 
       {schedules.error && <Alert type="error" title={getErrorMessage(schedules.error)} style={{ marginBottom: 16 }} />}
 

@@ -1,10 +1,12 @@
 import { PlusOutlined } from "@ant-design/icons";
 import type { Schema } from "@fosolhat/api-client";
-import { Alert, App, Button, Flex, Select, Space, Switch, Table, Tag, Typography } from "antd";
+import { Alert, App, Button, Select, Space, Switch, Table, Tag } from "antd";
 import { useState } from "react";
 import { api, queryClient } from "../../api";
 import { getErrorMessage } from "../../common/errors";
+import { PageHeader } from "../../layout/PageHeader";
 import { ProductFormModal } from "./ProductFormModal";
+import { ProductPhoto } from "./ProductPhoto";
 
 type Product = Schema<"ProductDto">;
 
@@ -45,12 +47,15 @@ export function ProductsPage() {
 
   return (
     <>
-      <Flex justify="space-between" align="center">
-        <Typography.Title level={3}>Products</Typography.Title>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing(null)}>
-          New product
-        </Button>
-      </Flex>
+      <PageHeader
+        title="Products"
+        description="Everything buyers can order. Add a photo so the product looks good on the website."
+        extra={
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing(null)}>
+            New product
+          </Button>
+        }
+      />
 
       <Space style={{ marginBottom: 16 }} wrap>
         <Select
@@ -75,6 +80,7 @@ export function ProductsPage() {
         dataSource={products.data}
         pagination={{ pageSize: 50, hideOnSinglePage: true }}
         columns={[
+          { title: "Photo", width: 150, render: (_, product) => <ProductPhoto product={product} /> },
           { title: "Name (English)", dataIndex: "nameEn" },
           { title: "Name (Bangla)", dataIndex: "nameBn" },
           { title: "Category", render: (_, product) => categoryName(product.categoryId) },

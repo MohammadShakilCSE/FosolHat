@@ -1,9 +1,10 @@
 import { ThunderboltOutlined } from "@ant-design/icons";
 import type { Schema } from "@fosolhat/api-client";
-import { Alert, App, Button, Flex, Popconfirm, Select, Space, Table, Tag, Typography } from "antd";
+import { Alert, App, Button, Popconfirm, Select, Space, Table, Tag } from "antd";
 import { useState } from "react";
 import { api, queryClient } from "../../api";
 import { getErrorMessage } from "../../common/errors";
+import { PageHeader } from "../../layout/PageHeader";
 import { formatDate, formatDateTime } from "../../common/format";
 import { cycleStatusColors, cycleStatuses, nextStatus } from "./cycleStatus";
 
@@ -49,18 +50,21 @@ export function CyclesPage() {
 
   return (
     <>
-      <Flex justify="space-between" align="center">
-        <Typography.Title level={3}>Cycles</Typography.Title>
-        <Popconfirm
-          title="Run the cycle jobs now?"
-          description="Locks cycles past their cut-off and opens due ones, even if the automatic jobs are switched off."
-          onConfirm={runJobsNow}
-        >
-          <Button icon={<ThunderboltOutlined />} loading={runJobs.isPending}>
-            Run jobs now
-          </Button>
-        </Popconfirm>
-      </Flex>
+      <PageHeader
+        title="Cycles"
+        description="Each week's ordering round: open for orders, locked at cut-off, then harvested and delivered."
+        extra={
+          <Popconfirm
+            title="Run the cycle jobs now?"
+            description="Locks cycles past their cut-off and opens due ones, even if the automatic jobs are switched off."
+            onConfirm={runJobsNow}
+          >
+            <Button icon={<ThunderboltOutlined />} loading={runJobs.isPending}>
+              Run jobs now
+            </Button>
+          </Popconfirm>
+        }
+      />
 
       <Space style={{ marginBottom: 16 }} wrap>
         <Select
