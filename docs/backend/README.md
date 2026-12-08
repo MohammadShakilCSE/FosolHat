@@ -165,7 +165,8 @@ Short version. Work inside-out, so each step only needs the previous ones:
 7. **Controller action**: one service call, plus `ProducesResponseType` and `///` comments (they appear in Scalar).
 8. **Register** new classes in `DependencyInjection.cs` (services in Application, repositories in Infrastructure).
 9. **Migration** if tables changed (section 8).
-10. **Update the area's page in docs/modules/**: new endpoints, rules, error codes or tables.
+10. **Update the area's page in `docs/modules/`**: new endpoints, rules, error codes or tables.
+11. **Regenerate the API client** if endpoints or DTOs changed: with the API running, `npm run api-client:update` in the repo root, then commit `packages/api-client/openapi.json` and `src/schema.ts` (see [packages/api-client](../../packages/api-client/README.md)).
 
 **Git:** every feature has its own branch (`feature/<name>`), and changes go into `main` through a pull request. See [CLAUDE.md](../../CLAUDE.md).
 

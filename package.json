@@ -1,0 +1,12 @@
+{
+  "name": "fosolhat",
+  "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "admin": "npm run dev --workspace apps/admin",
+    "api-client:update": "npm run update --workspace packages/api-client"
+  }
+}

@@ -9,6 +9,11 @@ Architecture: [docs/architecture.md](docs/architecture.md). Backend developer gu
 - When building a module that is still "not started", replace its planned page in `docs/modules/` with real documentation, following `docs/modules/catalog.md` as the model, and update the status table in `docs/backend/README.md`.
 - Write `///` comments on controller actions, service and repository interfaces, DTOs and entities (they appear in IntelliSense and the Scalar API docs). Use `//` comments only where a reader would ask "why?".
 
+## Frontend
+
+- The admin app is in `apps/admin` (React, Vite, Ant Design, TanStack Query); see its README. The same rule applies: code a junior with about 2 years of experience can read.
+- The frontends call the API only through the generated client in `packages/api-client`. When a backend change adds or changes endpoints or DTOs, regenerate it (`npm run api-client:update` with the API running) in the same pull request.
+
 ## Git workflow
 
 - Every feature gets its own branch, created from an up-to-date `main`: `feature/<short-name>` (e.g. `feature/catalog-products`). Use `fix/<short-name>` for bug fixes.

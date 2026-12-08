@@ -1,0 +1,77 @@
+# Admin app
+
+The web app for the Fosol Hat team (**Ops** and **Admin** roles): products and categories, cycle schedules and cycles, users and runtime settings. Later it also gets the `/field` screens for hub agents and drivers.
+
+Stack: React 19 + TypeScript, [Vite](https://vite.dev), [Ant Design](https://ant.design) for the components, [TanStack Query](https://tanstack.com/query) for loading and caching API data, [React Router](https://reactrouter.com) for pages. API calls go through the typed client in [`packages/api-client`](../../packages/api-client/README.md), generated from the backend's OpenAPI description.
+
+The same rule as the backend: **a developer with about 2 years of experience must be able to read the code.** Plain components, one page per file, no state-management library beyond TanStack Query.
+
+## Run it
+
+1. Start PostgreSQL and the API (see [docs/backend/README.md](../../docs/backend/README.md) section 1). The API must run on http://localhost:5080.
+2. Once, in the repo root: `npm install`.
+3. In the repo root: `npm run admin`. Open http://localhost:5173.
+4. Log in with `01700000000` (Admin in Development). No SMS is sent: the code is in the API console, `Login code for +8801700000000: 123456`.
+
+The app calls `/api/...`. Vite forwards those calls to http://localhost:5080 (see `vite.config.ts`), so no CORS setup is needed. In production the reverse proxy does the same.
+
+| Command (in `apps/admin`) | What it does |
+|---|---|
+| `npm run dev` | Development server with instant reload |
+| `npm run build` | Type-checks everything (`tsc`) and builds `dist/` |
+| `npm run lint` | [oxlint](https://oxc.rs) |
+
+## Structure
+
+```
+src/
+├── main.tsx              providers: TanStack Query, Ant Design theme, App (message boxes)
+├── App.tsx               every URL and its page
+├── api.ts                the API client: adds the token to every call, refreshes it before it expires
+├── auth/
+│   ├── session.ts        the logged-in user and tokens (localStorage); useSession(), isAdmin()
+│   ├── LoginPage.tsx     phone number → SMS code → logged in
+│   └── RequireTeamMember.tsx   sends anyone who isn't Ops or Admin to /login
+├── layout/AdminLayout.tsx     menu on the left, user and "Log out" on top
+├── common/
+│   ├── errors.ts         getErrorMessage(error): API error → sentence for a message box
+│   └── format.ts         dates and times in Bangladesh time, week days, units
+└── pages/                one folder per area; a page lists, a *FormModal creates and edits
+    ├── HomePage.tsx      cycles taking orders now, with the time left to the cut-off
+    ├── categories/  products/  cycles/  settings/  users/
+```
+
+## How a page works
+
+Every list page follows the same pattern (see `pages/categories/` for the smallest example):
+
+```tsx
+// Load: typed path, typed response. Cached and shared by every component that asks for the same thing.
+const categories = api.useQuery("get", "/admin/categories");
+
+// Change: a mutation per endpoint. Path parameters and body are type-checked.
+const updateCategory = api.useMutation("put", "/admin/categories/{categoryId}");
+await updateCategory.mutateAsync({ params: { path: { categoryId } }, body: values });
+
+// Then reload every list that shows categories.
+await queryClient.invalidateQueries({ queryKey: ["get", "/admin/categories"] });
+```
+
+- **Errors:** wrap `mutateAsync` in `try/catch` and show `message.error(getErrorMessage(error))`. The API's message (e.g. "A category named 'Fruit' already exists.") is shown as is.
+- **Forms** are Ant Design `Form`s in a `Modal`. The form's type is the API's request type (`Schema<"SaveCategoryRequest">`), so a renamed field is a compile error.
+- **Roles:** hide buttons the user can't use (`isAdmin(useSession())`). The API checks roles too, so hiding is for convenience, not security.
+- **Times:** the API sends UTC. Always show them with `formatDateTime` (Bangladesh time), never `new Date().toLocaleString()`.
+
+## Adding a page
+
+1. Create `src/pages/<area>/<Name>Page.tsx` (copy `CategoriesPage.tsx`), and a `<Name>FormModal.tsx` if it creates or edits.
+2. Add the route in `App.tsx` and the menu item in `layout/AdminLayout.tsx` (inside the `isAdmin` block if only Admins may use it).
+3. If the page needs a new or changed endpoint, change the backend first, then regenerate the client (`npm run api-client:update` in the repo root, with the API running) and commit `openapi.json` and `schema.ts` with it.
+4. `npm run build` and `npm run lint` must pass.
+
+## Login and tokens
+
+- After login the session (user, access token, refresh token) is kept in `localStorage`, so a reload keeps you logged in. Anything there can be read by scripts on the page: never add third-party scripts (analytics, chat widgets) to this app.
+- The access token lives 15 minutes. `api.ts` refreshes it 30 seconds before it expires; parallel requests share one refresh, because each refresh token works only once.
+- A 401 from the API (token revoked, user blocked) logs the user out.
+- Only Ops and Admin can log in here. Users and Settings are visible to Admins only.
