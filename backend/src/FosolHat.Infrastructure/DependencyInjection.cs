@@ -1,8 +1,10 @@
 using FosolHat.Application.Catalog.Interfaces;
+using FosolHat.Application.Cycles.Interfaces;
 using FosolHat.Application.Identity;
 using FosolHat.Application.Identity.Interfaces;
 using FosolHat.Application.Settings.Interfaces;
 using FosolHat.Infrastructure.Catalog;
+using FosolHat.Infrastructure.Cycles;
 using FosolHat.Infrastructure.Identity;
 using FosolHat.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
@@ -31,6 +33,18 @@ public static class DependencyInjection
         services.AddScoped<ICatalogUnitOfWork>(provider => provider.GetRequiredService<CatalogDbContext>());
         services.AddScoped<ICategoryRepository, CategoryRepository>();
         services.AddScoped<IProductRepository, ProductRepository>();
+
+        // ---------- Cycles ----------
+        services.AddDbContext<CyclesDbContext>(options => options
+            .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", CyclesDbContext.Schema))
+            .UseSnakeCaseNamingConvention());
+
+        services.AddScoped<ICyclesUnitOfWork>(provider => provider.GetRequiredService<CyclesDbContext>());
+        services.AddScoped<ICycleScheduleRepository, CycleScheduleRepository>();
+        services.AddScoped<ICycleRepository, CycleRepository>();
+
+        // Opens and locks cycles every minute (see the switches in CyclesRuntimeSettings).
+        services.AddHostedService<CycleJobsBackgroundService>();
 
         // ---------- Identity ----------
         services.AddDbContext<IdentityDbContext>(options => options
@@ -73,6 +87,7 @@ public static class DependencyInjection
         await scope.ServiceProvider.GetRequiredService<SettingsDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<IdentityDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().Database.MigrateAsync();
+        await scope.ServiceProvider.GetRequiredService<CyclesDbContext>().Database.MigrateAsync();
     }
 
     // Fail at startup, not at the first login, when the settings are missing or unsafe.
