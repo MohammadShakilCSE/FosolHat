@@ -1,0 +1,3 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The core: entities and business rules. References NOTHING (no EF Core, no ASP.NET Core, no other project). -->
+</Project>

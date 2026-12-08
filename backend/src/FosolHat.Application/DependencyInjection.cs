@@ -1,0 +1,40 @@
+using FosolHat.Application.Catalog.Services;
+using FosolHat.Application.Common.Settings;
+using FosolHat.Application.Identity;
+using FosolHat.Application.Identity.Services;
+using FosolHat.Application.Settings.Services;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace FosolHat.Application;
+
+public static class DependencyInjection
+{
+    /// <summary>Registers the use cases (services) of every business area. Called once from Program.cs.</summary>
+    public static IServiceCollection AddApplication(this IServiceCollection services)
+    {
+        // Catalog
+        services.AddScoped<ICategoryService, CategoryService>();
+        services.AddScoped<IProductService, ProductService>();
+
+        // Identity
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IUserAdminService, UserAdminService>();
+        AddRuntimeSettings(services, IdentityRuntimeSettings.All);
+
+        // Settings
+        services.AddMemoryCache();
+        services.AddScoped<IAppSettings, AppSettingsReader>();
+        services.AddScoped<ISettingsAdminService, SettingsAdminService>();
+
+        return services;
+    }
+
+    // Makes a business area's runtime settings appear in /admin/settings.
+    private static void AddRuntimeSettings(IServiceCollection services, IEnumerable<SettingDefinition> settings)
+    {
+        foreach (var setting in settings)
+        {
+            services.AddSingleton(setting);
+        }
+    }
+}

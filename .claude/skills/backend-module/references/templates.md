@@ -1,14 +1,14 @@
 # Reference code
 
-Sections 1-11 are the real Catalog module (products and categories), tested against PostgreSQL through the running API. Section 12 is an `Order` example showing what Catalog does not need: an entity with real business rules, child rows, and tests for those rules. Copy the shape and rename for your module.
+Sections 1-11 are the real Catalog code (products and categories), tested against PostgreSQL through the running API. Section 12 is an `Order` example showing what Catalog does not need: an entity with real business rules, child rows, and tests for those rules. Copy the shape and rename for your business area.
 
 Already in the repo and used below:
-- `FosolHat.SharedKernel.Entity`: base class that gives every entity a `Guid Id`.
-- `NotFoundException` (404), `BusinessRuleException` (409), `ForbiddenException` (403), `UnauthorizedException` (401), `TooManyRequestsException` (429), `BadRequestException` (400) in `FosolHat.SharedKernel`. `AppExceptionHandler` in the API turns them into JSON error responses.
-- `Roles` (for `[Authorize(Roles = ...)]`) and `ICurrentUser` (the caller's user id, for ownership checks in services) in `FosolHat.SharedKernel`. Login itself is in the Identity module.
+- `FosolHat.Domain.Common.Entity`: base class that gives every entity a `Guid Id`. `BusinessRuleException` (409) is next to it, in `FosolHat.Domain.Common`.
+- `NotFoundException` (404), `ForbiddenException` (403), `UnauthorizedException` (401), `TooManyRequestsException` (429), `BadRequestException` (400) in `FosolHat.Application.Common`. `AppExceptionHandler` in the API turns all of them into JSON error responses.
+- `Roles` (for `[Authorize(Roles = ...)]`) and `ICurrentUser` (the caller's user id, for ownership checks in services) in `FosolHat.Application.Common`. Login itself is in the Identity folders.
 
 ## Contents
-1. Module project file
+1. Where each file goes
 2. Entities
 3. DTOs
 4. Repository interfaces and unit of work
@@ -17,42 +17,36 @@ Already in the repo and used below:
 7. Repository implementations
 8. Table configuration
 9. Controller
-10. Module registration
+10. Registration
 11. Tests: entities and services
 12. Entity with business rules and child rows (Order example)
 
-## 1. Module project file
+## 1. Where each file goes
 
-Add the two EF packages the first time a module needs a database. Use the 10.x versions (11.x needs .NET 11).
+There are no per-module projects. A business area is a folder in each of the four layers:
 
-`backend/src/FosolHat.Modules.Catalog/FosolHat.Modules.Catalog.csproj`
+| What | Folder | Namespace |
+|---|---|---|
+| Entities, enums | `src/FosolHat.Domain/<Area>/` | `FosolHat.Domain.<Area>` |
+| DTOs | `src/FosolHat.Application/<Area>/Dtos/` | `FosolHat.Application.<Area>.Dtos` |
+| Repository, unit-of-work and outside-service interfaces | `src/FosolHat.Application/<Area>/Interfaces/` | `FosolHat.Application.<Area>.Interfaces` |
+| Service interfaces and services | `src/FosolHat.Application/<Area>/Services/` | `FosolHat.Application.<Area>.Services` |
+| DbContext, repositories, configurations, migrations | `src/FosolHat.Infrastructure/<Area>/` | `FosolHat.Infrastructure.<Area>` |
+| Controllers | `src/FosolHat.Api/Controllers/<Area>/` | `FosolHat.Api.Controllers.<Area>` |
+| Entity tests | `tests/FosolHat.Domain.Tests/<Area>/` | `FosolHat.Domain.Tests.<Area>` |
+| Service tests | `tests/FosolHat.Application.Tests/<Area>/` | `FosolHat.Application.Tests.<Area>` |
 
-```xml
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <FrameworkReference Include="Microsoft.AspNetCore.App" />
-  </ItemGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\FosolHat.SharedKernel\FosolHat.SharedKernel.csproj" />
-    <ProjectReference Include="..\FosolHat.Contracts\FosolHat.Contracts.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="EFCore.NamingConventions" Version="10.0.1" />
-    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.4" />
-  </ItemGroup>
-</Project>
-```
-
+The project files already have every package needed (EF Core and Npgsql in Infrastructure only), so a new business area needs no `.csproj` changes.
 ## 2. Entities
 
 Private setters; change data only through methods. Private parameterless constructor for EF Core. Products are deactivated, never deleted.
 
-`backend/src/FosolHat.Modules.Catalog/Entities/Product.cs`
+`backend/src/FosolHat.Domain/Catalog/Product.cs`
 
 ```csharp
-using FosolHat.SharedKernel;
+using FosolHat.Domain.Common;
 
-namespace FosolHat.Modules.Catalog.Entities;
+namespace FosolHat.Domain.Catalog;
 
 /// <summary>
 /// Something Fosol Hat can sell (e.g. Tomato, sold per Kg). This is the master record only:
@@ -104,10 +98,10 @@ public class Product : Entity
 }
 ```
 
-`backend/src/FosolHat.Modules.Catalog/Entities/ProductUnit.cs`
+`backend/src/FosolHat.Domain/Catalog/ProductUnit.cs`
 
 ```csharp
-namespace FosolHat.Modules.Catalog.Entities;
+namespace FosolHat.Domain.Catalog;
 
 /// <summary>How a product is sold and counted in orders. Stored and sent as text ("Kg").</summary>
 public enum ProductUnit
@@ -122,13 +116,13 @@ public enum ProductUnit
 
 Response DTO with a static From(entity). One Save...Request for both create and update. Validation attributes on the record parameters, without `[property: ...]`. Enums travel as text ("Kg") thanks to the JsonStringEnumConverter in Program.cs; add [EnumDataType] so numbers like 7 are rejected.
 
-`backend/src/FosolHat.Modules.Catalog/Dtos/ProductDtos.cs`
+`backend/src/FosolHat.Application/Catalog/Dtos/ProductDtos.cs`
 
 ```csharp
 using System.ComponentModel.DataAnnotations;
-using FosolHat.Modules.Catalog.Entities;
+using FosolHat.Domain.Catalog;
 
-namespace FosolHat.Modules.Catalog.Dtos;
+namespace FosolHat.Application.Catalog.Dtos;
 
 /// <summary>A product as returned by the API.</summary>
 /// <param name="Id">Product id.</param>
@@ -172,14 +166,14 @@ public record SaveProductRequest(
 
 ## 4. Repository interfaces and unit of work
 
-Interfaces live in Repositories/. One repository per main entity, with only the methods services actually need; no IQueryable and no generic base. One unit-of-work interface per module.
+Interfaces live in Application/<Area>/Interfaces/. One repository per main entity, with only the methods services actually need; no IQueryable and no generic base. One unit-of-work interface per business area.
 
-`backend/src/FosolHat.Modules.Catalog/Repositories/IProductRepository.cs`
+`backend/src/FosolHat.Application/Catalog/Interfaces/IProductRepository.cs`
 
 ```csharp
-using FosolHat.Modules.Catalog.Entities;
+using FosolHat.Domain.Catalog;
 
-namespace FosolHat.Modules.Catalog.Repositories;
+namespace FosolHat.Application.Catalog.Interfaces;
 
 /// <summary>
 /// Loads and adds products. Does not save: call <see cref="ICatalogUnitOfWork.SaveChangesAsync"/> afterwards.
@@ -197,12 +191,12 @@ public interface IProductRepository
 }
 ```
 
-`backend/src/FosolHat.Modules.Catalog/Repositories/ICategoryRepository.cs`
+`backend/src/FosolHat.Application/Catalog/Interfaces/ICategoryRepository.cs`
 
 ```csharp
-using FosolHat.Modules.Catalog.Entities;
+using FosolHat.Domain.Catalog;
 
-namespace FosolHat.Modules.Catalog.Repositories;
+namespace FosolHat.Application.Catalog.Interfaces;
 
 /// <summary>
 /// Loads and adds categories. Does not save: call <see cref="ICatalogUnitOfWork.SaveChangesAsync"/> afterwards.
@@ -229,10 +223,10 @@ public interface ICategoryRepository
 }
 ```
 
-`backend/src/FosolHat.Modules.Catalog/Repositories/ICatalogUnitOfWork.cs`
+`backend/src/FosolHat.Application/Catalog/Interfaces/ICatalogUnitOfWork.cs`
 
 ```csharp
-namespace FosolHat.Modules.Catalog.Repositories;
+namespace FosolHat.Application.Catalog.Interfaces;
 
 /// <summary>
 /// Saves every change made through the Catalog repositories in one database transaction.
@@ -249,16 +243,16 @@ public interface ICatalogUnitOfWork
 
 One service per main entity. Depends only on repository and unit-of-work interfaces, never on the DbContext. Each method: load -> entity method -> SaveChangesAsync -> DTO. Throw NotFoundException for missing records and BusinessRuleException for broken rules.
 
-`backend/src/FosolHat.Modules.Catalog/Services/IProductService.cs`
+`backend/src/FosolHat.Application/Catalog/Services/IProductService.cs`
 
 ```csharp
-using FosolHat.Modules.Catalog.Dtos;
+using FosolHat.Application.Catalog.Dtos;
 
-namespace FosolHat.Modules.Catalog.Services;
+namespace FosolHat.Application.Catalog.Services;
 
 /// <summary>
 /// Use cases for the product master list. Called by controllers (and later by background jobs).
-/// Throws <see cref="FosolHat.SharedKernel.NotFoundException"/> when a product or category does not exist.
+/// Throws <see cref="FosolHat.Application.Common.NotFoundException"/> when a product or category does not exist.
 /// </summary>
 public interface IProductService
 {
@@ -282,15 +276,16 @@ public interface IProductService
 }
 ```
 
-`backend/src/FosolHat.Modules.Catalog/Services/ProductService.cs`
+`backend/src/FosolHat.Application/Catalog/Services/ProductService.cs`
 
 ```csharp
-using FosolHat.Modules.Catalog.Dtos;
-using FosolHat.Modules.Catalog.Entities;
-using FosolHat.Modules.Catalog.Repositories;
-using FosolHat.SharedKernel;
+using FosolHat.Application.Catalog.Dtos;
+using FosolHat.Domain.Catalog;
+using FosolHat.Application.Catalog.Interfaces;
+using FosolHat.Application.Common;
+using FosolHat.Domain.Common;
 
-namespace FosolHat.Modules.Catalog.Services;
+namespace FosolHat.Application.Catalog.Services;
 
 public class ProductService : IProductService
 {
@@ -385,17 +380,17 @@ public class ProductService : IProductService
 
 ## 6. DbContext (also the unit of work)
 
-One per module, own schema. It implements the module's unit-of-work interface. Keep the ValueGeneratedNever loop.
+One per business area, own schema. It implements the area's unit-of-work interface. Keep the ValueGeneratedNever loop and the namespace filter.
 
-`backend/src/FosolHat.Modules.Catalog/Data/CatalogDbContext.cs`
+`backend/src/FosolHat.Infrastructure/Catalog/CatalogDbContext.cs`
 
 ```csharp
-using FosolHat.Modules.Catalog.Entities;
-using FosolHat.Modules.Catalog.Repositories;
-using FosolHat.SharedKernel;
+using FosolHat.Domain.Catalog;
+using FosolHat.Application.Catalog.Interfaces;
+using FosolHat.Domain.Common;
 using Microsoft.EntityFrameworkCore;
 
-namespace FosolHat.Modules.Catalog.Data;
+namespace FosolHat.Infrastructure.Catalog;
 
 // The DbContext is also the unit of work: DbContext.SaveChangesAsync implements ICatalogUnitOfWork.
 public class CatalogDbContext : DbContext, ICatalogUnitOfWork
@@ -412,7 +407,11 @@ public class CatalogDbContext : DbContext, ICatalogUnitOfWork
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.HasDefaultSchema(Schema);
-        modelBuilder.ApplyConfigurationsFromAssembly(typeof(CatalogDbContext).Assembly);
+        // Infrastructure holds the table configurations of every business area. Take only the ones in this folder,
+        // so this context does not create other areas' tables in its schema.
+        modelBuilder.ApplyConfigurationsFromAssembly(
+            typeof(CatalogDbContext).Assembly,
+            type => type.Namespace == typeof(CatalogDbContext).Namespace);
 
         // Our ids are created in C# (Guid v7), not by the database.
         // Without this, EF Core may think a new child row already exists and try to UPDATE it.
@@ -431,14 +430,14 @@ public class CatalogDbContext : DbContext, ICatalogUnitOfWork
 
 EF Core code lives only here. Read lists with AsNoTracking(); GetByIdAsync stays tracked so changes are saved.
 
-`backend/src/FosolHat.Modules.Catalog/Data/ProductRepository.cs`
+`backend/src/FosolHat.Infrastructure/Catalog/ProductRepository.cs`
 
 ```csharp
-using FosolHat.Modules.Catalog.Entities;
-using FosolHat.Modules.Catalog.Repositories;
+using FosolHat.Domain.Catalog;
+using FosolHat.Application.Catalog.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
-namespace FosolHat.Modules.Catalog.Data;
+namespace FosolHat.Infrastructure.Catalog;
 
 public class ProductRepository : IProductRepository
 {
@@ -480,14 +479,14 @@ public class ProductRepository : IProductRepository
 }
 ```
 
-`backend/src/FosolHat.Modules.Catalog/Data/CategoryRepository.cs`
+`backend/src/FosolHat.Infrastructure/Catalog/CategoryRepository.cs`
 
 ```csharp
-using FosolHat.Modules.Catalog.Entities;
-using FosolHat.Modules.Catalog.Repositories;
+using FosolHat.Domain.Catalog;
+using FosolHat.Application.Catalog.Interfaces;
 using Microsoft.EntityFrameworkCore;
 
-namespace FosolHat.Modules.Catalog.Data;
+namespace FosolHat.Infrastructure.Catalog;
 
 public class CategoryRepository : ICategoryRepository
 {
@@ -539,14 +538,14 @@ public class CategoryRepository : ICategoryRepository
 
 Explicit plural snake_case table names, max lengths, enums as strings, required foreign keys.
 
-`backend/src/FosolHat.Modules.Catalog/Data/ProductConfiguration.cs`
+`backend/src/FosolHat.Infrastructure/Catalog/ProductConfiguration.cs`
 
 ```csharp
-using FosolHat.Modules.Catalog.Entities;
+using FosolHat.Domain.Catalog;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace FosolHat.Modules.Catalog.Data;
+namespace FosolHat.Infrastructure.Catalog;
 
 public class ProductConfiguration : IEntityTypeConfiguration<Product>
 {
@@ -571,19 +570,19 @@ public class ProductConfiguration : IEntityTypeConfiguration<Product>
 
 ## 9. Controller
 
-Depends on the service interface. One service call per action; return Ok / CreatedAtAction / NoContent. List every status code the action can return. Protect it with `[Authorize(Roles = Roles.X)]` from `FosolHat.SharedKernel.Roles`.
+Depends on the service interface. One service call per action; return Ok / CreatedAtAction / NoContent. List every status code the action can return. Protect it with `[Authorize(Roles = Roles.X)]` from `FosolHat.Application.Common.Roles`.
 
-`backend/src/FosolHat.Modules.Catalog/Controllers/AdminProductsController.cs`
+`backend/src/FosolHat.Api/Controllers/Catalog/AdminProductsController.cs`
 
 ```csharp
-using FosolHat.Modules.Catalog.Dtos;
-using FosolHat.Modules.Catalog.Services;
-using FosolHat.SharedKernel;
+using FosolHat.Application.Catalog.Dtos;
+using FosolHat.Application.Catalog.Services;
+using FosolHat.Application.Common;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
-namespace FosolHat.Modules.Catalog.Controllers;
+namespace FosolHat.Api.Controllers.Catalog;
 
 /// <summary>
 /// Admin endpoints for the product master list (what Fosol Hat can sell).
@@ -680,30 +679,16 @@ public class AdminProductsController : ControllerBase
 }
 ```
 
-## 10. Module registration
+## 10. Registration
 
-Register the DbContext, the unit of work (same DbContext instance), repositories and services, each against its interface.
+One file per layer. Add your business area's lines next to Catalog's.
 
-`backend/src/FosolHat.Modules.Catalog/CatalogModule.cs`
+`backend/src/FosolHat.Infrastructure/DependencyInjection.cs` (inside `AddInfrastructure`): the DbContext, the unit of work (same DbContext instance) and the repositories, each against its interface.
 
 ```csharp
-using FosolHat.Modules.Catalog.Data;
-using FosolHat.Modules.Catalog.Repositories;
-using FosolHat.Modules.Catalog.Services;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
-
-namespace FosolHat.Modules.Catalog;
-
-public static class CatalogModule
-{
-    public static IServiceCollection AddCatalogModule(this IServiceCollection services, IConfiguration configuration)
-    {
+        // ---------- Catalog ----------
         services.AddDbContext<CatalogDbContext>(options => options
-            .UseNpgsql(
-                configuration.GetConnectionString("Database"),
-                npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", CatalogDbContext.Schema))
+            .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", CatalogDbContext.Schema))
             .UseSnakeCaseNamingConvention());
 
         // The unit of work must be the SAME DbContext instance the repositories use in this request,
@@ -711,49 +696,39 @@ public static class CatalogModule
         services.AddScoped<ICatalogUnitOfWork>(provider => provider.GetRequiredService<CatalogDbContext>());
         services.AddScoped<ICategoryRepository, CategoryRepository>();
         services.AddScoped<IProductRepository, ProductRepository>();
+```
 
+In the same file, add the new DbContext to `MigrateDatabaseAsync`, so Development creates its tables on startup:
+
+```csharp
+        await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().Database.MigrateAsync();
+```
+
+`backend/src/FosolHat.Application/DependencyInjection.cs` (inside `AddApplication`): the services, and the area's runtime settings if it has any.
+
+```csharp
+        // Catalog
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<IProductService, ProductService>();
 
-        return services;
-    }
-}
+        // Identity
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IUserAdminService, UserAdminService>();
+        AddRuntimeSettings(services, IdentityRuntimeSettings.All);
 ```
-
 ## 11. Tests: entities and services
 
 Entity tests need nothing. Service tests replace repositories with NSubstitute fakes, so they run without a database.
 
-`backend/tests/FosolHat.Modules.Catalog.Tests/FosolHat.Modules.Catalog.Tests.csproj`
+The test projects already exist: `FosolHat.Domain.Tests` (references Domain only) and `FosolHat.Application.Tests` (references Application, plus NSubstitute). Add a folder per business area.
 
-```xml
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <IsPackable>false</IsPackable>
-    <OutputType>Exe</OutputType>
-  </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\..\src\FosolHat.Modules.Catalog\FosolHat.Modules.Catalog.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
-    <PackageReference Include="NSubstitute" Version="6.2.0" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-      <PrivateAssets>all</PrivateAssets>
-    </PackageReference>
-    <PackageReference Include="xunit.v3" Version="4.0.4" />
-  </ItemGroup>
-</Project>
-```
-
-`backend/tests/FosolHat.Modules.Catalog.Tests/ProductTests.cs`
+`backend/tests/FosolHat.Domain.Tests/Catalog/ProductTests.cs`
 
 ```csharp
-using FosolHat.Modules.Catalog.Entities;
+using FosolHat.Domain.Catalog;
 using Xunit;
 
-namespace FosolHat.Modules.Catalog.Tests;
+namespace FosolHat.Domain.Tests.Catalog;
 
 public class ProductTests
 {
@@ -800,18 +775,19 @@ public class ProductTests
 }
 ```
 
-`backend/tests/FosolHat.Modules.Catalog.Tests/CategoryServiceTests.cs`
+`backend/tests/FosolHat.Application.Tests/Catalog/CategoryServiceTests.cs`
 
 ```csharp
-using FosolHat.Modules.Catalog.Dtos;
-using FosolHat.Modules.Catalog.Entities;
-using FosolHat.Modules.Catalog.Repositories;
-using FosolHat.Modules.Catalog.Services;
-using FosolHat.SharedKernel;
+using FosolHat.Application.Catalog.Dtos;
+using FosolHat.Domain.Catalog;
+using FosolHat.Application.Catalog.Interfaces;
+using FosolHat.Application.Catalog.Services;
+using FosolHat.Application.Common;
+using FosolHat.Domain.Common;
 using NSubstitute;
 using Xunit;
 
-namespace FosolHat.Modules.Catalog.Tests;
+namespace FosolHat.Application.Tests.Catalog;
 
 public class CategoryServiceTests
 {
@@ -870,12 +846,12 @@ For modules with real rules (Ordering, Money, Cycles, Supply). The service, repo
 
 Properties have private setters. The only way to change an order is to call a method, and each method checks the rules first and throws BusinessRuleException if a rule is broken. Pass `now` in as a parameter so tests can control time.
 
-`backend/src/FosolHat.Modules.Ordering/Entities/Order.cs`
+`backend/src/FosolHat.Domain/Ordering/Order.cs`
 
 ```csharp
-using FosolHat.SharedKernel;
+using FosolHat.Domain.Common;
 
-namespace FosolHat.Modules.Ordering.Entities;
+namespace FosolHat.Domain.Ordering;
 
 public class Order : Entity
 {
@@ -956,12 +932,12 @@ public class Order : Entity
 
 The constructor and setters are internal, so only Order can create or change its lines.
 
-`backend/src/FosolHat.Modules.Ordering/Entities/OrderLine.cs`
+`backend/src/FosolHat.Domain/Ordering/OrderLine.cs`
 
 ```csharp
-using FosolHat.SharedKernel;
+using FosolHat.Domain.Common;
 
-namespace FosolHat.Modules.Ordering.Entities;
+namespace FosolHat.Domain.Ordering;
 
 public class OrderLine : Entity
 {
@@ -987,10 +963,10 @@ public class OrderLine : Entity
 }
 ```
 
-`backend/src/FosolHat.Modules.Ordering/Entities/OrderStatus.cs`
+`backend/src/FosolHat.Domain/Ordering/OrderStatus.cs`
 
 ```csharp
-namespace FosolHat.Modules.Ordering.Entities;
+namespace FosolHat.Domain.Ordering;
 
 public enum OrderStatus
 {
@@ -1005,14 +981,14 @@ public enum OrderStatus
 
 One file per entity. Explicit plural snake_case table names, required foreign keys, explicit decimal precision, enums stored as strings.
 
-`backend/src/FosolHat.Modules.Ordering/Data/OrderConfiguration.cs`
+`backend/src/FosolHat.Infrastructure/Ordering/OrderConfiguration.cs`
 
 ```csharp
-using FosolHat.Modules.Ordering.Entities;
+using FosolHat.Domain.Ordering;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace FosolHat.Modules.Ordering.Data;
+namespace FosolHat.Infrastructure.Ordering;
 
 public class OrderConfiguration : IEntityTypeConfiguration<Order>
 {
@@ -1033,14 +1009,14 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
 }
 ```
 
-`backend/src/FosolHat.Modules.Ordering/Data/OrderLineConfiguration.cs`
+`backend/src/FosolHat.Infrastructure/Ordering/OrderLineConfiguration.cs`
 
 ```csharp
-using FosolHat.Modules.Ordering.Entities;
+using FosolHat.Domain.Ordering;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace FosolHat.Modules.Ordering.Data;
+namespace FosolHat.Infrastructure.Ordering;
 
 public class OrderLineConfiguration : IEntityTypeConfiguration<OrderLine>
 {
@@ -1058,36 +1034,14 @@ public class OrderLineConfiguration : IEntityTypeConfiguration<OrderLine>
 
 Test every rule: the allowed case and the rejected case. These need no database and run in milliseconds.
 
-`backend/tests/FosolHat.Modules.Ordering.Tests/FosolHat.Modules.Ordering.Tests.csproj`
-
-```xml
-<Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <IsPackable>false</IsPackable>
-    <OutputType>Exe</OutputType>
-  </PropertyGroup>
-  <ItemGroup>
-    <ProjectReference Include="..\..\src\FosolHat.Modules.Ordering\FosolHat.Modules.Ordering.csproj" />
-  </ItemGroup>
-  <ItemGroup>
-    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
-    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.2">
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-      <PrivateAssets>all</PrivateAssets>
-    </PackageReference>
-    <PackageReference Include="xunit.v3" Version="4.0.4" />
-  </ItemGroup>
-</Project>
-```
-
-`backend/tests/FosolHat.Modules.Ordering.Tests/OrderTests.cs`
+`backend/tests/FosolHat.Domain.Tests/Ordering/OrderTests.cs`
 
 ```csharp
-using FosolHat.Modules.Ordering.Entities;
-using FosolHat.SharedKernel;
+using FosolHat.Domain.Ordering;
+using FosolHat.Domain.Common;
 using Xunit;
 
-namespace FosolHat.Modules.Ordering.Tests;
+namespace FosolHat.Domain.Tests.Ordering;
 
 public class OrderTests
 {

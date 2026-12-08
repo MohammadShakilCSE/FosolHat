@@ -1,0 +1,93 @@
+using FosolHat.Application.Catalog.Interfaces;
+using FosolHat.Application.Identity;
+using FosolHat.Application.Identity.Interfaces;
+using FosolHat.Application.Settings.Interfaces;
+using FosolHat.Infrastructure.Catalog;
+using FosolHat.Infrastructure.Identity;
+using FosolHat.Infrastructure.Settings;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace FosolHat.Infrastructure;
+
+public static class DependencyInjection
+{
+    /// <summary>
+    /// Registers the database (one DbContext per business area, each in its own schema), the repositories,
+    /// and the outside services (JWT, SMS). Called once from Program.cs.
+    /// </summary>
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    {
+        var connectionString = configuration.GetConnectionString("Database");
+
+        // ---------- Catalog ----------
+        services.AddDbContext<CatalogDbContext>(options => options
+            .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", CatalogDbContext.Schema))
+            .UseSnakeCaseNamingConvention());
+
+        // The unit of work must be the SAME DbContext instance the repositories use in this request,
+        // otherwise SaveChangesAsync would save a different (empty) context.
+        services.AddScoped<ICatalogUnitOfWork>(provider => provider.GetRequiredService<CatalogDbContext>());
+        services.AddScoped<ICategoryRepository, CategoryRepository>();
+        services.AddScoped<IProductRepository, ProductRepository>();
+
+        // ---------- Identity ----------
+        services.AddDbContext<IdentityDbContext>(options => options
+            .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", IdentityDbContext.Schema))
+            .UseSnakeCaseNamingConvention());
+
+        services.AddScoped<IIdentityUnitOfWork>(provider => provider.GetRequiredService<IdentityDbContext>());
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IOtpCodeRepository, OtpCodeRepository>();
+        services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
+
+        var identitySection = configuration.GetSection(IdentitySettings.SectionName);
+        var identitySettings = identitySection.Get<IdentitySettings>() ?? new IdentitySettings();
+        ValidateIdentitySettings(identitySettings);
+
+        services.Configure<IdentitySettings>(identitySection);
+        services.AddSingleton<ITokenService, JwtTokenService>();
+
+        // ValidateIdentitySettings has already checked that one of these is configured.
+        if (identitySettings.LogOtpCodesInsteadOfSending)
+        {
+            services.AddSingleton<IOtpSender, LogOtpSender>();
+        }
+
+        // ---------- Settings ----------
+        services.AddDbContext<SettingsDbContext>(options => options
+            .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", SettingsDbContext.Schema))
+            .UseSnakeCaseNamingConvention());
+
+        services.AddScoped<ISettingsUnitOfWork>(provider => provider.GetRequiredService<SettingsDbContext>());
+        services.AddScoped<IAppSettingRepository, AppSettingRepository>();
+
+        return services;
+    }
+
+    /// <summary>Creates or updates every table (Development only: production runs migrations as a deploy step).</summary>
+    public static async Task MigrateDatabaseAsync(this IServiceProvider services)
+    {
+        using var scope = services.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<SettingsDbContext>().Database.MigrateAsync();
+        await scope.ServiceProvider.GetRequiredService<IdentityDbContext>().Database.MigrateAsync();
+        await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().Database.MigrateAsync();
+    }
+
+    // Fail at startup, not at the first login, when the settings are missing or unsafe.
+    private static void ValidateIdentitySettings(IdentitySettings settings)
+    {
+        if (settings.Jwt.SigningKey.Length < 32)
+        {
+            throw new InvalidOperationException(
+                "Identity:Jwt:SigningKey must be at least 32 characters. Set it in appsettings or the environment variable Identity__Jwt__SigningKey.");
+        }
+
+        if (!settings.LogOtpCodesInsteadOfSending)
+        {
+            throw new InvalidOperationException(
+                "No SMS sender is configured for login codes. Until an SMS gateway is added, only development can run (Identity:LogOtpCodesInsteadOfSending = true).");
+        }
+    }
+}
