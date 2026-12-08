@@ -1,7 +1,7 @@
 namespace FosolHat.Domain.Cycles;
 
 /// <summary>
-/// Where a weekly cycle is. It only moves forward, one step at a time (see <see cref="Cycle.Advance"/>):
+/// Where a weekly cycle is. It only moves forward, one step at a time (Cycle.Advance):
 /// Open → Locked → Allocated → Harvesting → InTransit → Delivered → Settled.
 /// </summary>
 public enum CycleStatus

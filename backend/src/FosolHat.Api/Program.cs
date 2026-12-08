@@ -22,11 +22,11 @@ try
         .ReadFrom.Services(services));
 
     builder.Services.AddControllers()
-        .AddJsonOptions(options =>
-        {
-            // Send and receive enums as text ("Kg"), not numbers (0).
-            options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
-        });
+        .AddJsonOptions(options => ConfigureJson(options.JsonSerializerOptions));
+
+    // The OpenAPI document reads these options, not the controller ones above, so both must match.
+    // Otherwise the generated TypeScript client would expect enums as numbers.
+    builder.Services.ConfigureHttpJsonOptions(options => ConfigureJson(options.SerializerOptions));
 
     builder.Services.AddOpenApi(options => options.AddDocumentTransformer<BearerSecuritySchemeTransformer>());
     builder.Services.AddProblemDetails();
@@ -83,4 +83,14 @@ finally
 {
     // Write any log lines still waiting in memory before the process exits.
     Log.CloseAndFlush();
+}
+
+static void ConfigureJson(System.Text.Json.JsonSerializerOptions options)
+{
+    // Send and receive enums as text ("Kg"), not numbers (0).
+    options.Converters.Add(new JsonStringEnumConverter());
+
+    // Numbers must be JSON numbers: 5, not "5". (The ASP.NET Core default also accepts "5",
+    // which makes every integer "number or string" in the generated TypeScript client.)
+    options.NumberHandling = JsonNumberHandling.Strict;
 }

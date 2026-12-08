@@ -90,6 +90,7 @@ Follow this order. Each step only needs the previous ones.
     - Add `///` summaries to new controller actions (including a `<response code="...">` line per error code), interface methods, DTOs and entities. They appear in IntelliSense and in Scalar.
     - Update the area's page `docs/modules/<area>.md` (entities and rules, API table, error codes, database, files).
     - If the area was "not started", replace its planned page with real documentation, following `docs/modules/catalog.md`, and update the status table in `docs/backend/README.md`.
+    - If endpoints or DTOs changed, regenerate the frontend API client: with the API running, `npm run api-client:update` in the repo root; commit `packages/api-client/openapi.json` and `src/schema.ts`, and run `npm run build --workspace apps/admin` to see what the change breaks.
 
 ## A new business area (module)
 
