@@ -77,6 +77,8 @@
     "produceTitle": "What's growing",
     "produceText": "Prices are published with each week's price list.",
     "noProduce": "The produce list is being prepared.",
+    "productCount": "{count, plural, one {# item} other {# items}}",
+    "viewAllProduce": "View all {count, number} products",
     "produceError": "We couldn't load the produce list. Please try again in a moment.",
     "ctaTitle": "Ready for fresher produce?",
     "ctaText": "Log in with your mobile number. No password: we send you a code by SMS.",

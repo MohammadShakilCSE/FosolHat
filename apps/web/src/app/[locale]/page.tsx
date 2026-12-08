@@ -47,7 +47,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
         <section id="produce" className="scroll-mt-24">
           <SectionHeading eyebrow={tHeader("produce")} title={t("produceTitle")} text={t("produceText")} />
           <Suspense fallback={<Loading text={t("loading")} />}>
-            <ProduceList />
+            <ProduceList preview />
           </Suspense>
         </section>
 

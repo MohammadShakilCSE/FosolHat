@@ -43,6 +43,7 @@ src/
 │       ├── page.tsx        the landing page: puts the sections from components/home/ in order
 │       ├── login/          phone → SMS code → logged in
 │       ├── account/        the logged-in buyer's details, "Log out"
+│       ├── produce/        every product, grouped by category (the home page shows the first 8)
 │       ├── not-found.tsx   404 page
 │       └── [...rest]/      sends unknown addresses to the 404 page
 ├── components/             Header (+ NavLink, MobileMenu), Footer, Container, LanguageSwitch, Notice, icons
@@ -114,7 +115,7 @@ Any phone number can log in. New numbers become **Buyer** accounts.
 - `text-text-muted` is too light for real text: use it for placeholders only.
 - Hover effects use `transition-colors duration-200` or `transition-shadow duration-200`.
 - Icons: `<Icon name="leaf" />` from `components/icons.tsx` (simple line icons that take the text colour). Add a new one there as one SVG path.
-- Header links to parts of the home page use ids on its sections (`/#purpose`, `/#how-it-works`, `/#this-week`, `/#produce`); give a new section `scroll-mt-24` so its heading isn't hidden under the header.
+- Header links to parts of the home page use ids on its sections (`/#purpose`, `/#how-it-works`, `/#this-week`); the Produce link goes to its own page, `/produce`, because the home page shows only the first 8 products; give a new section `scroll-mt-24` so its heading isn't hidden under the header.
 - Fonts: body text DM Sans (Latin) + Noto Sans Bengali. Big headings use the class `font-display`: Playfair Display (Latin) + Noto Serif Bengali. Bangla pages get slightly bigger text and more line spacing.
 - Page width: pages wrap their content in `<Container>` (`components/Container.tsx`, `max-w-6xl`). Something that should run the full screen width, like the stats band, simply stays outside it.
 - The logo is a placeholder (ফ on a leaf shape in the accent colour, in `components/Header.tsx`) until the real one exists.
