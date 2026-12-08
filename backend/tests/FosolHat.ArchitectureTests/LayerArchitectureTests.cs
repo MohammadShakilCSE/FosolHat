@@ -17,7 +17,7 @@ public class LayerArchitectureTests
     private static readonly Assembly Api = Assembly.Load("FosolHat.Api");
 
     // Business areas. Each has a folder in Domain, Application and Infrastructure (and in Api/Controllers).
-    private static readonly string[] ModuleNames = ["Identity", "Catalog", "Settings"];
+    private static readonly string[] ModuleNames = ["Identity", "Catalog", "Settings", "Cycles"];
 
     public static TheoryData<string> Modules => new(ModuleNames);
 

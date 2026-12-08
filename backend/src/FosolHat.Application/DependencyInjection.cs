@@ -1,5 +1,7 @@
 using FosolHat.Application.Catalog.Services;
 using FosolHat.Application.Common.Settings;
+using FosolHat.Application.Cycles;
+using FosolHat.Application.Cycles.Services;
 using FosolHat.Application.Identity;
 using FosolHat.Application.Identity.Services;
 using FosolHat.Application.Settings.Services;
@@ -15,6 +17,12 @@ public static class DependencyInjection
         // Catalog
         services.AddScoped<ICategoryService, CategoryService>();
         services.AddScoped<IProductService, ProductService>();
+
+        // Cycles
+        services.AddScoped<ICycleScheduleService, CycleScheduleService>();
+        services.AddScoped<ICycleService, CycleService>();
+        services.AddScoped<ICycleJobService, CycleJobService>();
+        AddRuntimeSettings(services, CyclesRuntimeSettings.All);
 
         // Identity
         services.AddScoped<IAuthService, AuthService>();

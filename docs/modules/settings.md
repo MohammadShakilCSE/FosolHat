@@ -29,6 +29,8 @@ Settings lets admins **switch features on or off and change limits while the API
 | `identity.otp.resend_wait_seconds` | Integer | 60 | 0–3600 | Wait before another code can be requested |
 | `identity.otp.max_codes_per_hour` | Integer | 5 | 1–50 | Codes per phone number per hour |
 | `identity.otp.max_wrong_attempts` | Integer | 5 | 1–10 | Wrong guesses per code |
+| `cycles.auto_open_enabled` | Boolean | `true` | | Open each schedule's new cycle automatically ([Cycles](cycles.md)) |
+| `cycles.auto_lock_enabled` | Boolean | `true` | | Lock cycles automatically at their cut-off |
 
 Keep this table up to date when a business area adds a setting.
 
