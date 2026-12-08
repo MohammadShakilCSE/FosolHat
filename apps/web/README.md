@@ -1,6 +1,6 @@
 # Buyer website
 
-The public Fosol Hat website for buyers, in **English** (`/`) and **Bangla** (`/bn`). Right now it shows this week's ordering windows (cycles) with a countdown to the cut-off, the list of produce, and lets buyers log in with their phone number and see their account. Weekly prices and ordering come next.
+The public Fosol Hat website for buyers, in **English** (`/`) and **Bangla** (`/bn`). The home page is a landing page: our purpose, what we do for farmers, businesses and families, how a week works, our promises, this week's ordering windows (cycles) with a countdown to the cut-off, and the list of produce. Buyers can log in with their phone number and see their account. Weekly prices and ordering come next.
 
 Stack: [Next.js 16](https://nextjs.org) (App Router, Cache Components), [next-intl](https://next-intl.dev) for the two languages, [Tailwind CSS 4](https://tailwindcss.com) for styling. API calls go through the typed client in [`packages/api-client`](../../packages/api-client/README.md).
 
@@ -40,12 +40,14 @@ src/
 │   ├── globals.css         the design system: every colour, shadow and corner size; fonts
 │   └── [locale]/           every page, once per language
 │       ├── layout.tsx      <html>, fonts, header and footer
-│       ├── page.tsx        home: hero, current cycles, how it works, produce list
+│       ├── page.tsx        the landing page: puts the sections from components/home/ in order
 │       ├── login/          phone → SMS code → logged in
 │       ├── account/        the logged-in buyer's details, "Log out"
 │       ├── not-found.tsx   404 page
 │       └── [...rest]/      sends unknown addresses to the 404 page
-├── components/             Header (+ NavLink, MobileMenu), Footer, LanguageSwitch, Notice; home/ holds the home page's parts
+├── components/             Header (+ NavLink, MobileMenu), Footer, LanguageSwitch, Notice, icons
+│   └── home/               one file per landing page section: Hero, Purpose, WhatWeDo, HowItWorks,
+│                           CurrentCycles (live), Promises, ProduceList (live), CallToAction
 ├── auth/
 │   ├── actions.ts          server actions: requestCode, logIn, logOut
 │   ├── cookies.ts          the two login cookies and how they are saved
@@ -109,7 +111,8 @@ Any phone number can log in. New numbers become **Buyer** accounts.
 
 - `text-text-muted` is too light for real text: use it for placeholders only.
 - Hover effects use `transition-colors duration-200` or `transition-shadow duration-200`.
-- Header links to parts of the home page use ids on its sections (`/#how-it-works`, `/#produce`); give a new section `scroll-mt-24` so its heading isn't hidden under the header.
+- Icons: `<Icon name="leaf" />` from `components/icons.tsx` (simple line icons that take the text colour). Add a new one there as one SVG path.
+- Header links to parts of the home page use ids on its sections (`/#purpose`, `/#how-it-works`, `/#this-week`, `/#produce`); give a new section `scroll-mt-24` so its heading isn't hidden under the header.
 - Fonts: Geist for Latin letters, Noto Sans Bengali for Bangla. Bangla pages get slightly bigger text and more line spacing.
 - The logo is a placeholder (ফ on a leaf shape in the accent colour, in `components/Header.tsx`) until the real one exists.
 
