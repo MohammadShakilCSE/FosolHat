@@ -3,6 +3,7 @@ import { Alert, App, Button, Popconfirm, Space, Table, Tag, Typography } from "a
 import { useState } from "react";
 import { api, queryClient } from "../../api";
 import { getErrorMessage } from "../../common/errors";
+import { PageHeader } from "../../layout/PageHeader";
 import { formatDateTime } from "../../common/format";
 import { SettingFormModal } from "./SettingFormModal";
 
@@ -29,10 +30,10 @@ export function SettingsPage() {
 
   return (
     <>
-      <Typography.Title level={3}>Settings</Typography.Title>
-      <Typography.Paragraph type="secondary">
-        Changes apply within 30 seconds, without a restart. Every change is logged with your user.
-      </Typography.Paragraph>
+      <PageHeader
+        title="Settings"
+        description="Changes apply within 30 seconds, without a restart. Every change is logged with your user."
+      />
 
       {settings.error && <Alert type="error" title={getErrorMessage(settings.error)} style={{ marginBottom: 16 }} />}
 

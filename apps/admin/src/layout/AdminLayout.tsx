@@ -8,12 +8,15 @@ import {
   TagsOutlined,
   TeamOutlined,
 } from "@ant-design/icons";
-import { Button, Layout, Menu, Space, Typography, type MenuProps } from "antd";
+import { Avatar, Button, Flex, Layout, Menu, Space, Tag, Typography, type MenuProps } from "antd";
+import dayjs from "dayjs";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { fetchClient } from "../api";
 import { isAdmin, saveSession, useSession } from "../auth/session";
+import { colors } from "../theme";
+import { Brand } from "./Brand";
 
-/** The frame around every admin page: menu on the left, user and logout on top. */
+/** The frame around every admin page: the dark green menu on the left, the date and user on top. */
 export function AdminLayout() {
   const session = useSession();
   const navigate = useNavigate();
@@ -49,30 +52,63 @@ export function AdminLayout() {
 
   return (
     <Layout style={{ minHeight: "100vh" }}>
-      <Layout.Sider width={220} theme="light" breakpoint="lg" collapsedWidth={0}>
-        <Typography.Title level={4} style={{ padding: "16px 24px", margin: 0 }}>
-          Fosol Hat
-        </Typography.Title>
+      {/* Sticky, so the menu stays in view on long pages. */}
+      <Layout.Sider
+        width={240}
+        breakpoint="lg"
+        collapsedWidth={0}
+        style={{ position: "sticky", top: 0, height: "100vh", overflow: "auto" }}
+      >
+        <div style={{ padding: "24px 24px 20px" }}>
+          <Brand onDark />
+        </div>
         <Menu
+          theme="dark"
           mode="inline"
           items={menuItems}
           selectedKeys={[location.pathname]}
           onClick={(item) => navigate(item.key)}
+          style={{ borderInlineEnd: "none" }}
         />
       </Layout.Sider>
-      <Layout>
-        <Layout.Header style={{ background: "#fff", display: "flex", justifyContent: "flex-end", alignItems: "center" }}>
-          <Space>
-            <Typography.Text type="secondary">
-              {session?.user.phoneNumber} ({session?.user.role})
-            </Typography.Text>
+
+      {/* minWidth 0 lets a wide table scroll inside the page instead of squeezing the sidebar. */}
+      <Layout style={{ minWidth: 0 }}>
+        <Layout.Header
+          style={{
+            position: "sticky",
+            top: 0,
+            zIndex: 10,
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            borderBottom: `1px solid ${colors.borderLight}`,
+          }}
+        >
+          <Typography.Text type="secondary">{dayjs().format("dddd, D MMMM YYYY")}</Typography.Text>
+
+          <Space size="middle">
+            <Flex align="center" gap={10}>
+              <Avatar style={{ background: colors.accentLight, color: colors.accentDark, fontWeight: 700 }}>
+                {session?.user.role.charAt(0)}
+              </Avatar>
+              <div style={{ lineHeight: 1.3 }}>
+                <div style={{ fontWeight: 600 }}>{session?.user.phoneNumber}</div>
+                <Tag color={isAdmin(session) ? "gold" : "green"} style={{ marginInlineEnd: 0, fontSize: 11, lineHeight: "16px" }}>
+                  {session?.user.role}
+                </Tag>
+              </div>
+            </Flex>
             <Button icon={<LogoutOutlined />} onClick={logout}>
               Log out
             </Button>
           </Space>
         </Layout.Header>
-        <Layout.Content style={{ padding: 24 }}>
-          <Outlet />
+
+        <Layout.Content style={{ padding: "32px 32px 48px" }}>
+          <div style={{ maxWidth: 1280, margin: "0 auto" }}>
+            <Outlet />
+          </div>
         </Layout.Content>
       </Layout>
     </Layout>

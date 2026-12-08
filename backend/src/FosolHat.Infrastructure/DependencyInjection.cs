@@ -34,6 +34,11 @@ public static class DependencyInjection
         services.AddScoped<ICategoryRepository, CategoryRepository>();
         services.AddScoped<IProductRepository, ProductRepository>();
 
+        var productImageSection = configuration.GetSection(ProductImageSettings.SectionName);
+        ValidateProductImageSettings(productImageSection.Get<ProductImageSettings>() ?? new ProductImageSettings());
+        services.Configure<ProductImageSettings>(productImageSection);
+        services.AddSingleton<IProductImageStorage, LocalProductImageStorage>();
+
         // ---------- Cycles ----------
         services.AddDbContext<CyclesDbContext>(options => options
             .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", CyclesDbContext.Schema))
@@ -88,6 +93,16 @@ public static class DependencyInjection
         await scope.ServiceProvider.GetRequiredService<IdentityDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<CyclesDbContext>().Database.MigrateAsync();
+    }
+
+    // Without it, photo URLs would have no host, and the website (on another address) couldn't load them.
+    private static void ValidateProductImageSettings(ProductImageSettings settings)
+    {
+        if (string.IsNullOrWhiteSpace(settings.PublicBaseUrl))
+        {
+            throw new InvalidOperationException(
+                "ProductImages:PublicBaseUrl must be set to the API's public address, e.g. https://api.fosolhat.com (environment variable ProductImages__PublicBaseUrl).");
+        }
     }
 
     // Fail at startup, not at the first login, when the settings are missing or unsafe.

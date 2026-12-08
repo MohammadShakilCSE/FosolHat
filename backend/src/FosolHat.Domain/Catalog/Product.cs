@@ -32,6 +32,9 @@ public class Product : Entity
     // Products are never deleted, because old orders still point to them. Inactive products are hidden from buyers.
     public bool IsActive { get; private set; }
 
+    /// <summary>File name of the product photo in the image storage, or null when the product has no photo.</summary>
+    public string? ImageFileName { get; private set; }
+
     public void Update(string nameBn, string nameEn, Guid categoryId, ProductUnit unit)
     {
         NameBn = nameBn.Trim();
@@ -48,5 +51,16 @@ public class Product : Entity
     public void Activate()
     {
         IsActive = true;
+    }
+
+    /// <summary>Points the product to a newly stored photo (replacing any earlier one).</summary>
+    public void SetImage(string imageFileName)
+    {
+        ImageFileName = imageFileName;
+    }
+
+    public void RemoveImage()
+    {
+        ImageFileName = null;
     }
 }

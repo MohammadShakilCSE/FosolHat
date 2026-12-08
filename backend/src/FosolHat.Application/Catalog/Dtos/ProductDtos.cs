@@ -10,15 +10,19 @@ namespace FosolHat.Application.Catalog.Dtos;
 /// <param name="CategoryId">The category this product belongs to.</param>
 /// <param name="Unit">How it is sold: Kg, Piece or Dozen.</param>
 /// <param name="IsActive">False when hidden from buyers.</param>
+/// <param name="ImageUrl">Full address of the product photo, or null when it has none.</param>
 public record ProductDto(
     Guid Id,
     string NameBn,
     string NameEn,
     Guid CategoryId,
     ProductUnit Unit,
-    bool IsActive)
+    bool IsActive,
+    string? ImageUrl)
 {
-    public static ProductDto From(Product product)
+    /// <param name="product">The product.</param>
+    /// <param name="imageUrl">The photo address from the image storage (the entity only knows the file name).</param>
+    public static ProductDto From(Product product, string? imageUrl)
     {
         return new ProductDto(
             product.Id,
@@ -26,7 +30,8 @@ public record ProductDto(
             product.NameEn,
             product.CategoryId,
             product.Unit,
-            product.IsActive);
+            product.IsActive,
+            imageUrl);
     }
 }
 

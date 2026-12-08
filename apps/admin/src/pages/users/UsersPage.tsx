@@ -1,9 +1,10 @@
 import type { Schema } from "@fosolhat/api-client";
-import { Alert, App, Button, Popconfirm, Select, Space, Table, Tag, Typography } from "antd";
+import { Alert, App, Button, Popconfirm, Select, Space, Table, Tag } from "antd";
 import { useState } from "react";
 import { api, queryClient } from "../../api";
 import { useSession } from "../../auth/session";
 import { getErrorMessage } from "../../common/errors";
+import { PageHeader } from "../../layout/PageHeader";
 import { formatDateTime } from "../../common/format";
 
 type User = Schema<"UserDto">;
@@ -52,7 +53,7 @@ export function UsersPage() {
 
   return (
     <>
-      <Typography.Title level={3}>Users</Typography.Title>
+      <PageHeader title="Users" description="Everyone who has logged in, and the role that decides what they can do." />
 
       <Space style={{ marginBottom: 16 }}>
         <Select

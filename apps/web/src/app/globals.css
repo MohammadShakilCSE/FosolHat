@@ -1,0 +1,89 @@
+@import "tailwindcss";
+
+/*
+  Fosol Hat design system: the ONLY place colours, shadows and corner sizes are defined.
+
+  Tailwind writes every variable below into :root (so plain CSS can use var(--color-primary)),
+  and turns each one into classes:
+    --color-primary        → bg-primary, text-primary, border-primary, ring-primary …
+    --color-text-secondary → text-text-secondary
+    --shadow-sm            → shadow-sm
+    --radius-lg            → rounded-lg
+
+  Rules:
+  - Components use these classes only, never a hex code and never another palette.
+    (Tailwind's own colours such as green-600 are switched off below, so they don't even exist.)
+  - Change --color-primary (and its hover/light/dark shades) to change the identity of the whole site.
+  - Contrast: text-text-muted is too light for real text; use it only for placeholders.
+    Gold text on light backgrounds uses accent-dark; plain accent is for dark backgrounds and fills.
+*/
+@theme {
+  /* Switch off Tailwind's default colours: only the colours below exist. */
+  --color-*: initial;
+
+  /* Primary brand colours: forest green */
+  --color-primary: #2e6b45;
+  --color-primary-hover: #245636;
+  --color-primary-light: #e3eedf;
+  --color-primary-dark: #1d3a29;
+  /* The lighter green for highlighted words in big headings ("every week"). */
+  --color-primary-bright: #5a9e6a;
+
+  /* Secondary colours: warm field beige */
+  --color-secondary: #e7e1cc;
+  --color-secondary-light: #f0ecdf;
+  --color-secondary-dark: #cdc5a8;
+
+  /* Accent colours: harvest gold */
+  --color-accent: #d6b04a;
+  --color-accent-light: #f5ecce;
+  /* Gold that is dark enough to read on cream (the logo, small gold text). */
+  --color-accent-dark: #9a7a22;
+
+  /* Background colours */
+  --color-background: #f4f1e6;
+  --color-surface: #fcfbf6;
+  --color-surface-secondary: #ebe7d8;
+
+  /* Text colours */
+  --color-text-primary: #1d2a21;
+  --color-text-secondary: #57615a;
+  --color-text-muted: #959c90;
+  --color-text-on-primary: #ffffff;
+
+  /* Border colours */
+  --color-border: #e0dbc8;
+  --color-border-light: #ebe7d8;
+
+  /* Status colours */
+  --color-success: #3f7d50;
+  --color-warning: #c9962e;
+  --color-danger: #b4473f;
+  --color-info: #4f7c8a;
+
+  /* UI effects */
+  --shadow-sm: 0 2px 8px rgba(29, 42, 33, 0.06);
+  --shadow-md: 0 10px 28px rgba(29, 42, 33, 0.12);
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-lg: 24px;
+
+  /* Body text: DM Sans for Latin letters; Bangla letters come from Noto Sans Bengali. */
+  --font-sans: var(--font-dm-sans), var(--font-bengali), ui-sans-serif, system-ui, sans-serif;
+  /* Big headings (class font-display): Playfair Display for Latin, Noto Serif Bengali for Bangla. */
+  --font-display: var(--font-playfair), var(--font-bengali-serif), Georgia, serif;
+}
+
+html {
+  background: var(--color-background);
+  color: var(--color-text-primary);
+}
+
+/* Bangla letters are more detailed than Latin ones: a little bigger and more line space make them easier to read. */
+html[lang="bn"] {
+  font-size: 106.25%;
+}
+
+html[lang="bn"] body {
+  line-height: 1.7;
+}

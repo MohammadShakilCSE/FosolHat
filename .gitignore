@@ -34,6 +34,9 @@ npm-debug.log*
 pnpm-debug.log*
 yarn-error.log*
 
+# Uploaded files (product photos in development)
+uploads/
+
 # Logs
 logs/
 *.log

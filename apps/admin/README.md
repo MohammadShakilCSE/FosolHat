@@ -25,14 +25,19 @@ The app calls `/api/...`. Vite forwards those calls to http://localhost:5080 (se
 
 ```
 src/
-├── main.tsx              providers: TanStack Query, Ant Design theme, App (message boxes)
+├── main.tsx              providers: TanStack Query, Ant Design theme, App (message boxes); loads the fonts
+├── theme.ts              colours and fonts (the same as the buyer website) and the Ant Design theme
+├── index.css             the few global styles (tables on a light card)
 ├── App.tsx               every URL and its page
 ├── api.ts                the API client: adds the token to every call, refreshes it before it expires
 ├── auth/
 │   ├── session.ts        the logged-in user and tokens (localStorage); useSession(), isAdmin()
 │   ├── LoginPage.tsx     phone number → SMS code → logged in
 │   └── RequireTeamMember.tsx   sends anyone who isn't Ops or Admin to /login
-├── layout/AdminLayout.tsx     menu on the left, user and "Log out" on top
+├── layout/
+│   ├── AdminLayout.tsx   dark green menu on the left, date, user and "Log out" on top
+│   ├── Brand.tsx         the logo: "ফ" badge and "Fosol Hat" name
+│   └── PageHeader.tsx    the top of every page: title, one-line description, main buttons
 ├── common/
 │   ├── errors.ts         getErrorMessage(error): API error → sentence for a message box
 │   └── format.ts         dates and times in Bangladesh time, week days, units
@@ -64,7 +69,7 @@ await queryClient.invalidateQueries({ queryKey: ["get", "/admin/categories"] });
 
 ## Adding a page
 
-1. Create `src/pages/<area>/<Name>Page.tsx` (copy `CategoriesPage.tsx`), and a `<Name>FormModal.tsx` if it creates or edits.
+1. Create `src/pages/<area>/<Name>Page.tsx` (copy `CategoriesPage.tsx`), and a `<Name>FormModal.tsx` if it creates or edits. Start it with `<PageHeader>`, and take colours from `theme.ts` instead of writing hex codes.
 2. Add the route in `App.tsx` and the menu item in `layout/AdminLayout.tsx` (inside the `isAdmin` block if only Admins may use it).
 3. If the page needs a new or changed endpoint, change the backend first, then regenerate the client (`npm run api-client:update` in the repo root, with the API running) and commit `openapi.json` and `schema.ts` with it.
 4. `npm run build` and `npm run lint` must pass.

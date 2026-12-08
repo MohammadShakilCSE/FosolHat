@@ -1,9 +1,10 @@
 import { PlusOutlined } from "@ant-design/icons";
 import type { Schema } from "@fosolhat/api-client";
-import { Alert, Button, Flex, Table, Typography } from "antd";
+import { Alert, Button, Table } from "antd";
 import { useState } from "react";
 import { api } from "../../api";
 import { getErrorMessage } from "../../common/errors";
+import { PageHeader } from "../../layout/PageHeader";
 import { CategoryFormModal } from "./CategoryFormModal";
 
 type Category = Schema<"CategoryDto">;
@@ -17,12 +18,15 @@ export function CategoriesPage() {
 
   return (
     <>
-      <Flex justify="space-between" align="center">
-        <Typography.Title level={3}>Categories</Typography.Title>
-        <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing(null)}>
-          New category
-        </Button>
-      </Flex>
+      <PageHeader
+        title="Categories"
+        description="Groups of products, shown to buyers in this order."
+        extra={
+          <Button type="primary" icon={<PlusOutlined />} onClick={() => setEditing(null)}>
+            New category
+          </Button>
+        }
+      />
 
       {categories.error && <Alert type="error" title={getErrorMessage(categories.error)} style={{ marginBottom: 16 }} />}
 

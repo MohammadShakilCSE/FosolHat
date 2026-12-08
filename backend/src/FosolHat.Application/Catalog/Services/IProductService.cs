@@ -25,4 +25,14 @@ public interface IProductService
 
     /// <summary>Makes the product available again. Safe to call on an already active product.</summary>
     Task ActivateAsync(Guid productId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Stores a new product photo and removes the old one. Accepts JPEG, PNG or WebP up to
+    /// <see cref="ProductImageFormat.MaxSizeInBytes"/>; otherwise throws
+    /// <see cref="FosolHat.Application.Common.BadRequestException"/> (<c>product.image_invalid</c> or <c>product.image_too_large</c>).
+    /// </summary>
+    Task<ProductDto> SetImageAsync(Guid productId, Stream image, CancellationToken cancellationToken);
+
+    /// <summary>Removes the product photo. Safe to call when the product has none.</summary>
+    Task<ProductDto> RemoveImageAsync(Guid productId, CancellationToken cancellationToken);
 }
