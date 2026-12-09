@@ -1,6 +1,6 @@
 # Admin app
 
-The web app for the Fosol Hat team (**Ops** and **Admin** roles): products and categories, weekly price lists, cycle schedules and cycles, users and runtime settings. Later it also gets the `/field` screens for hub agents and drivers.
+The web app for the Fosol Hat team (**Ops** and **Admin** roles): products and categories, weekly price lists, cycle schedules and cycles, orders, organizations, hubs, farmers and allocations, users and runtime settings. **Hub agents** use the phone-sized `/field` pages of the same app (harvest weighing, their hub's farmers); drivers will get theirs later.
 
 Stack: React 19 + TypeScript, [Vite](https://vite.dev), [Ant Design](https://ant.design) for the components, [TanStack Query](https://tanstack.com/query) for loading and caching API data, [React Router](https://reactrouter.com) for pages. API calls go through the typed client in [`packages/api-client`](../../packages/api-client/README.md), generated from the backend's OpenAPI description.
 
@@ -31,9 +31,10 @@ src/
 ├── App.tsx               every URL and its page
 ├── api.ts                the API client: adds the token to every call, refreshes it before it expires
 ├── auth/
-│   ├── session.ts        the logged-in user and tokens (localStorage); useSession(), isAdmin()
+│   ├── session.ts        the logged-in user and tokens (localStorage); useSession(), isAdmin(), isTeamMember(), isHubAgent()
 │   ├── LoginPage.tsx     phone number → SMS code → logged in
-│   └── RequireTeamMember.tsx   sends anyone who isn't Ops or Admin to /login
+│   ├── RequireTeamMember.tsx   sends anyone who isn't Ops or Admin to /login
+│   └── RequireHubAgent.tsx     the same for the /field pages and the HubAgent role
 ├── layout/
 │   ├── AdminLayout.tsx   dark green menu on the left, date, user and "Log out" on top
 │   ├── Brand.tsx         the logo: "ফ" badge and "Fosol Hat" name
@@ -52,7 +53,13 @@ src/
     ├── organizations/    OrganizationsPage (search), OrganizationDrawer (details, members, market switch),
     │                     OrganizationFormModal (correct the details)
     ├── hubs/             HubsPage, HubDrawer (details, open/close, add or remove hub agents), HubFormModal
-    └── farmers/          FarmersPage (hub filter in the address ?hubId=, search, show inactive), FarmerFormModal
+    ├── farmers/          FarmersPage (hub filter in the address ?hubId=, search, show inactive), FarmerFormModal
+    └── allocations/      AllocationsPage (pick cycle + hub: ordered vs planned per product, allocations),
+                          AllocationFormModal (plan or change), supplyRows.ts (puts demand and allocations side by side)
+field/                    the hub agents' pages at /field, made for a phone
+├── FieldLayout.tsx       hub name, Log out, Harvest / Farmers tabs
+├── FieldHarvestPage.tsx  this week's allocations per farmer; LogHarvestModal weighs or corrects
+└── FieldFarmersPage.tsx  search, register and edit the hub's farmers (FieldFarmerFormModal)
 ```
 
 ## How a page works

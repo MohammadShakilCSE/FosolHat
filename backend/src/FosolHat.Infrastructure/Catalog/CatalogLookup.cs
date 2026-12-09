@@ -25,7 +25,7 @@ public class CatalogLookup : ICatalogLookup
                 && priceList.Market == market
                 && priceList.Status == PriceListStatus.Published
                 && product.IsActive
-            select new { product.Id, product.NameBn, product.NameEn, product.Unit, item.BuyerPrice };
+            select new { product.Id, product.NameBn, product.NameEn, product.Unit, item.BuyerPrice, item.FarmerPrice, item.GradeAPremiumPercent };
 
         var rows = await query.ToListAsync(cancellationToken);
 
@@ -33,7 +33,8 @@ public class CatalogLookup : ICatalogLookup
         var result = new List<ProductPriceInfo>();
         foreach (var row in rows)
         {
-            result.Add(new ProductPriceInfo(row.Id, row.NameBn, row.NameEn, row.Unit.ToString(), row.BuyerPrice));
+            result.Add(new ProductPriceInfo(
+                row.Id, row.NameBn, row.NameEn, row.Unit.ToString(), row.BuyerPrice, row.FarmerPrice, row.GradeAPremiumPercent));
         }
 
         return result;

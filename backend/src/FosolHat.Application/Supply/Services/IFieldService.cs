@@ -3,7 +3,8 @@ using FosolHat.Application.Supply.Dtos;
 namespace FosolHat.Application.Supply.Services;
 
 /// <summary>
-/// What a logged-in hub agent does in the field: see their hub, and register and update its farmers.
+/// What a logged-in hub agent does in the field: see their hub, register and update its farmers,
+/// see what each farmer supplies this week, and log the harvest.
 /// Every method throws 403 <c>field.no_hub</c> if the agent hasn't been added to a hub yet.
 /// </summary>
 public interface IFieldService
@@ -22,4 +23,18 @@ public interface IFieldService
     /// 409 <c>farmer.phone_taken</c>.
     /// </summary>
     Task<FarmerDto> UpdateFarmerAsync(Guid farmerId, SaveFieldFarmerRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The hub's allocations for this cycle, with their harvest so far. Without a cycle: the cycle of the hub's most recently
+    /// planned allocation (empty if there is none).
+    /// </summary>
+    Task<List<AllocationDto>> GetMyAllocationsAsync(Guid? cycleId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Logs one weighing for an allocation of the agent's hub. Sending the same log id again does nothing.
+    /// Throws 404 <c>allocation.not_found</c>, 403 <c>allocation.not_in_your_hub</c>, 400 <c>harvest_log.id_required</c>,
+    /// 409 <c>harvest_log.id_taken</c>, <c>harvest_log.invalid_quantity</c>, <c>harvest_log.whole_units_only</c>,
+    /// <c>harvest_log.not_found</c>, <c>harvest_log.already_replaced</c>.
+    /// </summary>
+    Task<AllocationDto> LogHarvestAsync(Guid allocationId, LogHarvestRequest request, CancellationToken cancellationToken);
 }

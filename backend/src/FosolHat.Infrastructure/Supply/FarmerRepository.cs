@@ -44,6 +44,16 @@ public class FarmerRepository : IFarmerRepository
         return await query.OrderBy(f => f.Name).Take(500).ToListAsync(cancellationToken);
     }
 
+    public async Task<List<Farmer>> ListByIdsAsync(IReadOnlyCollection<Guid> farmerIds, CancellationToken cancellationToken)
+    {
+        if (farmerIds.Count == 0)
+        {
+            return [];
+        }
+
+        return await _db.Farmers.AsNoTracking().Where(f => farmerIds.Contains(f.Id)).ToListAsync(cancellationToken);
+    }
+
     public async Task<bool> PhoneNumberExistsAsync(string phoneNumber, Guid? exceptFarmerId, CancellationToken cancellationToken)
     {
         return await _db.Farmers.AnyAsync(f => f.PhoneNumber == phoneNumber && f.Id != exceptFarmerId, cancellationToken);

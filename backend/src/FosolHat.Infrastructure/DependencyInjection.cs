@@ -114,6 +114,7 @@ public static class DependencyInjection
         services.AddScoped<ISupplyUnitOfWork>(provider => provider.GetRequiredService<SupplyDbContext>());
         services.AddScoped<IHubRepository, HubRepository>();
         services.AddScoped<IFarmerRepository, FarmerRepository>();
+        services.AddScoped<IAllocationRepository, AllocationRepository>();
 
         // ---------- Settings ----------
         services.AddDbContext<SettingsDbContext>(options => options

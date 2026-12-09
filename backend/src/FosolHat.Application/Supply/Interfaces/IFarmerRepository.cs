@@ -14,6 +14,9 @@ public interface IFarmerRepository
     /// </summary>
     Task<List<Farmer>> ListAsync(Guid? hubId, string? search, bool includeInactive, CancellationToken cancellationToken);
 
+    /// <summary>The farmers with these ids (read-only). Unknown ids are left out.</summary>
+    Task<List<Farmer>> ListByIdsAsync(IReadOnlyCollection<Guid> farmerIds, CancellationToken cancellationToken);
+
     /// <summary>True if another farmer already has this phone number (normalized). <paramref name="exceptFarmerId"/> is left out.</summary>
     Task<bool> PhoneNumberExistsAsync(string phoneNumber, Guid? exceptFarmerId, CancellationToken cancellationToken);
 

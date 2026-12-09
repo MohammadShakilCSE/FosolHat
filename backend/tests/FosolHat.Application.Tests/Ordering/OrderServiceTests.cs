@@ -23,7 +23,7 @@ public class OrderServiceTests
     private readonly Guid _buyerId = Guid.NewGuid();
     private readonly OrganizationInfo _organization = new(Guid.NewGuid(), "Spice Garden", Market.Dhaka);
     private readonly CycleInfo _openCycle;
-    private readonly ProductPriceInfo _tomato = new(Guid.NewGuid(), "টমেটো", "Tomato", "Kg", 60);
+    private readonly ProductPriceInfo _tomato = new(Guid.NewGuid(), "টমেটো", "Tomato", "Kg", 60, 45, 10);
 
     public OrderServiceTests()
     {

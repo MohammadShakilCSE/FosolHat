@@ -45,6 +45,9 @@ public static class DependencyInjection
         services.AddScoped<IHubService, HubService>();
         services.AddScoped<IFarmerService, FarmerService>();
         services.AddScoped<IFieldService, FieldService>();
+        services.AddScoped<IAllocationService, AllocationService>();
+        // A helper class shared by the two services above, not a boundary: no interface needed.
+        services.AddScoped<AllocationDtoBuilder>();
 
         // Settings
         services.AddMemoryCache();

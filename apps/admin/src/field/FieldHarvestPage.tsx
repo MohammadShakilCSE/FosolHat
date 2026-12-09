@@ -1,0 +1,144 @@
+import type { Schema } from "@fosolhat/api-client";
+import { Alert, Button, Card, Empty, Flex, Space, Spin, Tag, Typography } from "antd";
+import { useState } from "react";
+import { api } from "../api";
+import { getErrorMessage } from "../common/errors";
+import { formatDate, formatDateTime, formatTaka } from "../common/format";
+import { colors } from "../theme";
+import { gradeColors } from "./grades";
+import { LogHarvestModal } from "./LogHarvestModal";
+
+type Allocation = Schema<"AllocationDto">;
+type HarvestLog = Schema<"HarvestLogDto">;
+
+// The weighing form: closed, a new weighing, or a correction of an earlier one.
+type ModalState = { mode: "closed" } | { mode: "open"; allocation: Allocation; replaces: HarvestLog | null };
+
+interface FarmerGroup {
+  farmerId: string;
+  farmerName: string;
+  farmerPhoneNumber: string | null;
+  allocations: Allocation[];
+}
+
+/** One card per farmer, in name order, holding what they are asked to bring this week. */
+function groupByFarmer(allocations: Allocation[]): FarmerGroup[] {
+  const groups = new Map<string, FarmerGroup>();
+
+  for (const allocation of allocations) {
+    let group = groups.get(allocation.farmerId);
+    if (group === undefined) {
+      group = {
+        farmerId: allocation.farmerId,
+        farmerName: allocation.farmerName ?? "Unknown farmer",
+        farmerPhoneNumber: allocation.farmerPhoneNumber,
+        allocations: [],
+      };
+      groups.set(allocation.farmerId, group);
+    }
+    group.allocations.push(allocation);
+  }
+
+  return [...groups.values()].sort((a, b) => a.farmerName.localeCompare(b.farmerName));
+}
+
+/**
+ * Harvest day at the hub: the farmers planned for this week and what each should bring.
+ * The agent weighs each delivery and records it as grade A, B or Reject. A wrong entry is corrected, never deleted.
+ */
+export function FieldHarvestPage() {
+  const [modal, setModal] = useState<ModalState>({ mode: "closed" });
+  const allocations = api.useQuery("get", "/field/allocations");
+
+  if (allocations.isLoading) {
+    return <Spin style={{ display: "block", margin: "48px auto" }} />;
+  }
+
+  if (allocations.error) {
+    return <Alert type="error" title={getErrorMessage(allocations.error)} />;
+  }
+
+  const list = allocations.data ?? [];
+  if (list.length === 0) {
+    return <Empty description="Nothing is planned for your hub yet." />;
+  }
+
+  const openDate = list[0].cycleOpenDate;
+
+  return (
+    <>
+      {openDate !== null && (
+        <Typography.Paragraph type="secondary">Week opened {formatDate(openDate)}</Typography.Paragraph>
+      )}
+
+      <Flex vertical gap={16}>
+        {groupByFarmer(list).map((group) => (
+          <Card
+            key={group.farmerId}
+            title={group.farmerName}
+            extra={group.farmerPhoneNumber && <a href={`tel:${group.farmerPhoneNumber}`}>{group.farmerPhoneNumber}</a>}
+            styles={{ body: { padding: 0 } }}
+          >
+            {group.allocations.map((allocation, index) => (
+              <div
+                key={allocation.id}
+                style={{ padding: 16, borderTop: index > 0 ? `1px solid ${colors.borderLight}` : undefined }}
+              >
+                <Flex justify="space-between" align="flex-start" gap={12}>
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: 16 }}>
+                      {allocation.productNameBn} · {allocation.productNameEn}
+                    </div>
+                    <Typography.Text type="secondary">
+                      Asked for {allocation.quantity} {allocation.unit}
+                    </Typography.Text>
+                  </div>
+                  <Button type="primary" size="large" onClick={() => setModal({ mode: "open", allocation, replaces: null })}>
+                    Weigh
+                  </Button>
+                </Flex>
+
+                <Space size={4} wrap style={{ marginTop: 8 }}>
+                  <Tag color={gradeColors.A}>A {allocation.harvestedGradeA}</Tag>
+                  <Tag color={gradeColors.B}>B {allocation.harvestedGradeB}</Tag>
+                  <Tag color={gradeColors.Reject}>Reject {allocation.rejected}</Tag>
+                  <Typography.Text strong>Farmer earns {formatTaka(allocation.farmerAmount)}</Typography.Text>
+                </Space>
+
+                {allocation.harvestLogs.map((log) => (
+                  <Flex
+                    key={log.id}
+                    className="harvest-log"
+                    justify="space-between"
+                    align="center"
+                    gap={8}
+                    style={{ marginTop: 8, opacity: log.isReplaced ? 0.5 : 1 }}
+                  >
+                    <Space size={6} wrap>
+                      <Tag color={gradeColors[log.grade]}>{log.grade}</Tag>
+                      <span style={{ textDecoration: log.isReplaced ? "line-through" : undefined }}>
+                        {log.quantity} {allocation.unit}
+                      </span>
+                      <Typography.Text type="secondary">{formatDateTime(log.loggedAt)}</Typography.Text>
+                      {log.isReplaced && <Typography.Text type="secondary">(corrected)</Typography.Text>}
+                      {log.note && <Typography.Text italic>{log.note}</Typography.Text>}
+                    </Space>
+                    {!log.isReplaced && (
+                      <Button size="small" onClick={() => setModal({ mode: "open", allocation, replaces: log })}>
+                        Correct
+                      </Button>
+                    )}
+                  </Flex>
+                ))}
+              </div>
+            ))}
+          </Card>
+        ))}
+      </Flex>
+
+      {modal.mode === "open" && (
+        <LogHarvestModal allocation={modal.allocation} replaces={modal.replaces} onClose={() => setModal({ mode: "closed" })} />
+      )}
+    </>
+  );
+}

@@ -54,11 +54,15 @@ export function useSession(): Session | null {
   return useSyncExternalStore(subscribe, getSession);
 }
 
-/** Roles allowed into the admin app. Buyers, hub agents and drivers use other apps. */
+/** Roles allowed into the admin pages (/admin). Hub agents use the field pages (/field); buyers and drivers other apps. */
 export function isTeamMember(session: Session | null): boolean {
   return session !== null && (session.user.role === "Admin" || session.user.role === "Ops");
 }
 
 export function isAdmin(session: Session | null): boolean {
   return session !== null && session.user.role === "Admin";
+}
+/** Hub agents weigh harvests and register farmers in the field pages (/field). */
+export function isHubAgent(session: Session | null): boolean {
+  return session !== null && session.user.role === "HubAgent";
 }

@@ -10,6 +10,8 @@ public class FieldService : IFieldService
 {
     private readonly IHubRepository _hubRepository;
     private readonly IFarmerRepository _farmerRepository;
+    private readonly IAllocationRepository _allocationRepository;
+    private readonly AllocationDtoBuilder _allocationDtoBuilder;
     private readonly IUserLookup _userLookup;
     private readonly ICurrentUser _currentUser;
     private readonly ISupplyUnitOfWork _unitOfWork;
@@ -18,6 +20,8 @@ public class FieldService : IFieldService
     public FieldService(
         IHubRepository hubRepository,
         IFarmerRepository farmerRepository,
+        IAllocationRepository allocationRepository,
+        AllocationDtoBuilder allocationDtoBuilder,
         IUserLookup userLookup,
         ICurrentUser currentUser,
         ISupplyUnitOfWork unitOfWork,
@@ -25,6 +29,8 @@ public class FieldService : IFieldService
     {
         _hubRepository = hubRepository;
         _farmerRepository = farmerRepository;
+        _allocationRepository = allocationRepository;
+        _allocationDtoBuilder = allocationDtoBuilder;
         _userLookup = userLookup;
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
@@ -99,6 +105,59 @@ public class FieldService : IFieldService
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return FarmerDto.From(farmer, hub.Name);
+    }
+
+    public async Task<List<AllocationDto>> GetMyAllocationsAsync(Guid? cycleId, CancellationToken cancellationToken)
+    {
+        var hub = await LoadMyHubAsync(cancellationToken);
+
+        // Harvest day is after the cut-off, so "this week" for an agent is the latest week with something planned.
+        if (cycleId == null)
+        {
+            cycleId = await _allocationRepository.FindLatestCycleIdAsync(hub.Id, cancellationToken);
+            if (cycleId == null)
+            {
+                return [];
+            }
+        }
+
+        var allocations = await _allocationRepository.ListAsync(cycleId.Value, hub.Id, cancellationToken);
+        return await _allocationDtoBuilder.BuildAsync(allocations, cancellationToken);
+    }
+
+    public async Task<AllocationDto> LogHarvestAsync(Guid allocationId, LogHarvestRequest request, CancellationToken cancellationToken)
+    {
+        var hub = await LoadMyHubAsync(cancellationToken);
+
+        if (request.Id == Guid.Empty)
+        {
+            throw new BadRequestException("harvest_log.id_required", "Send a new id for the log.");
+        }
+
+        var allocation = await _allocationRepository.GetByIdAsync(allocationId, cancellationToken);
+        if (allocation == null)
+        {
+            throw new NotFoundException("allocation.not_found", "There is no allocation with this id.");
+        }
+
+        if (allocation.HubId != hub.Id)
+        {
+            throw new ForbiddenException("allocation.not_in_your_hub", "This allocation belongs to another hub.");
+        }
+
+        // A resend of a log for this allocation is fine (LogHarvest ignores it); the same id on another allocation is a mistake.
+        var allocationIdOfLog = await _allocationRepository.FindAllocationIdOfHarvestLogAsync(request.Id, cancellationToken);
+        if (allocationIdOfLog != null && allocationIdOfLog != allocation.Id)
+        {
+            throw new BusinessRuleException("harvest_log.id_taken", "This log id is already used by another allocation.");
+        }
+
+        var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+        allocation.LogHarvest(
+            request.Id, request.Quantity, request.Grade, request.ReplacesHarvestLogId, note, GetUserId(), _timeProvider.GetUtcNow());
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return await _allocationDtoBuilder.BuildAsync(allocation, cancellationToken);
     }
 
     private async Task<Hub> LoadMyHubAsync(CancellationToken cancellationToken)

@@ -16,6 +16,7 @@ public class SupplyDbContext : DbContext, ISupplyUnitOfWork
 
     public DbSet<Hub> Hubs => Set<Hub>();
     public DbSet<Farmer> Farmers => Set<Farmer>();
+    public DbSet<Allocation> Allocations => Set<Allocation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

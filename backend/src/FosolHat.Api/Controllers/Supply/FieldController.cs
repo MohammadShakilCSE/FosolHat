@@ -8,7 +8,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace FosolHat.Api.Controllers.Supply;
 
 /// <summary>
-/// The field app for hub agents: their hub and its farmers. Every endpoint answers 403 `field.no_hub`
+/// The field app for hub agents: their hub, its farmers, this week's allocations and the harvest.
+/// Every endpoint answers 403 `field.no_hub`
 /// while the agent hasn't been added to a hub.
 /// </summary>
 [ApiController]
@@ -76,5 +77,42 @@ public class FieldController : ControllerBase
     {
         var farmer = await _fieldService.UpdateFarmerAsync(farmerId, request, cancellationToken);
         return Ok(farmer);
+    }
+
+    /// <summary>
+    /// The hub's allocations for a cycle, with the harvest so far. Without `cycleId`: the week of the hub's most recently
+    /// planned allocation (an empty list if nothing was planned yet).
+    /// </summary>
+    /// <param name="cycleId">The cycle (week). Leave empty for the latest.</param>
+    /// <param name="cancellationToken">Cancelled when the caller disconnects.</param>
+    /// <response code="403">`field.no_hub`, or not a hub agent.</response>
+    [HttpGet("allocations")]
+    [ProducesResponseType<List<AllocationDto>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<List<AllocationDto>>> GetMyAllocations([FromQuery] Guid? cycleId, CancellationToken cancellationToken)
+    {
+        var allocations = await _fieldService.GetMyAllocationsAsync(cycleId, cancellationToken);
+        return Ok(allocations);
+    }
+
+    /// <summary>
+    /// Logs one weighing: quantity and grade. To correct an earlier log, send `replacesHarvestLogId`; logs are never
+    /// changed or deleted. The `id` is created by the app, so sending the same log twice is harmless. Returns the allocation.
+    /// </summary>
+    /// <response code="400">`harvest_log.id_required`, quantity below 0 or above 100 000, unknown grade, note too long.</response>
+    /// <response code="403">`field.no_hub`, `allocation.not_in_your_hub`, or not a hub agent.</response>
+    /// <response code="404">`allocation.not_found`.</response>
+    /// <response code="409">
+    /// `harvest_log.invalid_quantity`, `harvest_log.whole_units_only`, `harvest_log.not_found` (the log to correct),
+    /// `harvest_log.already_replaced`, `harvest_log.id_taken`, `request.conflict`.
+    /// </response>
+    [HttpPost("allocations/{allocationId:guid}/harvest-logs")]
+    [ProducesResponseType<AllocationDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<AllocationDto>> LogHarvest(Guid allocationId, LogHarvestRequest request, CancellationToken cancellationToken)
+    {
+        var allocation = await _fieldService.LogHarvestAsync(allocationId, request, cancellationToken);
+        return Ok(allocation);
     }
 }

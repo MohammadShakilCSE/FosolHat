@@ -22,6 +22,516 @@
         }
       }
     },
+    "/admin/allocations": {
+      "get": {
+        "tags": [
+          "AdminAllocations"
+        ],
+        "summary": "The cycle's allocations with their harvest so far, by product.",
+        "parameters": [
+          {
+            "name": "cycleId",
+            "in": "query",
+            "description": "The cycle (week).",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "hubId",
+            "in": "query",
+            "description": "Only this hub's. Leave empty for all hubs.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AllocationDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AllocationDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AllocationDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "AdminAllocations"
+        ],
+        "summary": "Plans what a farmer supplies this week. The farmer price and grade A premium are copied from the cycle's published\r\nprice list (Dhaka's; HubLocal's for a product only priced there).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAllocationRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAllocationRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAllocationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllocationDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllocationDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllocationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Quantity below 0 or above 100 000.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`cycle.not_found`, `farmer.not_found`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`farmer.inactive`, `hub.inactive`, `allocation.already_exists`, `allocation.not_priced` (not on the week's price list),\r\n`allocation.invalid_quantity`, `allocation.whole_units_only`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/allocations/{allocationId}": {
+      "put": {
+        "tags": [
+          "AdminAllocations"
+        ],
+        "summary": "Changes how much the farmer is asked to supply. Harvests already logged stay.",
+        "parameters": [
+          {
+            "name": "allocationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeAllocationRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeAllocationRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeAllocationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllocationDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllocationDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllocationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Quantity below 0 or above 100 000.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`allocation.not_found`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`allocation.invalid_quantity`, `allocation.whole_units_only`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "AdminAllocations"
+        ],
+        "summary": "Deletes an allocation that has no harvest logged yet.",
+        "parameters": [
+          {
+            "name": "allocationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`allocation.not_found`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`allocation.has_harvest`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/farmers": {
       "get": {
         "tags": [
@@ -2057,6 +2567,257 @@
           },
           "409": {
             "description": "`farmer.phone_taken`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/field/allocations": {
+      "get": {
+        "tags": [
+          "Field"
+        ],
+        "summary": "The hub's allocations for a cycle, with the harvest so far. Without `cycleId`: the week of the hub's most recently\r\nplanned allocation (an empty list if nothing was planned yet).",
+        "parameters": [
+          {
+            "name": "cycleId",
+            "in": "query",
+            "description": "The cycle (week). Leave empty for the latest.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AllocationDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AllocationDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AllocationDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`field.no_hub`, or not a hub agent.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/field/allocations/{allocationId}/harvest-logs": {
+      "post": {
+        "tags": [
+          "Field"
+        ],
+        "summary": "Logs one weighing: quantity and grade. To correct an earlier log, send `replacesHarvestLogId`; logs are never\r\nchanged or deleted. The `id` is created by the app, so sending the same log twice is harmless. Returns the allocation.",
+        "parameters": [
+          {
+            "name": "allocationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogHarvestRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogHarvestRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/LogHarvestRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllocationDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllocationDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AllocationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`harvest_log.id_required`, quantity below 0 or above 100 000, unknown grade, note too long.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`field.no_hub`, `allocation.not_in_your_hub`, or not a hub agent.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`allocation.not_found`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`harvest_log.invalid_quantity`, `harvest_log.whole_units_only`, `harvest_log.not_found` (the log to correct),\r\n`harvest_log.already_replaced`, `harvest_log.id_taken`, `request.conflict`.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -9317,6 +10078,154 @@
         },
         "description": "One order in the admin list, without its lines."
       },
+      "AllocationDto": {
+        "required": [
+          "id",
+          "cycleId",
+          "cycleOpenDate",
+          "hubId",
+          "hubName",
+          "farmerId",
+          "farmerName",
+          "farmerPhoneNumber",
+          "productId",
+          "productNameBn",
+          "productNameEn",
+          "unit",
+          "quantity",
+          "farmerPrice",
+          "gradeAPremiumPercent",
+          "harvestedGradeA",
+          "harvestedGradeB",
+          "rejected",
+          "farmerAmount",
+          "harvestLogs",
+          "createdAt",
+          "updatedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Allocation id.",
+            "format": "uuid"
+          },
+          "cycleId": {
+            "type": "string",
+            "description": "The cycle (week).",
+            "format": "uuid"
+          },
+          "cycleOpenDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The day the cycle opened (Dhaka date), to name the week; null if the cycle is gone.",
+            "format": "date"
+          },
+          "hubId": {
+            "type": "string",
+            "description": "The hub the harvest is brought to.",
+            "format": "uuid"
+          },
+          "hubName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The hub's name, or null if it no longer exists."
+          },
+          "farmerId": {
+            "type": "string",
+            "description": "The farmer.",
+            "format": "uuid"
+          },
+          "farmerName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The farmer's name, or null if the record no longer exists."
+          },
+          "farmerPhoneNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The farmer's phone number, or null."
+          },
+          "productId": {
+            "type": "string",
+            "description": "The product.",
+            "format": "uuid"
+          },
+          "productNameBn": {
+            "type": "string",
+            "description": "Product name in Bangla."
+          },
+          "productNameEn": {
+            "type": "string",
+            "description": "Product name in English."
+          },
+          "unit": {
+            "type": "string",
+            "description": "\"Kg\", \"Piece\" or \"Dozen\"."
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Units the farmer is asked to supply.",
+            "format": "double"
+          },
+          "farmerPrice": {
+            "type": "number",
+            "description": "Price per unit for grade B (BDT).",
+            "format": "double"
+          },
+          "gradeAPremiumPercent": {
+            "type": "number",
+            "description": "Extra for grade A, in percent.",
+            "format": "double"
+          },
+          "harvestedGradeA": {
+            "type": "number",
+            "description": "Units harvested as grade A (current logs only).",
+            "format": "double"
+          },
+          "harvestedGradeB": {
+            "type": "number",
+            "description": "Units harvested as grade B.",
+            "format": "double"
+          },
+          "rejected": {
+            "type": "number",
+            "description": "Units rejected (not paid).",
+            "format": "double"
+          },
+          "farmerAmount": {
+            "type": "number",
+            "description": "What the farmer earns for the harvest so far (BDT).",
+            "format": "double"
+          },
+          "harvestLogs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HarvestLogDto"
+            },
+            "description": "Every weighing, oldest first, including corrected ones."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When it was planned (UTC).",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When it last changed (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "What one farmer supplies of one product in one cycle, with what was harvested so far."
+      },
       "AuthTokensDto": {
         "required": [
           "accessToken",
@@ -9460,6 +10369,20 @@
         },
         "description": "A category as returned by the API."
       },
+      "ChangeAllocationRequest": {
+        "required": [
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "type": "number",
+            "description": "Units: more than 0, at most 100 000.",
+            "format": "double"
+          }
+        },
+        "description": "Body for changing how much a farmer supplies."
+      },
       "ChangeMarketRequest": {
         "required": [
           "market"
@@ -9485,6 +10408,38 @@
           }
         },
         "description": "Body for changing a user's role."
+      },
+      "CreateAllocationRequest": {
+        "required": [
+          "cycleId",
+          "farmerId",
+          "productId",
+          "quantity"
+        ],
+        "type": "object",
+        "properties": {
+          "cycleId": {
+            "type": "string",
+            "description": "The cycle (week).",
+            "format": "uuid"
+          },
+          "farmerId": {
+            "type": "string",
+            "description": "An active farmer at an open hub.",
+            "format": "uuid"
+          },
+          "productId": {
+            "type": "string",
+            "description": "A product on the cycle's published price list.",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Units: more than 0, at most 100 000, up to 3 decimals for Kg, whole numbers for pieces and dozens.",
+            "format": "double"
+          }
+        },
+        "description": "Body for planning what a farmer supplies this week."
       },
       "CreatePriceListRequest": {
         "required": [
@@ -9747,6 +10702,67 @@
         },
         "description": "A farmer who supplies a hub."
       },
+      "HarvestGrade": {
+        "enum": [
+          "A",
+          "B",
+          "Reject"
+        ],
+        "description": "The quality of harvested produce, decided by the hub agent when weighing."
+      },
+      "HarvestLogDto": {
+        "required": [
+          "id",
+          "quantity",
+          "grade",
+          "replacesHarvestLogId",
+          "isReplaced",
+          "note",
+          "loggedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Log id (created by the field app).",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Units weighed or counted.",
+            "format": "double"
+          },
+          "grade": {
+            "description": "A, B or Reject.",
+            "$ref": "#/components/schemas/HarvestGrade"
+          },
+          "replacesHarvestLogId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The earlier log this one corrects, or null.",
+            "format": "uuid"
+          },
+          "isReplaced": {
+            "type": "boolean",
+            "description": "True when a later log corrects this one: it no longer counts."
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The agent's note, or null."
+          },
+          "loggedAt": {
+            "type": "string",
+            "description": "When it was logged (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "One weighing on harvest day."
+      },
       "HubAgentDto": {
         "required": [
           "userId",
@@ -9833,6 +10849,48 @@
       "IFormFile": {
         "type": "string",
         "format": "binary"
+      },
+      "LogHarvestRequest": {
+        "required": [
+          "id",
+          "quantity",
+          "grade",
+          "replacesHarvestLogId",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "A new id created by the field app (so a resent request isn't saved twice).",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "Units weighed or counted: more than 0, at most 100 000.",
+            "format": "double"
+          },
+          "grade": {
+            "description": "A, B or Reject.",
+            "$ref": "#/components/schemas/HarvestGrade"
+          },
+          "replacesHarvestLogId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "To correct an earlier log of the same allocation: its id. Otherwise null.",
+            "format": "uuid"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional, at most 300 characters."
+          }
+        },
+        "description": "Body for logging one weighing."
       },
       "Market": {
         "enum": [
@@ -11065,6 +12123,9 @@
   "tags": [
     {
       "name": "FosolHat.Api"
+    },
+    {
+      "name": "AdminAllocations"
     },
     {
       "name": "AdminFarmers"

@@ -22,8 +22,8 @@ public class OrderJobServiceTests
 
     private readonly OrganizationInfo _organization = new(Guid.NewGuid(), "Spice Garden", Market.Dhaka);
     private readonly CycleInfo _openCycle;
-    private readonly ProductPriceInfo _tomato = new(Guid.NewGuid(), "টমেটো", "Tomato", "Kg", 60);
-    private readonly ProductPriceInfo _cabbage = new(Guid.NewGuid(), "বাঁধাকপি", "Cabbage", "Piece", 35);
+    private readonly ProductPriceInfo _tomato = new(Guid.NewGuid(), "টমেটো", "Tomato", "Kg", 60, 45, 10);
+    private readonly ProductPriceInfo _cabbage = new(Guid.NewGuid(), "বাঁধাকপি", "Cabbage", "Piece", 35, 25, 10);
 
     public OrderJobServiceTests()
     {
