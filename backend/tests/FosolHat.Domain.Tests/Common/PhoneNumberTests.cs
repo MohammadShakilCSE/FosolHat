@@ -1,7 +1,7 @@
-using FosolHat.Domain.Identity;
+using FosolHat.Domain.Common;
 using Xunit;
 
-namespace FosolHat.Domain.Tests.Identity;
+namespace FosolHat.Domain.Tests.Common;
 
 public class PhoneNumberTests
 {

@@ -64,7 +64,7 @@ The number `01700000000` becomes **Admin** on its first login (setting `Identity
 | `LastLoginAt` | time, nullable | Last SMS login (refresh does not count). Null for staff an owner added who haven't logged in yet |
 
 **Rules:**
-- **Phone numbers are normalized** (`Domain/Identity/PhoneNumber.cs`): `01712345678`, `8801712345678` and `+880 1712-345678` are the same user. Only Bangladeshi mobile numbers (`013`–`019`) are accepted.
+- **Phone numbers are normalized** (`Domain/Common/PhoneNumber.cs`, shared because Supply stores farmers' numbers too): `01712345678`, `8801712345678` and `+880 1712-345678` are the same user. Only Bangladeshi mobile numbers (`013`–`019`) are accepted.
 - A new user is a **Buyer**, unless their number is in `Identity:AdminPhoneNumbers` (then **Admin**). The setting only matters on first login; afterwards roles change through `/admin/users`.
 - **Users are never deleted**, because orders and payments will point to them. Block them instead.
 - A blocked user cannot log in or refresh (`user.deactivated`). Blocking also revokes all their refresh tokens, so they are out within 15 minutes (when the access token expires).
@@ -245,6 +245,7 @@ A change applies to new codes and new checks. A code already sent keeps the life
 
 - **`ICurrentUser`** (`FosolHat.Application.Common`, implemented by `HttpCurrentUser` in the Api project): `UserId` and `IsInRole(...)` of the caller. Inject it into a service to check that a record belongs to the caller. Don't use `HttpContext` in services.
 - **`IOrganizationLookup`** (`FosolHat.Application.Common`, implemented by `Infrastructure/Identity/OrganizationLookup.cs`): the organization a user belongs to (id, name, market), and names by id. Ordering uses it to decide whose order it is and at which prices.
+- **`IUserLookup`** (`FosolHat.Application.Common`, implemented by `Infrastructure/Identity/UserLookup.cs`): a user by phone number, and users by id (id, phone, role, active). Supply uses it to add hub agents and show their numbers.
 - **`Roles`** (`FosolHat.Application.Common`): `Roles.Buyer`, `Roles.HubAgent`, `Roles.Driver`, `Roles.Ops`, `Roles.Admin`, `Roles.OpsOrAdmin`. Use them in `[Authorize(Roles = ...)]`. A test checks they match the `UserRole` enum.
 
 ## Files
@@ -253,17 +254,19 @@ All paths are under `backend/src/`.
 
 | File | Purpose |
 |---|---|
-| `FosolHat.Domain/Identity/User.cs`, `UserRole.cs`, `OtpCode.cs`, `RefreshToken.cs`, `PhoneNumber.cs` | The business objects and rules |
+| `FosolHat.Domain/Identity/User.cs`, `UserRole.cs`, `OtpCode.cs`, `RefreshToken.cs` | The business objects and rules |
+| `FosolHat.Domain/Common/PhoneNumber.cs`, `FosolHat.Application/Common/BangladeshMobileNumberAttribute.cs` | Phone number normalizing and validation, shared with other areas |
 | `FosolHat.Domain/Identity/Secrets.cs` | Random codes and tokens; SHA-256 hashing |
 | `FosolHat.Domain/Identity/Organization.cs`, `OrganizationMember.cs`, `OrganizationType.cs`, `OrganizationRole.cs` | Buyer organizations and their members |
 | `FosolHat.Application/Identity/Dtos/OrganizationDtos.cs` | Organization shapes with validation |
 | `FosolHat.Application/Identity/Services/IOrganizationService.cs`, `OrganizationService.cs` | The buyer's own organization: create, edit, add and remove staff |
 | `FosolHat.Application/Identity/Services/IOrganizationAdminService.cs`, `OrganizationAdminService.cs` | Ops: list, view, edit, change market |
 | `FosolHat.Application/Common/IOrganizationLookup.cs`, `FosolHat.Infrastructure/Identity/OrganizationLookup.cs` | How other areas read organizations |
+| `FosolHat.Application/Common/IUserLookup.cs`, `FosolHat.Infrastructure/Identity/UserLookup.cs` | How other areas read users |
 | `FosolHat.Api/Controllers/Identity/OrganizationsController.cs`, `AdminOrganizationsController.cs` | `/organizations/*`, `/admin/organizations/*` |
 | `FosolHat.Application/Identity/IdentitySettings.cs`, `IdentityClaims.cs` | The `Identity` settings section; claim names in the token |
 | `FosolHat.Application/Identity/IdentityRuntimeSettings.cs` | The OTP settings admins can change at runtime |
-| `FosolHat.Application/Identity/Dtos/AuthDtos.cs`, `UserDtos.cs`, `BangladeshMobileNumberAttribute.cs` | API shapes with validation |
+| `FosolHat.Application/Identity/Dtos/AuthDtos.cs`, `UserDtos.cs` | API shapes with validation |
 | `FosolHat.Application/Identity/Interfaces/I*Repository.cs`, `IIdentityUnitOfWork.cs` | Interfaces the services use for the database |
 | `FosolHat.Application/Identity/Interfaces/ITokenService.cs`, `IOtpSender.cs` | Interfaces for creating tokens and sending codes |
 | `FosolHat.Application/Identity/Services/IAuthService.cs`, `AuthService.cs` | Request and verify codes, refresh, logout |

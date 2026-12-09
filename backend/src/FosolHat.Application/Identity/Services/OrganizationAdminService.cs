@@ -1,6 +1,7 @@
 using FosolHat.Application.Common;
 using FosolHat.Application.Identity.Dtos;
 using FosolHat.Application.Identity.Interfaces;
+using FosolHat.Domain.Common;
 using FosolHat.Domain.Identity;
 
 namespace FosolHat.Application.Identity.Services;

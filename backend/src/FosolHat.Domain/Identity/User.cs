@@ -22,7 +22,7 @@ public class User : Entity
         CreatedAt = now;
     }
 
-    /// <summary>Always in the format +8801XXXXXXXXX (see <see cref="Identity.PhoneNumber"/>).</summary>
+    /// <summary>Always in the format +8801XXXXXXXXX (see <see cref="Common.PhoneNumber"/>).</summary>
     public string PhoneNumber { get; private set; }
     public UserRole Role { get; private set; }
 

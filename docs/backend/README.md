@@ -77,7 +77,7 @@ Inside each layer there is **one folder per business area**. Each area owns its 
 | [Catalog](../modules/catalog.md) | Products, categories and weekly price lists | **Done (admin API, public product list, price lists)** |
 | [Cycles](../modules/cycles.md) | Weekly order cycles, cut-off times | **Done (schedules, cycles, open/lock jobs)** |
 | [Ordering](../modules/ordering.md) | Standing orders, weekly orders | **Done (weekly orders per organization, standing orders, lock at cut-off, admin demand)**; farm boxes later |
-| [Supply](../modules/supply.md) | Hubs, farmers, allocations, harvest | Not started |
+| [Supply](../modules/supply.md) | Hubs, farmers, allocations, harvest | **Started (hubs, hub agents, farmers; field endpoints)**; allocations and harvest next |
 | [Fulfillment](../modules/fulfillment.md) | Crates, shipments, deliveries | Not started |
 | [Money](../modules/money.md) | Wallets, ledger, invoices, payouts | Not started |
 | [Notifications](../modules/notifications.md) | SMS and WhatsApp messages | Not started |

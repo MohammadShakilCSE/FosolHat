@@ -1,7 +1,7 @@
 using System.ComponentModel.DataAnnotations;
-using FosolHat.Domain.Identity;
+using FosolHat.Domain.Common;
 
-namespace FosolHat.Application.Identity.Dtos;
+namespace FosolHat.Application.Common;
 
 /// <summary>
 /// Rejects text that is not a Bangladeshi mobile number (400 with a field error),

@@ -5,6 +5,7 @@ using FosolHat.Application.Cycles.Services;
 using FosolHat.Application.Identity;
 using FosolHat.Application.Identity.Services;
 using FosolHat.Application.Ordering.Services;
+using FosolHat.Application.Supply.Services;
 using FosolHat.Application.Settings.Services;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -39,6 +40,11 @@ public static class DependencyInjection
         services.AddScoped<IAdminOrderService, AdminOrderService>();
         services.AddScoped<IOrderJobService, OrderJobService>();
         services.AddScoped<IStandingOrderService, StandingOrderService>();
+
+        // Supply
+        services.AddScoped<IHubService, HubService>();
+        services.AddScoped<IFarmerService, FarmerService>();
+        services.AddScoped<IFieldService, FieldService>();
 
         // Settings
         services.AddMemoryCache();

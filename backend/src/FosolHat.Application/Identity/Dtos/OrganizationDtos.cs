@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using FosolHat.Application.Common;
 using FosolHat.Domain.Common;
 using FosolHat.Domain.Identity;
 

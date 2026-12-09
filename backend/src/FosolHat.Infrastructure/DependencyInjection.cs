@@ -4,11 +4,13 @@ using FosolHat.Application.Cycles.Interfaces;
 using FosolHat.Application.Identity;
 using FosolHat.Application.Identity.Interfaces;
 using FosolHat.Application.Ordering.Interfaces;
+using FosolHat.Application.Supply.Interfaces;
 using FosolHat.Application.Settings.Interfaces;
 using FosolHat.Infrastructure.Catalog;
 using FosolHat.Infrastructure.Cycles;
 using FosolHat.Infrastructure.Identity;
 using FosolHat.Infrastructure.Ordering;
+using FosolHat.Infrastructure.Supply;
 using FosolHat.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -76,6 +78,9 @@ public static class DependencyInjection
         // How other business areas (Ordering) read organizations.
         services.AddScoped<IOrganizationLookup, OrganizationLookup>();
 
+        // How other business areas (Supply: hub agents) read users.
+        services.AddScoped<IUserLookup, UserLookup>();
+
         var identitySection = configuration.GetSection(IdentitySettings.SectionName);
         var identitySettings = identitySection.Get<IdentitySettings>() ?? new IdentitySettings();
         ValidateIdentitySettings(identitySettings);
@@ -101,6 +106,15 @@ public static class DependencyInjection
         // Locks orders at their cycle's cut-off, every minute.
         services.AddHostedService<OrderJobsBackgroundService>();
 
+        // ---------- Supply ----------
+        services.AddDbContext<SupplyDbContext>(options => options
+            .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", SupplyDbContext.Schema))
+            .UseSnakeCaseNamingConvention());
+
+        services.AddScoped<ISupplyUnitOfWork>(provider => provider.GetRequiredService<SupplyDbContext>());
+        services.AddScoped<IHubRepository, HubRepository>();
+        services.AddScoped<IFarmerRepository, FarmerRepository>();
+
         // ---------- Settings ----------
         services.AddDbContext<SettingsDbContext>(options => options
             .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", SettingsDbContext.Schema))
@@ -121,6 +135,7 @@ public static class DependencyInjection
         await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<CyclesDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<OrderingDbContext>().Database.MigrateAsync();
+        await scope.ServiceProvider.GetRequiredService<SupplyDbContext>().Database.MigrateAsync();
     }
 
     // Without it, photo URLs would have no host, and the website (on another address) couldn't load them.
