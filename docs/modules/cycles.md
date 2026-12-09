@@ -1,6 +1,6 @@
 # Cycles module
 
-**Status:** done (schedules, cycles, automatic open and lock). Price lists come next, together with Catalog.
+**Status:** done (schedules, cycles, automatic open and lock). Weekly price lists are built, in [Catalog](catalog.md#pricelist-domaincatalogpricelistcs-and-priceitem-priceitemcs).
 
 ## What it does
 
@@ -130,7 +130,7 @@ Changed by admins through `/admin/settings` without a restart (declared in `Cycl
 ## Used by other modules
 
 - **`BangladeshTime`** (`FosolHat.Domain.Common`): converts between UTC and Dhaka time. Use it for any "local day/time" rule; never `DateTime.Now` or the server's time zone.
-- **Cycle ids and `IsAcceptingOrders(now)`**: Ordering will check these before changing an order. How Ordering reads cycles (an interface in Application/Common, or events) will be decided when Ordering is built.
+- **`ICycleLookup`** (`FosolHat.Application.Common`): how other areas read a cycle. `GetAsync(cycleId)` returns a `CycleInfo` (id, schedule name, open date, cut-off, `IsOpen`) with `IsAcceptingOrders(now)`, or null. Cycles implements it in `FosolHat.Infrastructure/Cycles/CycleLookup.cs`. Catalog's price lists use it today; Ordering will use it to refuse order changes after the cut-off.
 
 ## Files
 
@@ -149,6 +149,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Infrastructure/Cycles/CyclesDbContext.cs` | EF Core context for schema `cycles`; also the unit of work |
 | `FosolHat.Infrastructure/Cycles/*Repository.cs`, `*Configuration.cs` | The EF Core queries; tables, indexes, version |
 | `FosolHat.Infrastructure/Cycles/CycleJobsBackgroundService.cs` | Runs the jobs every minute |
+| `FosolHat.Infrastructure/Cycles/CycleLookup.cs` | Answers other areas' questions about a cycle (`ICycleLookup`) |
 | `FosolHat.Api/Controllers/Cycles/CyclesController.cs` | `/cycles/current` |
 | `FosolHat.Api/Controllers/Cycles/AdminCycleSchedulesController.cs`, `AdminCyclesController.cs` | `/admin/cycle-schedules/*`, `/admin/cycles/*` |
 
@@ -156,7 +157,6 @@ Tests: `backend/tests/FosolHat.Domain.Tests/Cycles/` (`CycleScheduleTests`, `Cyc
 
 ## What's next
 
-- **Weekly price lists** (with Catalog): one published price list per cycle and market.
 - **Ordering** uses `cutoff_at` to refuse changes after the cut-off.
 - **Events** (cycle opened, cycle locked) through the outbox, once it exists, so Notifications can remind buyers before the cut-off.
 - **Hangfire** may replace the every-minute background service when there are more jobs (dashboard, retries).

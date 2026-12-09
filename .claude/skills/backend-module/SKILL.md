@@ -63,7 +63,7 @@ The architecture tests (`tests/FosolHat.ArchitectureTests/LayerArchitectureTests
 2. **Application references only Domain.** Services depend on repository and unit-of-work interfaces, never on the DbContext or EF Core. That's the "D" in SOLID, and it's why services can be unit-tested with fakes.
 3. **EF Core lives only in Infrastructure.** Repository implementations and the DbContext are the only classes that write queries.
 4. **Controllers depend on service interfaces** (`IProductService`). They never touch repositories, Infrastructure or EF Core.
-5. **A business area never uses another area's folder** (`Application/Ordering` never uses `Application/Money`, nor its tables). What every area shares lives in the `Common` folders. If two areas need to talk and the mechanism doesn't exist yet (events, outbox), stop and ask the user instead of working around it.
+5. **A business area never uses another area's folder** (`Application/Ordering` never uses `Application/Money`, nor its tables). What every area shares lives in the `Common` folders. To **read** another area's data, the owning area offers a small read-only interface in `Application/Common` returning a plain record (not an entity), implemented in the owning area's Infrastructure folder: see `ICycleLookup` / `CycleInfo` and `Infrastructure/Cycles/CycleLookup.cs`. To **write** to or react to another area you need events (outbox), which don't exist yet: stop and ask the user instead of working around it.
 6. **Controllers return DTOs, never entities**, so the database can change without breaking the website.
 
 **Repositories: specific, not generic.**

@@ -74,8 +74,8 @@ Inside each layer there is **one folder per business area**. Each area owns its 
 | Business area | What it covers | Status |
 |---|---|---|
 | [Identity](../modules/identity.md) | Login (phone + OTP), users, organizations, roles | **Done (login, tokens, roles, admin users)**; organizations next |
-| [Catalog](../modules/catalog.md) | Products and categories | **Done (admin API, public product list)** |
-| [Cycles](../modules/cycles.md) | Weekly order cycles, cut-off times | **Done (schedules, cycles, open/lock jobs)**; price lists next |
+| [Catalog](../modules/catalog.md) | Products, categories and weekly price lists | **Done (admin API, public product list, price lists)** |
+| [Cycles](../modules/cycles.md) | Weekly order cycles, cut-off times | **Done (schedules, cycles, open/lock jobs)** |
 | [Ordering](../modules/ordering.md) | Standing orders, weekly orders | Not started |
 | [Supply](../modules/supply.md) | Hubs, farmers, allocations, harvest | Not started |
 | [Fulfillment](../modules/fulfillment.md) | Crates, shipments, deliveries | Not started |
@@ -85,6 +85,8 @@ Inside each layer there is **one folder per business area**. Each area owns its 
 | [Settings](../modules/settings.md) | Runtime settings admins change without a restart (feature switches, limits) | **Done** |
 
 **Why separate business areas?** Think of them as departments. Accounts (Money) doesn't open the Orders department's filing cabinet; it asks, or gets a message. In code, that means **an area's folder never uses another area's folder or tables**. Things every area shares live in the `Common` folders (`Domain/Common`: `Entity`, `BusinessRuleException`; `Application/Common`: `Roles`, `ICurrentUser`, the other exceptions, runtime settings).
+
+**When one area needs to read another's data** (Catalog's price lists need to know whether a cycle is still open), the owning area offers a small read-only interface in `Application/Common` that returns a plain record, and implements it in its own Infrastructure folder. Example: `ICycleLookup` → `CycleInfo`, implemented by `Infrastructure/Cycles/CycleLookup.cs`. The reading area only sees the interface. Writes to another area go through events (outbox) later, never through such an interface.
 
 **Files in `backend/`:**
 

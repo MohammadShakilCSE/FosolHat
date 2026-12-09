@@ -1,4 +1,5 @@
 using FosolHat.Application.Catalog.Interfaces;
+using FosolHat.Application.Common;
 using FosolHat.Application.Cycles.Interfaces;
 using FosolHat.Application.Identity;
 using FosolHat.Application.Identity.Interfaces;
@@ -33,6 +34,7 @@ public static class DependencyInjection
         services.AddScoped<ICatalogUnitOfWork>(provider => provider.GetRequiredService<CatalogDbContext>());
         services.AddScoped<ICategoryRepository, CategoryRepository>();
         services.AddScoped<IProductRepository, ProductRepository>();
+        services.AddScoped<IPriceListRepository, PriceListRepository>();
 
         var productImageSection = configuration.GetSection(ProductImageSettings.SectionName);
         ValidateProductImageSettings(productImageSection.Get<ProductImageSettings>() ?? new ProductImageSettings());
@@ -47,6 +49,9 @@ public static class DependencyInjection
         services.AddScoped<ICyclesUnitOfWork>(provider => provider.GetRequiredService<CyclesDbContext>());
         services.AddScoped<ICycleScheduleRepository, CycleScheduleRepository>();
         services.AddScoped<ICycleRepository, CycleRepository>();
+
+        // How other business areas (Catalog's price lists) read cycles.
+        services.AddScoped<ICycleLookup, CycleLookup>();
 
         // Opens and locks cycles every minute (see the switches in CyclesRuntimeSettings).
         services.AddHostedService<CycleJobsBackgroundService>();

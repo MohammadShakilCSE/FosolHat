@@ -132,7 +132,7 @@ Each layer registers its classes in one file: `Application/DependencyInjection.c
 - Errors are exceptions: `BusinessRuleException` (409, Domain) and `NotFoundException` (404), `ForbiddenException` (403), `BadRequestException` (400), `UnauthorizedException` (401), `TooManyRequestsException` (429) from Application. Anything else is a 500.
 - External providers (bKash, Nagad, SSLCommerz, SMS, WhatsApp, maps, storage) each get an interface in Application and an implementation in Infrastructure, so tests can use fakes.
 - Time comes from the injected .NET `TimeProvider`, never `DateTime.Now`. All schedule logic uses `Asia/Dhaka`.
-- Cross-area writes go through events (outbox), never another area's `DbContext`.
+- Cross-area reads go through a small read-only interface in `Application/Common` returning a plain record, implemented by the owning area in Infrastructure (e.g. `ICycleLookup`). Cross-area writes go through events (outbox), never another area's `DbContext`.
 The `backend-module` skill in `.claude/skills/` has step-by-step instructions and complete example code.
 
 **Local development:** `docker compose up -d` starts PostgreSQL on port 5433 (5432 is often taken by a locally installed PostgreSQL). Run the API with the `http` launch profile. In Development it applies migrations on startup and serves interactive API docs at http://localhost:5080/scalar.
