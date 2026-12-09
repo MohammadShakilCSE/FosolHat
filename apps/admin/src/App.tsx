@@ -5,7 +5,9 @@ import { AdminLayout } from "./layout/AdminLayout";
 import { CategoriesPage } from "./pages/categories/CategoriesPage";
 import { CycleSchedulesPage } from "./pages/cycles/CycleSchedulesPage";
 import { CyclesPage } from "./pages/cycles/CyclesPage";
+import { FarmersPage } from "./pages/farmers/FarmersPage";
 import { HomePage } from "./pages/HomePage";
+import { HubsPage } from "./pages/hubs/HubsPage";
 import { OrdersPage } from "./pages/orders/OrdersPage";
 import { OrganizationsPage } from "./pages/organizations/OrganizationsPage";
 import { PriceListsPage } from "./pages/price-lists/PriceListsPage";
@@ -33,6 +35,8 @@ export function AppRoutes() {
           <Route path="price-lists" element={<PriceListsPage />} />
           <Route path="orders" element={<OrdersPage />} />
           <Route path="organizations" element={<OrganizationsPage />} />
+          <Route path="hubs" element={<HubsPage />} />
+          <Route path="farmers" element={<FarmersPage />} />
           <Route path="cycles" element={<CyclesPage />} />
           <Route path="cycle-schedules" element={<CycleSchedulesPage />} />
           <Route path="users" element={<UsersPage />} />

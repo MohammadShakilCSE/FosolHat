@@ -17,7 +17,7 @@ public class LayerArchitectureTests
     private static readonly Assembly Api = Assembly.Load("FosolHat.Api");
 
     // Business areas. Each has a folder in Domain, Application and Infrastructure (and in Api/Controllers).
-    private static readonly string[] ModuleNames = ["Identity", "Catalog", "Settings", "Cycles", "Ordering"];
+    private static readonly string[] ModuleNames = ["Identity", "Catalog", "Settings", "Cycles", "Ordering", "Supply"];
 
     public static TheoryData<string> Modules => new(ModuleNames);
 
@@ -66,7 +66,7 @@ public class LayerArchitectureTests
             .That().ResideInNamespace("FosolHat.Api.Controllers")
             .ShouldNot().HaveDependencyOnAny(
                 "FosolHat.Infrastructure", "FosolHat.Application.Catalog.Interfaces", "FosolHat.Application.Identity.Interfaces",
-                "FosolHat.Application.Settings.Interfaces", "FosolHat.Application.Ordering.Interfaces",
+                "FosolHat.Application.Settings.Interfaces", "FosolHat.Application.Ordering.Interfaces", "FosolHat.Application.Supply.Interfaces",
                 "Microsoft.EntityFrameworkCore", "Npgsql")
             .GetResult();
 

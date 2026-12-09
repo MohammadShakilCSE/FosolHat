@@ -1,4 +1,4 @@
-namespace FosolHat.Domain.Identity;
+namespace FosolHat.Domain.Common;
 
 /// <summary>
 /// Bangladeshi mobile numbers. Users type them in many ways; we always store one format: +8801XXXXXXXXX.

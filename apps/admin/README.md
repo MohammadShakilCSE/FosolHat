@@ -49,8 +49,10 @@ src/
     ├── orders/           OrdersPage (pick a cycle: total ordered per product, and every order;
     │                     "Standing" marks orders filled in from a standing order;
     │                     open a row to see its products in OrderLines)
-    └── organizations/    OrganizationsPage (search), OrganizationDrawer (details, members, market switch),
-                          OrganizationFormModal (correct the details)
+    ├── organizations/    OrganizationsPage (search), OrganizationDrawer (details, members, market switch),
+    │                     OrganizationFormModal (correct the details)
+    ├── hubs/             HubsPage, HubDrawer (details, open/close, add or remove hub agents), HubFormModal
+    └── farmers/          FarmersPage (hub filter in the address ?hubId=, search, show inactive), FarmerFormModal
 ```
 
 ## How a page works
