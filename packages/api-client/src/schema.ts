@@ -301,6 +301,560 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists orders without their lines, newest first, at most 500. */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Only this cycle's orders. Leave empty for all. */
+                    cycleId?: string;
+                    /** @description Only orders in this status. Leave empty for all. */
+                    status?: components["schemas"]["OrderStatus"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AdminOrderSummaryDto"][];
+                        "application/json": components["schemas"]["AdminOrderSummaryDto"][];
+                        "text/json": components["schemas"]["AdminOrderSummaryDto"][];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orders/{orderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gets one order with its lines. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orderId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrderDto"];
+                        "application/json": components["schemas"]["OrderDto"];
+                        "text/json": components["schemas"]["OrderDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `order.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orders/demand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * How much of each product buyers ordered in the cycle (draft and locked orders; cancelled ones are left out),
+         *     largest amount first. Before the cut-off the numbers can still change.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The cycle (week). */
+                    cycleId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProductDemandDto"][];
+                        "application/json": components["schemas"]["ProductDemandDto"][];
+                        "text/json": components["schemas"]["ProductDemandDto"][];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's orders, newest first (at most 100). */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Only this cycle's order (a list of zero or one). Leave empty for all. */
+                    cycleId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrderDto"][];
+                        "application/json": components["schemas"]["OrderDto"][];
+                        "text/json": components["schemas"]["OrderDto"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/{orderId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of the caller's orders, with its lines. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orderId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrderDto"];
+                        "application/json": components["schemas"]["OrderDto"];
+                        "text/json": components["schemas"]["OrderDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `order.not_yours`. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `order.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/cycles/{cycleId}/lines/{productId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Sets how much of a product the caller orders in this cycle; 0 takes it out. Creates the caller's order for the cycle
+         *     on the first call. The price is this week's published Dhaka price. On a cancelled order this starts a new, empty draft with only this product.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    cycleId: string;
+                    productId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetOrderLineRequest"];
+                    "text/json": components["schemas"]["SetOrderLineRequest"];
+                    "application/*+json": components["schemas"]["SetOrderLineRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrderDto"];
+                        "application/json": components["schemas"]["OrderDto"];
+                        "text/json": components["schemas"]["OrderDto"];
+                    };
+                };
+                /** @description Validation failed (quantity below 0 or above 10 000). */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `cycle.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /**
+                 * @description `order.cutoff_passed`, `order.locked`, `order_line.not_for_sale` (not on this week's price list),
+                 *     `order_line.invalid_quantity` (more than 3 decimals), `order_line.whole_units_only`, or `request.conflict`.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/{orderId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancels one of the caller's orders. Setting a line again before the cut-off starts a new, empty draft. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orderId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrderDto"];
+                        "application/json": components["schemas"]["OrderDto"];
+                        "text/json": components["schemas"]["OrderDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `order.not_yours`. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `order.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `order.cutoff_passed`, `order.locked` or `request.conflict`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/users": {
         parameters: {
             query?: never;
@@ -3205,6 +3759,43 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description One order in the admin list, without its lines. */
+        AdminOrderSummaryDto: {
+            /**
+             * Format: uuid
+             * @description Order id.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The cycle (week) it is for.
+             */
+            cycleId: string;
+            /**
+             * Format: uuid
+             * @description The buyer user who placed it.
+             */
+            buyerUserId: string;
+            /** @description The buyer's phone number, or null if the user no longer exists. */
+            buyerPhoneNumber: null | string;
+            /** @description Draft, Locked or Cancelled. */
+            status: components["schemas"]["OrderStatus"];
+            /**
+             * Format: int32
+             * @description How many products are in it.
+             */
+            lineCount: number;
+            /**
+             * Format: double
+             * @description What the buyer pays (BDT).
+             */
+            total: number;
+            /**
+             * Format: date-time
+             * @description When it last changed (UTC).
+             */
+            updatedAt: string;
+        };
         /**
          * @description Returned after login and after refresh.
          *     Send the access token as "Authorization: Bearer &lt;token&gt;". When it expires, call /auth/refresh with the refresh token.
@@ -3404,6 +3995,87 @@ export interface components {
          * @enum {unknown}
          */
         Market: "Dhaka" | "HubLocal";
+        /** @description A buyer's order for one cycle, with its lines. */
+        OrderDto: {
+            /**
+             * Format: uuid
+             * @description Order id.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The cycle (week) it is for.
+             */
+            cycleId: string;
+            /** @description Draft (can still change), Locked (final) or Cancelled. */
+            status: components["schemas"]["OrderStatus"];
+            /**
+             * Format: date-time
+             * @description Last moment the order can change (UTC).
+             */
+            cutoffAt: string;
+            /**
+             * Format: double
+             * @description What the buyer pays (BDT), paid on delivery.
+             */
+            total: number;
+            /** @description The products ordered, by English name. */
+            lines: components["schemas"]["OrderLineDto"][];
+            /**
+             * Format: date-time
+             * @description When it was created (UTC).
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When it last changed (UTC).
+             */
+            updatedAt: string;
+            /**
+             * Format: date-time
+             * @description When it was locked (UTC), or null.
+             */
+            lockedAt: null | string;
+            /**
+             * Format: date-time
+             * @description When it was cancelled (UTC), or null.
+             */
+            cancelledAt: null | string;
+        };
+        /** @description One product in an order. */
+        OrderLineDto: {
+            /**
+             * Format: uuid
+             * @description Product id.
+             */
+            productId: string;
+            /** @description Name in Bangla, as it was when ordered. */
+            productNameBn: string;
+            /** @description Name in English, as it was when ordered. */
+            productNameEn: string;
+            /** @description "Kg", "Piece" or "Dozen". */
+            unit: string;
+            /**
+             * Format: double
+             * @description How many units.
+             */
+            quantity: number;
+            /**
+             * Format: double
+             * @description Price per unit (BDT) from the cycle's published price list.
+             */
+            unitPrice: number;
+            /**
+             * Format: double
+             * @description Quantity × unit price (BDT).
+             */
+            lineTotal: number;
+        };
+        /**
+         * @description Where an order is in its life.
+         * @enum {unknown}
+         */
+        OrderStatus: "Draft" | "Locked" | "Cancelled";
         /** @description Answer to a code request. */
         OtpRequestedDto: {
             /**
@@ -3525,6 +4197,35 @@ export interface components {
             detail?: null | string;
             instance?: null | string;
         };
+        /** @description How much of one product all buyers have ordered in a cycle (cancelled orders not counted). */
+        ProductDemandDto: {
+            /**
+             * Format: uuid
+             * @description Product id.
+             */
+            productId: string;
+            /** @description Name in Bangla. */
+            productNameBn: string;
+            /** @description Name in English. */
+            productNameEn: string;
+            /** @description "Kg", "Piece" or "Dozen". */
+            unit: string;
+            /**
+             * Format: double
+             * @description Units ordered in total.
+             */
+            totalQuantity: number;
+            /**
+             * Format: int32
+             * @description How many orders contain the product.
+             */
+            orderCount: number;
+            /**
+             * Format: double
+             * @description What buyers pay for it in total (BDT).
+             */
+            totalAmount: number;
+        };
         /** @description A product as returned by the API. */
         ProductDto: {
             /**
@@ -3611,6 +4312,14 @@ export interface components {
             categoryId: string;
             /** @description Kg, Piece or Dozen. */
             unit: components["schemas"]["ProductUnit"];
+        };
+        /** @description How much of a product the buyer wants. 0 takes the product out of the order. */
+        SetOrderLineRequest: {
+            /**
+             * Format: double
+             * @description Units to order: 0 to 10 000, up to 3 decimals for Kg, whole numbers for pieces and dozens.
+             */
+            quantity: number;
         };
         /** @description Body for setting one product's prices in a draft price list. */
         SetPriceItemRequest: {

@@ -3,10 +3,12 @@ using FosolHat.Application.Common;
 using FosolHat.Application.Cycles.Interfaces;
 using FosolHat.Application.Identity;
 using FosolHat.Application.Identity.Interfaces;
+using FosolHat.Application.Ordering.Interfaces;
 using FosolHat.Application.Settings.Interfaces;
 using FosolHat.Infrastructure.Catalog;
 using FosolHat.Infrastructure.Cycles;
 using FosolHat.Infrastructure.Identity;
+using FosolHat.Infrastructure.Ordering;
 using FosolHat.Infrastructure.Settings;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -36,6 +38,9 @@ public static class DependencyInjection
         services.AddScoped<IProductRepository, ProductRepository>();
         services.AddScoped<IPriceListRepository, PriceListRepository>();
 
+        // How other business areas (Ordering) read products and prices.
+        services.AddScoped<ICatalogLookup, CatalogLookup>();
+
         var productImageSection = configuration.GetSection(ProductImageSettings.SectionName);
         ValidateProductImageSettings(productImageSection.Get<ProductImageSettings>() ?? new ProductImageSettings());
         services.Configure<ProductImageSettings>(productImageSection);
@@ -50,7 +55,7 @@ public static class DependencyInjection
         services.AddScoped<ICycleScheduleRepository, CycleScheduleRepository>();
         services.AddScoped<ICycleRepository, CycleRepository>();
 
-        // How other business areas (Catalog's price lists) read cycles.
+        // How other business areas (Catalog's price lists, Ordering) read cycles.
         services.AddScoped<ICycleLookup, CycleLookup>();
 
         // Opens and locks cycles every minute (see the switches in CyclesRuntimeSettings).
@@ -66,6 +71,9 @@ public static class DependencyInjection
         services.AddScoped<IOtpCodeRepository, OtpCodeRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
 
+        // How other business areas (Ordering's admin list) read users.
+        services.AddScoped<IUserLookup, UserLookup>();
+
         var identitySection = configuration.GetSection(IdentitySettings.SectionName);
         var identitySettings = identitySection.Get<IdentitySettings>() ?? new IdentitySettings();
         ValidateIdentitySettings(identitySettings);
@@ -78,6 +86,17 @@ public static class DependencyInjection
         {
             services.AddSingleton<IOtpSender, LogOtpSender>();
         }
+
+        // ---------- Ordering ----------
+        services.AddDbContext<OrderingDbContext>(options => options
+            .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", OrderingDbContext.Schema))
+            .UseSnakeCaseNamingConvention());
+
+        services.AddScoped<IOrderingUnitOfWork>(provider => provider.GetRequiredService<OrderingDbContext>());
+        services.AddScoped<IOrderRepository, OrderRepository>();
+
+        // Locks orders at their cycle's cut-off, every minute.
+        services.AddHostedService<OrderJobsBackgroundService>();
 
         // ---------- Settings ----------
         services.AddDbContext<SettingsDbContext>(options => options
@@ -98,6 +117,7 @@ public static class DependencyInjection
         await scope.ServiceProvider.GetRequiredService<IdentityDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<CatalogDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<CyclesDbContext>().Database.MigrateAsync();
+        await scope.ServiceProvider.GetRequiredService<OrderingDbContext>().Database.MigrateAsync();
     }
 
     // Without it, photo URLs would have no host, and the website (on another address) couldn't load them.

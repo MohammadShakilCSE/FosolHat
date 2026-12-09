@@ -5,7 +5,9 @@ import { Container } from "@/components/Container";
 import { logOut } from "@/auth/actions";
 import { ACCESS_TOKEN_COOKIE } from "@/auth/cookies";
 import { redirect } from "@/i18n/navigation";
+import { Link } from "@/i18n/navigation";
 import { apiClient, bearer } from "@/lib/api";
+import { takaFormat } from "@/lib/money";
 
 export default async function AccountPage({ params }: PageProps<"/[locale]/account">) {
   const { locale } = await params;
@@ -56,7 +58,7 @@ async function AccountDetails({ locale }: { locale: string }) {
         )}
       </dl>
 
-      <p className="rounded-lg border border-primary-light bg-primary-light p-5 text-primary-dark">{t("ordersSoon")}</p>
+      <MyOrders accessToken={accessToken} />
 
       {/* A form calling a server action: works even before the page's JavaScript has loaded. */}
       <form action={logOut.bind(null, locale)}>
@@ -68,6 +70,48 @@ async function AccountDetails({ locale }: { locale: string }) {
         </button>
       </form>
     </div>
+  );
+}
+
+/** The buyer's latest orders, and a button to this week's order page. Team accounts (Ops, Admin) can't order: nothing shown. */
+async function MyOrders({ accessToken }: { accessToken: string }) {
+  const t = await getTranslations("Order");
+  const format = await getFormatter();
+
+  const { data: orders } = await apiClient.GET("/orders", { headers: bearer(accessToken) });
+  if (orders === undefined) {
+    return null;
+  }
+
+  return (
+    <section className="space-y-3 rounded-lg border border-border bg-surface p-6 shadow-sm">
+      <h2 className="text-lg font-bold">{t("myOrders")}</h2>
+
+      {orders.length === 0 ? (
+        <p className="text-text-secondary">{t("noOrders")}</p>
+      ) : (
+        <ul className="divide-y divide-border-light">
+          {orders.slice(0, 5).map((order) => (
+            <li key={order.id} className="flex items-center justify-between gap-4 py-2.5">
+              <div>
+                <p className="font-medium">
+                  {t("orderFor", { cutoff: format.dateTime(new Date(order.cutoffAt), { day: "numeric", month: "long" }) })}
+                </p>
+                <p className="text-sm text-text-secondary">{t(`status.${order.status}`)}</p>
+              </div>
+              <span className="font-semibold">{format.number(order.total, takaFormat(order.total))}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <Link
+        href="/order"
+        className="block w-full rounded-md bg-primary px-4 py-3 text-center font-semibold text-text-on-primary transition-colors duration-200 hover:bg-primary-hover"
+      >
+        {t("orderThisWeek")}
+      </Link>
+    </section>
   );
 }
 

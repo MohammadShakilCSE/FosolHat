@@ -44,8 +44,10 @@ src/
 └── pages/                one folder per area; a page lists, a *FormModal creates and edits
     ├── HomePage.tsx      cycles taking orders now, with the time left to the cut-off
     ├── categories/  products/  cycles/  settings/  users/
-    └── price-lists/      PriceListsPage (pick cycle + market), CreatePriceListCard (new draft, by default
-                          a copy of last week's), PriceListEditor (type prices per product, save, publish)
+    ├── price-lists/      PriceListsPage (pick cycle + market), CreatePriceListCard (new draft, by default
+    │                     a copy of last week's), PriceListEditor (type prices per product, save, publish)
+    └── orders/           OrdersPage (pick a cycle: total ordered per product, and every order;
+                          open a row to see its products in OrderLines)
 ```
 
 ## How a page works

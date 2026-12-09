@@ -224,6 +224,6 @@ Tests: `backend/tests/FosolHat.Domain.Tests/Catalog/` (`ProductTests`, `PriceLis
 ## What's next
 
 - **The market per buyer:** the buyer website shows Dhaka prices to everyone (`apps/web/src/components/home/ProduceList.tsx`); HubLocal buyers need their organization's address first (Identity).
-- **Ordering** reads the published buyer price per product and copies it into the order line at lock.
+- **Ordering** reads the published Dhaka buyer prices through `ICatalogLookup` (`Infrastructure/Catalog/CatalogLookup.cs`) and copies each price into the order line. See [Ordering](ordering.md).
 - **Supply and Money** read the farmer price and grade A premium for allocations and payouts.
 - **Photos in object storage** (S3, R2, …) for production with more than one server: a second `IProductImageStorage` implementation; nothing else changes. Resizing photos on upload would also make the website faster.

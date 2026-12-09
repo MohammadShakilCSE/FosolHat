@@ -1,6 +1,6 @@
 # Buyer website
 
-The public Fosol Hat website for buyers, in **English** (`/`) and **Bangla** (`/bn`). The home page is a landing page: our purpose, what we do for farmers, businesses and families, how a week works, our promises, this week's ordering windows (cycles) with a countdown to the cut-off, and the list of produce with this week's prices. Buyers can log in with their phone number and see their account. Ordering comes next.
+The public Fosol Hat website for buyers, in **English** (`/`) and **Bangla** (`/bn`). The home page is a landing page: our purpose, what we do for farmers, businesses and families, how a week works, our promises, this week's ordering windows (cycles) with a countdown to the cut-off, and the list of produce with this week's prices. Buyers can log in with their phone number, order for this week on `/order` (until the cut-off), and see their latest orders on their account page.
 
 Stack: [Next.js 16](https://nextjs.org) (App Router, Cache Components), [next-intl](https://next-intl.dev) for the two languages, [Tailwind CSS 4](https://tailwindcss.com) for styling. API calls go through the typed client in [`packages/api-client`](../../packages/api-client/README.md).
 
@@ -42,20 +42,24 @@ src/
 │       ├── layout.tsx      <html>, fonts, header and footer
 │       ├── page.tsx        the landing page: puts the sections from components/home/ in order
 │       ├── login/          phone → SMS code → logged in
-│       ├── account/        the logged-in buyer's details, "Log out"
+│       ├── account/        the logged-in buyer's details, their latest orders, "Log out"
+│       ├── order/          this week's order: OrderForm (products + summary), QuantityControl (Add, −, +)
 │       ├── produce/        every product with this week's price, grouped by category (the home page shows the first 8)
 │       ├── not-found.tsx   404 page
 │       └── [...rest]/      sends unknown addresses to the 404 page
 ├── components/             Header (+ NavLink, MobileMenu), Footer, Container, LanguageSwitch, Notice, icons
 │   └── home/               one file per landing page section: Hero, Purpose, WhatWeDo, HowItWorks,
 │                           StatsBand, CurrentCycles (live), Promises, ProduceList (live), CallToAction
+├── orders/
+│   └── actions.ts          server actions: setOrderLine, cancelOrder
 ├── auth/
 │   ├── actions.ts          server actions: requestCode, logIn, logOut
 │   ├── cookies.ts          the two login cookies and how they are saved
 │   └── refresh.ts          renews tokens, at most once per refresh token
 └── lib/
     ├── api.ts              the API client (server only) and bearer(token)
-    └── dates.ts            parseDateOnly for "2026-12-15"-style dates
+    ├── dates.ts            parseDateOnly for "2026-12-15"-style dates
+    └── money.ts            takaFormat: "৳60" / "৬০৳" for format.number
 ```
 
 ## Languages
@@ -81,6 +85,17 @@ Next.js 16 with **Cache Components** builds as much of each page as it can ahead
 The cycles and produce list are loaded fresh on every visit, so changes in the admin app show up immediately.
 
 **Prices** (`components/home/ProduceList.tsx`): the produce list asks for `/cycles/current`, takes the cycle with the earliest cut-off, and loads `/catalog?cycleId=…&market=Dhaka`. Only products on that cycle's **published** price list are shown, each with its buyer price (`৳60 / kg`, `৬০৳ / কেজি` in Bangla). Between cycles, or before the week's price list is published, every active product is shown without a price, with a short note. Every buyer sees **Dhaka** prices for now; the market will come from the buyer's organization once that exists.
+
+## Ordering
+
+`/order` (login needed) shows this week's products and prices, the same as the produce list: the cycle with the earliest cut-off, Dhaka prices. Next to them (below on phones) is the buyer's order.
+
+- **Add** orders 1 unit. **−** and **+** change it by half a kilo, or by 1 piece or dozen. A typed amount is saved on Enter or when leaving the box. 0 takes the product out.
+- Every change is saved straight away by a server action (`orders/actions.ts`), and the page shows the order exactly as the API returns it. While a change is being saved, all buttons are disabled. This avoids two changes racing each other.
+- The order can change until the cut-off. After that the API refuses changes (`order.cutoff_passed`, shown from `messages`, `Errors`), and once the lock job has run the order is shown as final.
+- **Cancel order** cancels the whole order. Adding a product afterwards starts a new, empty order.
+- Payment is on delivery for now, and the page says so.
+- Team accounts (Ops, Admin) can't order: the page says so instead of showing the products.
 
 ## Login
 
