@@ -2,6 +2,7 @@ using FosolHat.Application.Common;
 using FosolHat.Application.Supply.Dtos;
 using FosolHat.Application.Supply.Interfaces;
 using FosolHat.Application.Supply.Services;
+using FosolHat.Domain.Common;
 using FosolHat.Domain.Supply;
 using NSubstitute;
 using Xunit;
@@ -12,6 +13,8 @@ public class FieldServiceTests
 {
     private readonly IHubRepository _hubRepository = Substitute.For<IHubRepository>();
     private readonly IFarmerRepository _farmerRepository = Substitute.For<IFarmerRepository>();
+    private readonly IAllocationRepository _allocationRepository = Substitute.For<IAllocationRepository>();
+    private readonly ICycleLookup _cycleLookup = Substitute.For<ICycleLookup>();
     private readonly IUserLookup _userLookup = Substitute.For<IUserLookup>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ISupplyUnitOfWork _unitOfWork = Substitute.For<ISupplyUnitOfWork>();
@@ -29,7 +32,12 @@ public class FieldServiceTests
         _hub.AddAgent(_agentId, _timeProvider.Now);
         _hubRepository.GetForAgentAsync(_agentId, Arg.Any<CancellationToken>()).Returns(_hub);
 
-        _service = new FieldService(_hubRepository, _farmerRepository, _userLookup, _currentUser, _unitOfWork, _timeProvider);
+        _hubRepository.ListAsync(Arg.Any<CancellationToken>()).Returns([_hub]);
+        _farmerRepository.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
+
+        var dtoBuilder = new AllocationDtoBuilder(_farmerRepository, _hubRepository, _cycleLookup);
+        _service = new FieldService(
+            _hubRepository, _farmerRepository, _allocationRepository, dtoBuilder, _userLookup, _currentUser, _unitOfWork, _timeProvider);
     }
 
     [Fact]
@@ -74,5 +82,82 @@ public class FieldServiceTests
         var result = await _service.GetMyFarmersAsync("kar", CancellationToken.None);
 
         Assert.Equal("Savar hub", Assert.Single(result).HubName);
+    }
+
+    private Allocation AllocationAt(Guid hubId)
+    {
+        var product = new AllocationProduct(Guid.NewGuid(), "টমেটো", "Tomato", "Kg", 40, 10);
+        var allocation = new Allocation(Guid.NewGuid(), hubId, Guid.NewGuid(), product, 100, Guid.NewGuid(), _timeProvider.Now);
+        _allocationRepository.GetByIdAsync(allocation.Id, Arg.Any<CancellationToken>()).Returns(allocation);
+        return allocation;
+    }
+
+    [Fact]
+    public async Task LogHarvest_adds_the_weighing_and_saves()
+    {
+        var allocation = AllocationAt(_hub.Id);
+
+        var result = await _service.LogHarvestAsync(
+            allocation.Id, new LogHarvestRequest(Guid.NewGuid(), 60, HarvestGrade.A, null, "  "), CancellationToken.None);
+
+        Assert.Equal(60, result.HarvestedGradeA);
+        Assert.Equal(60 * 44, result.FarmerAmount);
+        Assert.Null(Assert.Single(allocation.HarvestLogs).Note);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task LogHarvest_refuses_another_hubs_allocation()
+    {
+        var allocation = AllocationAt(Guid.NewGuid());
+
+        var exception = await Assert.ThrowsAsync<ForbiddenException>(() => _service.LogHarvestAsync(
+            allocation.Id, new LogHarvestRequest(Guid.NewGuid(), 60, HarvestGrade.A, null, null), CancellationToken.None));
+
+        Assert.Equal("allocation.not_in_your_hub", exception.Code);
+    }
+
+    [Fact]
+    public async Task LogHarvest_refuses_a_log_id_used_by_another_allocation()
+    {
+        var allocation = AllocationAt(_hub.Id);
+        var logId = Guid.NewGuid();
+        _allocationRepository.FindAllocationIdOfHarvestLogAsync(logId, Arg.Any<CancellationToken>()).Returns(Guid.NewGuid());
+
+        var exception = await Assert.ThrowsAsync<BusinessRuleException>(() => _service.LogHarvestAsync(
+            allocation.Id, new LogHarvestRequest(logId, 60, HarvestGrade.A, null, null), CancellationToken.None));
+
+        Assert.Equal("harvest_log.id_taken", exception.Code);
+    }
+
+    [Fact]
+    public async Task LogHarvest_needs_an_id()
+    {
+        var allocation = AllocationAt(_hub.Id);
+
+        var exception = await Assert.ThrowsAsync<BadRequestException>(() => _service.LogHarvestAsync(
+            allocation.Id, new LogHarvestRequest(Guid.Empty, 60, HarvestGrade.A, null, null), CancellationToken.None));
+
+        Assert.Equal("harvest_log.id_required", exception.Code);
+    }
+
+    [Fact]
+    public async Task GetMyAllocations_without_a_cycle_uses_the_latest_planned_week()
+    {
+        var allocation = AllocationAt(_hub.Id);
+        _allocationRepository.FindLatestCycleIdAsync(_hub.Id, Arg.Any<CancellationToken>()).Returns(allocation.CycleId);
+        _allocationRepository.ListAsync(allocation.CycleId, _hub.Id, Arg.Any<CancellationToken>()).Returns([allocation]);
+
+        var result = await _service.GetMyAllocationsAsync(null, CancellationToken.None);
+
+        Assert.Equal(allocation.Id, Assert.Single(result).Id);
+    }
+
+    [Fact]
+    public async Task GetMyAllocations_with_nothing_planned_is_empty()
+    {
+        var result = await _service.GetMyAllocationsAsync(null, CancellationToken.None);
+
+        Assert.Empty(result);
     }
 }

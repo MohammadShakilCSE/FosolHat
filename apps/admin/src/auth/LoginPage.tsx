@@ -5,7 +5,7 @@ import { fetchClient } from "../api";
 import { getErrorMessage } from "../common/errors";
 import { Brand } from "../layout/Brand";
 import { colors, fonts } from "../theme";
-import { isTeamMember, saveSession, useSession } from "./session";
+import { isHubAgent, isTeamMember, saveSession, useSession } from "./session";
 
 interface PhoneForm {
   phoneNumber: string;
@@ -30,6 +30,9 @@ export function LoginPage() {
 
   if (isTeamMember(session)) {
     return <Navigate to="/admin" replace />;
+  }
+  if (isHubAgent(session)) {
+    return <Navigate to="/field" replace />;
   }
 
   async function requestCode(values: PhoneForm) {
@@ -62,7 +65,7 @@ export function LoginPage() {
       return;
     }
 
-    if (data.user.role !== "Admin" && data.user.role !== "Ops") {
+    if (!isTeamMember(data) && !isHubAgent(data)) {
       message.error("This app is for the Fosol Hat team. Your account can't use it.");
       return;
     }

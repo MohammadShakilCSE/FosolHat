@@ -224,5 +224,5 @@ Tests: `backend/tests/FosolHat.Domain.Tests/Catalog/` (`ProductTests`, `PriceLis
 ## What's next
 
 - **Ordering** reads the published buyer prices of the order's market through `ICatalogLookup` (`Infrastructure/Catalog/CatalogLookup.cs`) and copies each price into the order line. See [Ordering](ordering.md). The buyer website shows a logged-in buyer their organization's market; visitors see Dhaka.
-- **Supply and Money** read the farmer price and grade A premium for allocations and payouts.
+- **Supply and Money** read the farmer price and grade A premium for allocations and payouts, through `ICatalogLookup.GetPricesAsync` (`Application/Common`): each `ProductPriceInfo` carries `FarmerPrice` and `GradeAPremiumPercent` next to the buyer price. Supply copies them into the allocation when it is planned.
 - **Photos in object storage** (S3, R2, …) for production with more than one server: a second `IProductImageStorage` implementation; nothing else changes. Resizing photos on upload would also make the website faster.

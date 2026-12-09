@@ -4,7 +4,14 @@
 
 **Where the food comes from.** Village **hubs** are collection points: farmers nearby bring their harvest there, where it is weighed, graded and packed. **Hub agents** (users with the HubAgent role) work at one hub each and look after its **farmers**. Farmers don't log in: agents and ops keep their records, and farmers get SMS only.
 
-Built so far: **hubs, hub agents and farmers**, with admin pages for ops and field endpoints for agents. Weekly allocations (how much each farmer supplies) and harvest logs come next. See "What's next".
+Built so far:
+
+- **Hubs, hub agents and farmers**, with admin pages for ops.
+- **Allocations**: for each cycle (week), how much of each product each farmer is asked to bring, at the price list's farmer price. Ops plan them next to the week's demand.
+- **Harvest logs**: on harvest day the agent weighs each delivery and records it as grade `A`, `B` or `Reject`. What the farmer earns follows from these logs.
+- The **field app** for agents (phone-sized pages in the admin app): this week's allocations with weighing, and the hub's farmers.
+
+See "What's next" for what is still missing.
 
 ## Entities and rules
 
@@ -42,6 +49,30 @@ Rules:
 - New farmers go to an **open** hub (`hub.inactive`). Ops can move a farmer to another open hub by changing `HubId` (`Farmer.MoveToHub`); agents can't.
 - Agents register and change only **their own hub's** farmers (`farmer.not_in_your_hub`, 403). An agent who isn't at a hub yet gets 403 `field.no_hub` everywhere in the field API.
 
+### Allocation (`Domain/Supply/Allocation.cs`) and HarvestLog (`HarvestLog.cs`)
+
+| Field | Meaning |
+|---|---|
+| `CycleId` | The cycle (week) |
+| `FarmerId`, `HubId` | The farmer, and the hub they belonged to when it was planned (the harvest is weighed there) |
+| `ProductId`, `ProductNameBn`, `ProductNameEn`, `Unit` | Copied from the catalog when planned |
+| `Quantity` | Units the farmer is asked to supply: more than 0, at most 100 000, at most 3 decimals; whole numbers for `Piece` and `Dozen` |
+| `FarmerPrice`, `GradeAPremiumPercent` | **Copied** from the cycle's published price list when planned, so later price list edits don't change what was promised |
+| `CreatedByUserId`, `CreatedAt`, `UpdatedAt` | Who planned it, and when (UTC) |
+| `HarvestLogs` | Every weighing, oldest first |
+
+A `HarvestLog` has `Quantity` (same rules as above), `Grade` (`A`, `B` or `Reject`), an optional `Note` (max 300), `ReplacesHarvestLogId`, `LoggedByUserId` and `LoggedAt`.
+
+Rules:
+
+- **One allocation per farmer, product and cycle** (`allocation.already_exists`): change the quantity instead.
+- Only active farmers at an open hub (`farmer.inactive`, `hub.inactive`), and only products on the cycle's **published** price list (`allocation.not_priced`). The farmer price is taken from the Dhaka list, or from the HubLocal list if the product is only there. Prices are read through `ICatalogLookup` (`Application/Common`).
+- The quantity can be changed at any time. An allocation can be **deleted only before any weighing** (`allocation.has_harvest`).
+- **Harvest logs are append-only.** A wrong weighing is corrected by sending a new log with `replacesHarvestLogId`; the old one stays, marked as replaced (`harvest_log.not_found` if it belongs to another allocation, `harvest_log.already_replaced` if it was already corrected). Only logs that aren't replaced count.
+- The **client chooses the log's id** (a new GUID). Sending the same id again does nothing, so a retry after a lost connection doesn't record the weighing twice. An id already used by another allocation: `harvest_log.id_taken`.
+- **What the farmer earns** (`FarmerAmount`): grade A at `FarmerPrice × (1 + GradeAPremiumPercent / 100)`, grade B at `FarmerPrice`, Reject nothing; each rounded to 2 decimals. Harvesting more or less than planned is allowed.
+- Agents see and weigh only **their hub's** allocations (`allocation.not_in_your_hub`, 403).
+
 ## API
 
 ### Admin (`[Authorize(Roles = OpsOrAdmin)]`)
@@ -60,6 +91,10 @@ Rules:
 | POST | `/admin/farmers` | Body `{ hubId, name, phoneNumber, village, bkashNumber }` (`bkashNumber` null for cash). Registers a farmer (201) |
 | PUT | `/admin/farmers/{farmerId}` | Same body. A different `hubId` moves the farmer |
 | POST | `/admin/farmers/{farmerId}/deactivate` · `/activate` | (204) |
+| GET | `/admin/allocations?cycleId=&hubId=` | A cycle's allocations (optionally one hub's), with the harvest so far, ordered by product (English name) |
+| POST | `/admin/allocations` | Body `{ cycleId, farmerId, productId, quantity }`. Plans an allocation (201) |
+| PUT | `/admin/allocations/{allocationId}` | Body `{ quantity }`. Changes the quantity |
+| DELETE | `/admin/allocations/{allocationId}` | Deletes an allocation without weighings (204) |
 
 ### Field (`[Authorize(Roles = HubAgent)]`)
 
@@ -69,6 +104,18 @@ Rules:
 | GET | `/field/farmers?search=` | The hub's farmers, active and not, ordered by name |
 | POST | `/field/farmers` | Body `{ name, phoneNumber, village, bkashNumber }`. Registers a farmer at the agent's hub (201) |
 | PUT | `/field/farmers/{farmerId}` | Same body. Only the hub's own farmers |
+| GET | `/field/allocations?cycleId=` | The hub's allocations for a cycle, with the harvest so far. Without `cycleId`: the week of the hub's most recently planned allocation (empty list if none) |
+| POST | `/field/allocations/{allocationId}/harvest-logs` | Body `{ id, quantity, grade, replacesHarvestLogId, note }`. Records a weighing (or a correction). Returns the allocation |
+
+Example: weighing 12.5 kg of grade A, then correcting it to 12 kg:
+
+```json
+POST /field/allocations/01a2.../harvest-logs
+{ "id": "6f1c...", "quantity": 12.5, "grade": "A", "replacesHarvestLogId": null, "note": null }
+
+POST /field/allocations/01a2.../harvest-logs
+{ "id": "9b40...", "quantity": 12, "grade": "A", "replacesHarvestLogId": "6f1c...", "note": "scale was off" }
+```
 
 ## Error codes
 
@@ -85,18 +132,33 @@ Rules:
 | `farmer.phone_taken` | 409 | Another farmer has this phone number |
 | `farmer.not_in_your_hub` | 403 | An agent tried to change another hub's farmer |
 | `field.no_hub` | 403 | The agent hasn't been added to a hub yet |
+| `farmer.inactive` | 409 | Planning for a farmer who no longer supplies us |
+| `cycle.not_found` | 404 | Planning for a cycle that doesn't exist |
+| `allocation.not_found` | 404 | No allocation with this id |
+| `allocation.already_exists` | 409 | The farmer already supplies this product this cycle |
+| `allocation.not_priced` | 409 | The product isn't on the cycle's published price list |
+| `allocation.invalid_quantity` / `allocation.whole_units_only` | 409 | Quantity out of range or with too many decimals / not whole for pieces and dozens |
+| `allocation.has_harvest` | 409 | Deleting an allocation that already has weighings |
+| `allocation.not_in_your_hub` | 403 | An agent tried to weigh another hub's allocation |
+| `harvest_log.id_required` | 400 | The log's `id` is missing (empty GUID) |
+| `harvest_log.id_taken` | 409 | The log id is used by another allocation |
+| `harvest_log.invalid_quantity` / `harvest_log.whole_units_only` | 409 | Same quantity rules for a weighing |
+| `harvest_log.not_found` | 409 | The log to correct isn't part of this allocation |
+| `harvest_log.already_replaced` | 409 | The log to correct was already corrected |
 | *(validation)* | 400 | A field missing or too long, or a number that isn't a Bangladeshi mobile number |
 | *(no body)* | 401 / 403 | No valid access token / wrong role |
 
 ## Database
 
-Schema **`supply`**. Migrations are in `FosolHat.Infrastructure/Supply/Migrations/` (`InitialSupply`), and the history table is `supply.__ef_migrations_history`.
+Schema **`supply`**. Migrations are in `FosolHat.Infrastructure/Supply/Migrations/` (`InitialSupply`, `AddAllocationsAndHarvestLogs`), and the history table is `supply.__ef_migrations_history`.
 
 | Table | Columns | Keys and indexes |
 |---|---|---|
 | `supply.hubs` | `id`, `name`, `area`, `is_active`, `created_at`, `updated_at` | PK `id`; **unique** `name` |
 | `supply.hub_agents` | `id`, `hub_id`, `user_id`, `added_at` | PK `id`; FK `hub_id → hubs.id` (cascade); **unique** `user_id` (one hub per agent); no FK to users (Identity's schema) |
 | `supply.farmers` | `id`, `hub_id`, `name`, `phone_number`, `village`, `bkash_number` (nullable), `is_active`, `registered_by_user_id`, `created_at`, `updated_at` | PK `id`; FK `hub_id → hubs.id` (restrict); **unique** `phone_number` |
+| `supply.allocations` | `id`, `cycle_id`, `hub_id`, `farmer_id`, `product_id`, `product_name_bn`, `product_name_en`, `unit`, `quantity` (12,3), `farmer_price` (12,2), `grade_a_premium_percent` (5,2), `created_by_user_id`, `created_at`, `updated_at`, `xmin` (row version) | PK `id`; **unique** (`cycle_id`, `farmer_id`, `product_id`); index (`cycle_id`, `hub_id`); FKs to `farmers` and `hubs` (restrict); no FK to cycles or products (other schemas) |
+| `supply.harvest_logs` | `id`, `allocation_id`, `quantity` (12,3), `grade` (text), `replaces_harvest_log_id` (nullable), `note` (nullable), `logged_by_user_id`, `logged_at` | PK `id` (chosen by the client); FK `allocation_id → allocations.id` (restrict) |
 
 ## Files
 
@@ -105,27 +167,35 @@ All paths are under `backend/src/`.
 | File | Purpose |
 |---|---|
 | `FosolHat.Domain/Supply/Hub.cs`, `HubAgent.cs`, `Farmer.cs` | The business objects and their rules |
-| `FosolHat.Application/Supply/Dtos/HubDtos.cs`, `FarmerDtos.cs` | Request and response shapes |
-| `FosolHat.Application/Supply/Interfaces/IHubRepository.cs`, `IFarmerRepository.cs`, `ISupplyUnitOfWork.cs` | Interfaces the services use |
+| `FosolHat.Domain/Supply/Allocation.cs`, `HarvestLog.cs`, `HarvestGrade.cs`, `AllocationProduct.cs` | Allocations, weighings and the earnings calculation |
+| `FosolHat.Application/Supply/Dtos/HubDtos.cs`, `FarmerDtos.cs`, `AllocationDtos.cs` | Request and response shapes |
+| `FosolHat.Application/Supply/Interfaces/IHubRepository.cs`, `IFarmerRepository.cs`, `IAllocationRepository.cs`, `ISupplyUnitOfWork.cs` | Interfaces the services use |
 | `FosolHat.Application/Supply/Services/IHubService.cs`, `HubService.cs` | Ops: hubs and their agents |
 | `FosolHat.Application/Supply/Services/IFarmerService.cs`, `FarmerService.cs` | Ops: farmers of every hub |
-| `FosolHat.Application/Supply/Services/IFieldService.cs`, `FieldService.cs` | Hub agents: their hub and its farmers |
+| `FosolHat.Application/Supply/Services/IAllocationService.cs`, `AllocationService.cs` | Ops: plan, change and delete allocations |
+| `FosolHat.Application/Supply/Services/AllocationDtoBuilder.cs` | Builds `AllocationDto`s with farmer, hub and cycle names (shared by both services) |
+| `FosolHat.Application/Supply/Services/IFieldService.cs`, `FieldService.cs` | Hub agents: their hub, its farmers, allocations and weighings |
 | `FosolHat.Application/Common/IUserLookup.cs` | How Supply reads users (implemented by Identity) |
+| `FosolHat.Application/Common/ICatalogLookup.cs`, `ICycleLookup.cs` | How Supply reads farmer prices and cycles |
 | `FosolHat.Infrastructure/Supply/SupplyDbContext.cs` | EF Core context for schema `supply`; also the unit of work |
-| `FosolHat.Infrastructure/Supply/HubRepository.cs`, `FarmerRepository.cs`, `*Configuration.cs` | Queries and tables |
-| `FosolHat.Api/Controllers/Supply/AdminHubsController.cs`, `AdminFarmersController.cs`, `FieldController.cs` | The endpoints above |
+| `FosolHat.Infrastructure/Supply/HubRepository.cs`, `FarmerRepository.cs`, `AllocationRepository.cs`, `*Configuration.cs` | Queries and tables |
+| `FosolHat.Api/Controllers/Supply/AdminHubsController.cs`, `AdminFarmersController.cs`, `AdminAllocationsController.cs`, `FieldController.cs` | The endpoints above |
 
 Registration: services in `FosolHat.Application/DependencyInjection.cs`; DbContext, unit of work and repositories in `FosolHat.Infrastructure/DependencyInjection.cs`.
 
-Tests: `backend/tests/FosolHat.Domain.Tests/Supply/` (`HubTests`, `FarmerTests`) and `backend/tests/FosolHat.Application.Tests/Supply/` (`HubServiceTests`, `FarmerServiceTests`, `FieldServiceTests`).
+Tests: `backend/tests/FosolHat.Domain.Tests/Supply/` (`HubTests`, `FarmerTests`, `AllocationTests`) and `backend/tests/FosolHat.Application.Tests/Supply/` (`HubServiceTests`, `FarmerServiceTests`, `AllocationServiceTests`, `FieldServiceTests`).
 
-Frontend: admin app `apps/admin/src/pages/hubs/` and `pages/farmers/`. The field app for agents (mobile web inside the admin app) comes with allocations and harvest logs.
+Frontend (admin app, `apps/admin/src/`):
+
+- `pages/hubs/`, `pages/farmers/`: ops manage hubs, agents and farmers.
+- `pages/allocations/`: pick a cycle (and hub); "Ordered vs planned" per product (Ordering's demand next to allocations and harvest), the allocations table, and the "Plan allocation" form.
+- `field/`: the **field app** at `/field`, for users with the HubAgent role (the login page sends them there). Harvest tab: one card per farmer with their products, a "Weigh" form (quantity, grade, note) and "Correct" on each weighing. Farmers tab: search, register, edit.
 
 ## What's next
 
-- **Allocations:** for each cycle, how much of each product each farmer supplies, at the price list's farmer price, starting from the week's demand (Ordering's demand per product). Farmers get an SMS (`NotifyFarmers`, needs Notifications).
-- **Harvest logs:** weight and grade (`A`, `B`, `Reject`) per allocation, logged by the agent on harvest day. **Append-only**: corrections are new rows. Photo and crate QR later (uploads, Fulfillment).
-- **Field app** pages for agents: their farmers, this week's allocations, harvest logging.
+- **SMS to farmers** about their allocations (`NotifyFarmers`, needs Notifications).
+- **Photos and crate QR codes** on harvest logs (uploads, Fulfillment).
+- **Offline weighing** in the field app (the client-chosen log id already makes retries safe).
 - **Farmer crops** (what each farmer grows), to suggest allocations.
 - Shortfall or surplus adjusting order lines (events to Ordering and Fulfillment), and accepted harvest becoming farmer payable (Money).
 

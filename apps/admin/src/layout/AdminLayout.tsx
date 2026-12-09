@@ -2,6 +2,7 @@ import {
   AppstoreOutlined,
   BankOutlined,
   CalendarOutlined,
+  CarryOutOutlined,
   EnvironmentOutlined,
   HomeOutlined,
   IdcardOutlined,
@@ -41,6 +42,7 @@ export function AdminLayout() {
     { type: "group", label: "Supply", children: [
       { key: "/admin/hubs", icon: <EnvironmentOutlined />, label: "Hubs" },
       { key: "/admin/farmers", icon: <IdcardOutlined />, label: "Farmers" },
+      { key: "/admin/allocations", icon: <CarryOutOutlined />, label: "Allocations" },
     ] },
     { type: "group", label: "Cycles", children: [
       { key: "/admin/cycles", icon: <CalendarOutlined />, label: "Cycles" },

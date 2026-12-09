@@ -37,6 +37,325 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/allocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The cycle's allocations with their harvest so far, by product. */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The cycle (week). */
+                    cycleId?: string;
+                    /** @description Only this hub's. Leave empty for all hubs. */
+                    hubId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AllocationDto"][];
+                        "application/json": components["schemas"]["AllocationDto"][];
+                        "text/json": components["schemas"]["AllocationDto"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Plans what a farmer supplies this week. The farmer price and grade A premium are copied from the cycle's published
+         *     price list (Dhaka's; HubLocal's for a product only priced there).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateAllocationRequest"];
+                    "text/json": components["schemas"]["CreateAllocationRequest"];
+                    "application/*+json": components["schemas"]["CreateAllocationRequest"];
+                };
+            };
+            responses: {
+                /** @description Created. */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AllocationDto"];
+                        "application/json": components["schemas"]["AllocationDto"];
+                        "text/json": components["schemas"]["AllocationDto"];
+                    };
+                };
+                /** @description Quantity below 0 or above 100 000. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `cycle.not_found`, `farmer.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /**
+                 * @description `farmer.inactive`, `hub.inactive`, `allocation.already_exists`, `allocation.not_priced` (not on the week's price list),
+                 *     `allocation.invalid_quantity`, `allocation.whole_units_only`.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/allocations/{allocationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Changes how much the farmer is asked to supply. Harvests already logged stay. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    allocationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChangeAllocationRequest"];
+                    "text/json": components["schemas"]["ChangeAllocationRequest"];
+                    "application/*+json": components["schemas"]["ChangeAllocationRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AllocationDto"];
+                        "application/json": components["schemas"]["AllocationDto"];
+                        "text/json": components["schemas"]["AllocationDto"];
+                    };
+                };
+                /** @description Quantity below 0 or above 100 000. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `allocation.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `allocation.invalid_quantity`, `allocation.whole_units_only`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Deletes an allocation that has no harvest logged yet. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    allocationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `allocation.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `allocation.has_harvest`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/farmers": {
         parameters: {
             query?: never;
@@ -1390,6 +1709,179 @@ export interface paths {
             };
         };
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field/allocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The hub's allocations for a cycle, with the harvest so far. Without `cycleId`: the week of the hub's most recently
+         *     planned allocation (an empty list if nothing was planned yet).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The cycle (week). Leave empty for the latest. */
+                    cycleId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AllocationDto"][];
+                        "application/json": components["schemas"]["AllocationDto"][];
+                        "text/json": components["schemas"]["AllocationDto"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `field.no_hub`, or not a hub agent. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field/allocations/{allocationId}/harvest-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Logs one weighing: quantity and grade. To correct an earlier log, send `replacesHarvestLogId`; logs are never
+         *     changed or deleted. The `id` is created by the app, so sending the same log twice is harmless. Returns the allocation.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    allocationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LogHarvestRequest"];
+                    "text/json": components["schemas"]["LogHarvestRequest"];
+                    "application/*+json": components["schemas"]["LogHarvestRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AllocationDto"];
+                        "application/json": components["schemas"]["AllocationDto"];
+                        "text/json": components["schemas"]["AllocationDto"];
+                    };
+                };
+                /** @description `harvest_log.id_required`, quantity below 0 or above 100 000, unknown grade, note too long. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `field.no_hub`, `allocation.not_in_your_hub`, or not a hub agent. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `allocation.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /**
+                 * @description `harvest_log.invalid_quantity`, `harvest_log.whole_units_only`, `harvest_log.not_found` (the log to correct),
+                 *     `harvest_log.already_replaced`, `harvest_log.id_taken`, `request.conflict`.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -6318,6 +6810,98 @@ export interface components {
              */
             updatedAt: string;
         };
+        /** @description What one farmer supplies of one product in one cycle, with what was harvested so far. */
+        AllocationDto: {
+            /**
+             * Format: uuid
+             * @description Allocation id.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The cycle (week).
+             */
+            cycleId: string;
+            /**
+             * Format: date
+             * @description The day the cycle opened (Dhaka date), to name the week; null if the cycle is gone.
+             */
+            cycleOpenDate: null | string;
+            /**
+             * Format: uuid
+             * @description The hub the harvest is brought to.
+             */
+            hubId: string;
+            /** @description The hub's name, or null if it no longer exists. */
+            hubName: null | string;
+            /**
+             * Format: uuid
+             * @description The farmer.
+             */
+            farmerId: string;
+            /** @description The farmer's name, or null if the record no longer exists. */
+            farmerName: null | string;
+            /** @description The farmer's phone number, or null. */
+            farmerPhoneNumber: null | string;
+            /**
+             * Format: uuid
+             * @description The product.
+             */
+            productId: string;
+            /** @description Product name in Bangla. */
+            productNameBn: string;
+            /** @description Product name in English. */
+            productNameEn: string;
+            /** @description "Kg", "Piece" or "Dozen". */
+            unit: string;
+            /**
+             * Format: double
+             * @description Units the farmer is asked to supply.
+             */
+            quantity: number;
+            /**
+             * Format: double
+             * @description Price per unit for grade B (BDT).
+             */
+            farmerPrice: number;
+            /**
+             * Format: double
+             * @description Extra for grade A, in percent.
+             */
+            gradeAPremiumPercent: number;
+            /**
+             * Format: double
+             * @description Units harvested as grade A (current logs only).
+             */
+            harvestedGradeA: number;
+            /**
+             * Format: double
+             * @description Units harvested as grade B.
+             */
+            harvestedGradeB: number;
+            /**
+             * Format: double
+             * @description Units rejected (not paid).
+             */
+            rejected: number;
+            /**
+             * Format: double
+             * @description What the farmer earns for the harvest so far (BDT).
+             */
+            farmerAmount: number;
+            /** @description Every weighing, oldest first, including corrected ones. */
+            harvestLogs: components["schemas"]["HarvestLogDto"][];
+            /**
+             * Format: date-time
+             * @description When it was planned (UTC).
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When it last changed (UTC).
+             */
+            updatedAt: string;
+        };
         /**
          * @description Returned after login and after refresh.
          *     Send the access token as "Authorization: Bearer &lt;token&gt;". When it expires, call /auth/refresh with the refresh token.
@@ -6392,6 +6976,14 @@ export interface components {
              */
             sortOrder: number;
         };
+        /** @description Body for changing how much a farmer supplies. */
+        ChangeAllocationRequest: {
+            /**
+             * Format: double
+             * @description Units: more than 0, at most 100 000.
+             */
+            quantity: number;
+        };
         /** @description Body for changing an organization's market. */
         ChangeMarketRequest: {
             /** @description Dhaka or HubLocal. */
@@ -6401,6 +6993,29 @@ export interface components {
         ChangeUserRoleRequest: {
             /** @description Buyer, HubAgent, Driver, Ops or Admin. */
             role: components["schemas"]["UserRole"];
+        };
+        /** @description Body for planning what a farmer supplies this week. */
+        CreateAllocationRequest: {
+            /**
+             * Format: uuid
+             * @description The cycle (week).
+             */
+            cycleId: string;
+            /**
+             * Format: uuid
+             * @description An active farmer at an open hub.
+             */
+            farmerId: string;
+            /**
+             * Format: uuid
+             * @description A product on the cycle's published price list.
+             */
+            productId: string;
+            /**
+             * Format: double
+             * @description Units: more than 0, at most 100 000, up to 3 decimals for Kg, whole numbers for pieces and dozens.
+             */
+            quantity: number;
         };
         /** @description Body for creating a draft price list. */
         CreatePriceListRequest: {
@@ -6550,6 +7165,40 @@ export interface components {
              */
             updatedAt: string;
         };
+        /**
+         * @description The quality of harvested produce, decided by the hub agent when weighing.
+         * @enum {unknown}
+         */
+        HarvestGrade: "A" | "B" | "Reject";
+        /** @description One weighing on harvest day. */
+        HarvestLogDto: {
+            /**
+             * Format: uuid
+             * @description Log id (created by the field app).
+             */
+            id: string;
+            /**
+             * Format: double
+             * @description Units weighed or counted.
+             */
+            quantity: number;
+            /** @description A, B or Reject. */
+            grade: components["schemas"]["HarvestGrade"];
+            /**
+             * Format: uuid
+             * @description The earlier log this one corrects, or null.
+             */
+            replacesHarvestLogId: null | string;
+            /** @description True when a later log corrects this one: it no longer counts. */
+            isReplaced: boolean;
+            /** @description The agent's note, or null. */
+            note: null | string;
+            /**
+             * Format: date-time
+             * @description When it was logged (UTC).
+             */
+            loggedAt: string;
+        };
         /** @description A hub agent working at a hub. */
         HubAgentDto: {
             /**
@@ -6598,6 +7247,28 @@ export interface components {
         };
         /** Format: binary */
         IFormFile: string;
+        /** @description Body for logging one weighing. */
+        LogHarvestRequest: {
+            /**
+             * Format: uuid
+             * @description A new id created by the field app (so a resent request isn't saved twice).
+             */
+            id: string;
+            /**
+             * Format: double
+             * @description Units weighed or counted: more than 0, at most 100 000.
+             */
+            quantity: number;
+            /** @description A, B or Reject. */
+            grade: components["schemas"]["HarvestGrade"];
+            /**
+             * Format: uuid
+             * @description To correct an earlier log of the same allocation: its id. Otherwise null.
+             */
+            replacesHarvestLogId: null | string;
+            /** @description Optional, at most 300 characters. */
+            note: null | string;
+        };
         /**
          * @description Where produce is sold. Each market has its own price list per cycle (Catalog), and each buyer organization
          *     buys in one market (Identity). Shared by several business areas, so it lives in Common.

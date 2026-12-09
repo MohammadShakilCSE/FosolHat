@@ -23,6 +23,98 @@ namespace FosolHat.Infrastructure.Supply.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("FosolHat.Domain.Supply.Allocation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
+
+                    b.Property<Guid>("CycleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cycle_id");
+
+                    b.Property<Guid>("FarmerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("farmer_id");
+
+                    b.Property<decimal>("FarmerPrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("farmer_price");
+
+                    b.Property<decimal>("GradeAPremiumPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("grade_a_premium_percent");
+
+                    b.Property<Guid>("HubId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("hub_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<string>("ProductNameBn")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("product_name_bn");
+
+                    b.Property<string>("ProductNameEn")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("product_name_en");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("unit");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_allocations");
+
+                    b.HasIndex("FarmerId")
+                        .HasDatabaseName("ix_allocations_farmer_id");
+
+                    b.HasIndex("HubId")
+                        .HasDatabaseName("ix_allocations_hub_id");
+
+                    b.HasIndex("CycleId", "HubId")
+                        .HasDatabaseName("ix_allocations_cycle_id_hub_id");
+
+                    b.HasIndex("CycleId", "FarmerId", "ProductId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_allocations_cycle_id_farmer_id_product_id");
+
+                    b.ToTable("allocations", "supply");
+                });
+
             modelBuilder.Entity("FosolHat.Domain.Supply.Farmer", b =>
                 {
                     b.Property<Guid>("Id")
@@ -83,6 +175,53 @@ namespace FosolHat.Infrastructure.Supply.Migrations
                         .HasDatabaseName("ix_farmers_phone_number");
 
                     b.ToTable("farmers", "supply");
+                });
+
+            modelBuilder.Entity("FosolHat.Domain.Supply.HarvestLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AllocationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("allocation_id");
+
+                    b.Property<string>("Grade")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("grade");
+
+                    b.Property<DateTimeOffset>("LoggedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("logged_at");
+
+                    b.Property<Guid>("LoggedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("logged_by_user_id");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("note");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid?>("ReplacesHarvestLogId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("replaces_harvest_log_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_harvest_logs");
+
+                    b.HasIndex("AllocationId")
+                        .HasDatabaseName("ix_harvest_logs_allocation_id");
+
+                    b.ToTable("harvest_logs", "supply");
                 });
 
             modelBuilder.Entity("FosolHat.Domain.Supply.Hub", b =>
@@ -156,6 +295,23 @@ namespace FosolHat.Infrastructure.Supply.Migrations
                     b.ToTable("hub_agents", "supply");
                 });
 
+            modelBuilder.Entity("FosolHat.Domain.Supply.Allocation", b =>
+                {
+                    b.HasOne("FosolHat.Domain.Supply.Farmer", null)
+                        .WithMany()
+                        .HasForeignKey("FarmerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_allocations_farmers_farmer_id");
+
+                    b.HasOne("FosolHat.Domain.Supply.Hub", null)
+                        .WithMany()
+                        .HasForeignKey("HubId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_allocations_hubs_hub_id");
+                });
+
             modelBuilder.Entity("FosolHat.Domain.Supply.Farmer", b =>
                 {
                     b.HasOne("FosolHat.Domain.Supply.Hub", null)
@@ -166,6 +322,16 @@ namespace FosolHat.Infrastructure.Supply.Migrations
                         .HasConstraintName("fk_farmers_hubs_hub_id");
                 });
 
+            modelBuilder.Entity("FosolHat.Domain.Supply.HarvestLog", b =>
+                {
+                    b.HasOne("FosolHat.Domain.Supply.Allocation", null)
+                        .WithMany("HarvestLogs")
+                        .HasForeignKey("AllocationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_harvest_logs_allocations_allocation_id");
+                });
+
             modelBuilder.Entity("FosolHat.Domain.Supply.HubAgent", b =>
                 {
                     b.HasOne("FosolHat.Domain.Supply.Hub", null)
@@ -174,6 +340,11 @@ namespace FosolHat.Infrastructure.Supply.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_hub_agents_hubs_hub_id");
+                });
+
+            modelBuilder.Entity("FosolHat.Domain.Supply.Allocation", b =>
+                {
+                    b.Navigation("HarvestLogs");
                 });
 
             modelBuilder.Entity("FosolHat.Domain.Supply.Hub", b =>

@@ -9,7 +9,7 @@ namespace FosolHat.Application.Common;
 public interface ICatalogLookup
 {
     /// <summary>
-    /// The active products on the cycle's published price list for this market, with their buyer price.
+    /// The active products on the cycle's published price list for this market, with their buyer and farmer prices.
     /// Empty when no price list is published for the cycle and market yet.
     /// </summary>
     Task<List<ProductPriceInfo>> GetPricesAsync(Guid cycleId, Market market, CancellationToken cancellationToken);
@@ -21,7 +21,10 @@ public interface ICatalogLookup
 /// <param name="NameEn">Name in English.</param>
 /// <param name="Unit">How it is sold: "Kg", "Piece" or "Dozen".</param>
 /// <param name="BuyerPrice">What the buyer pays per unit this cycle (BDT).</param>
-public record ProductPriceInfo(Guid ProductId, string NameBn, string NameEn, string Unit, decimal BuyerPrice)
+/// <param name="FarmerPrice">What the farmer is paid per unit this cycle for grade B (BDT).</param>
+/// <param name="GradeAPremiumPercent">Extra paid to the farmer for grade A, e.g. 10 = +10 %.</param>
+public record ProductPriceInfo(
+    Guid ProductId, string NameBn, string NameEn, string Unit, decimal BuyerPrice, decimal FarmerPrice, decimal GradeAPremiumPercent)
 {
     /// <summary>True when only whole numbers can be ordered (pieces and dozens, not kilograms).</summary>
     public bool WholeUnitsOnly => Unit != "Kg";
