@@ -1,6 +1,6 @@
 # Buyer website
 
-The public Fosol Hat website for buyers, in **English** (`/`) and **Bangla** (`/bn`). The home page is a landing page: our purpose, what we do for farmers, businesses and families, how a week works, our promises, this week's ordering windows (cycles) with a countdown to the cut-off, and the list of produce with this week's prices. Buyers can log in with their phone number, order for this week on `/order` (until the cut-off), and see their latest orders on their account page.
+The public Fosol Hat website for buyers, in **English** (`/`) and **Bangla** (`/bn`). The home page is a landing page: our purpose, what we do for farmers, businesses and families, how a week works, our promises, this week's ordering windows (cycles) with a countdown to the cut-off, and the list of produce with this week's prices. Buyers can log in with their phone number, order for this week on `/order` (until the cut-off), and see their latest orders on their account page. A **standing order** (`/standing-order`) repeats an order every week.
 
 Stack: [Next.js 16](https://nextjs.org) (App Router, Cache Components), [next-intl](https://next-intl.dev) for the two languages, [Tailwind CSS 4](https://tailwindcss.com) for styling. API calls go through the typed client in [`packages/api-client`](../../packages/api-client/README.md).
 
@@ -45,6 +45,7 @@ src/
 │       ├── account/        the logged-in buyer's details, their latest orders, "Log out"
 │       ├── order/          this week's order: OrderForm (products + summary), QuantityControl (Add, −, +)
 │       ├── organization/   the buyer's business: OrganizationManager, OrganizationForm (set up / edit), StaffList
+│       ├── standing-order/ the order repeated every week: StandingOrderManager (pause, resume, delete)
 │       ├── produce/        every product with this week's price, grouped by category (the home page shows the first 8)
 │       ├── not-found.tsx   404 page
 │       └── [...rest]/      sends unknown addresses to the 404 page
@@ -53,6 +54,8 @@ src/
 │                           StatsBand, CurrentCycles (live), Promises, ProduceList (live), CallToAction
 ├── orders/
 │   └── actions.ts          server actions: setOrderLine, cancelOrder
+├── standing-orders/
+│   └── actions.ts          server actions: saveStandingOrderFromOrder, pauseStandingOrder, resumeStandingOrder, deleteStandingOrder
 ├── organizations/
 │   ├── actions.ts          server actions: createOrganization, updateOrganization, addStaff, removeStaff
 │   └── load.ts             loadMyOrganization(token): found / none / logged out / team account
@@ -104,6 +107,8 @@ Orders belong to the buyer's **business or household** (organization). Before th
 - **Cancel order** cancels the whole order. Adding a product afterwards starts a new, empty order.
 - Payment is on delivery for now, and the page says so.
 - Team accounts (Ops, Admin) can't order: the page says so instead of showing the products.
+
+**Standing order.** "Repeat every week" in the order summary saves the order's products and quantities as the organization's standing order. When a new week opens, the API fills in that week's order from it, at that week's prices, and the summary says so; members can still change or cancel it. `/standing-order` (also linked from the account page) shows the list and has **Pause**, **Resume** and **Delete**. To change the list, change a week's order and press "Repeat every week" again.
 
 ## Login
 

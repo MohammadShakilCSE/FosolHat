@@ -96,6 +96,7 @@ public static class DependencyInjection
 
         services.AddScoped<IOrderingUnitOfWork>(provider => provider.GetRequiredService<OrderingDbContext>());
         services.AddScoped<IOrderRepository, OrderRepository>();
+        services.AddScoped<IStandingOrderRepository, StandingOrderRepository>();
 
         // Locks orders at their cycle's cut-off, every minute.
         services.AddHostedService<OrderJobsBackgroundService>();

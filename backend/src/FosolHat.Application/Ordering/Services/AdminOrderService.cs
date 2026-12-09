@@ -29,7 +29,7 @@ public class AdminOrderService : IAdminOrderService
         {
             namesById.TryGetValue(order.OrganizationId, out var organizationName);
             result.Add(new AdminOrderSummaryDto(
-                order.Id, order.CycleId, order.OrganizationId, organizationName, order.Market, order.Status,
+                order.Id, order.CycleId, order.OrganizationId, organizationName, order.Market, order.Status, order.FromStandingOrder,
                 order.Lines.Count, order.Total, order.UpdatedAt));
         }
 

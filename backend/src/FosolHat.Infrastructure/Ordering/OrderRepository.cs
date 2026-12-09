@@ -66,6 +66,14 @@ public class OrderRepository : IOrderRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<List<Guid>> ListOrganizationIdsForCycleAsync(Guid cycleId, CancellationToken cancellationToken)
+    {
+        return await _db.Orders
+            .Where(o => o.CycleId == cycleId)
+            .Select(o => o.OrganizationId)
+            .ToListAsync(cancellationToken);
+    }
+
     public void Add(Order order)
     {
         _db.Orders.Add(order);

@@ -10,6 +10,7 @@ namespace FosolHat.Application.Ordering.Dtos;
 /// <param name="OrganizationId">The buyer organization that owns it.</param>
 /// <param name="Market">Whose prices it uses: Dhaka or HubLocal.</param>
 /// <param name="Status">Draft (can still change), Locked (final) or Cancelled.</param>
+/// <param name="FromStandingOrder">True when it was filled in automatically from the organization's standing order.</param>
 /// <param name="CutoffAt">Last moment the order can change (UTC).</param>
 /// <param name="Total">What the buyer pays (BDT), paid on delivery.</param>
 /// <param name="Lines">The products ordered, by English name.</param>
@@ -23,6 +24,7 @@ public record OrderDto(
     Guid OrganizationId,
     Market Market,
     OrderStatus Status,
+    bool FromStandingOrder,
     DateTimeOffset CutoffAt,
     decimal Total,
     List<OrderLineDto> Lines,
@@ -40,7 +42,7 @@ public record OrderDto(
         }
 
         return new OrderDto(
-            order.Id, order.CycleId, order.OrganizationId, order.Market, order.Status, order.CutoffAt, order.Total, lines,
+            order.Id, order.CycleId, order.OrganizationId, order.Market, order.Status, order.FromStandingOrder, order.CutoffAt, order.Total, lines,
             order.CreatedAt, order.UpdatedAt, order.LockedAt, order.CancelledAt);
     }
 }
@@ -74,11 +76,12 @@ public record SetOrderLineRequest([Range(0, 10_000)] decimal Quantity);
 /// <param name="OrganizationName">The organization's name, or null if it no longer exists.</param>
 /// <param name="Market">Whose prices it uses: Dhaka or HubLocal.</param>
 /// <param name="Status">Draft, Locked or Cancelled.</param>
+/// <param name="FromStandingOrder">True when it was filled in automatically from the organization's standing order.</param>
 /// <param name="LineCount">How many products are in it.</param>
 /// <param name="Total">What the buyer pays (BDT).</param>
 /// <param name="UpdatedAt">When it last changed (UTC).</param>
 public record AdminOrderSummaryDto(
-    Guid Id, Guid CycleId, Guid OrganizationId, string? OrganizationName, Market Market, OrderStatus Status, int LineCount, decimal Total, DateTimeOffset UpdatedAt);
+    Guid Id, Guid CycleId, Guid OrganizationId, string? OrganizationName, Market Market, OrderStatus Status, bool FromStandingOrder, int LineCount, decimal Total, DateTimeOffset UpdatedAt);
 
 /// <summary>How much of one product all buyers have ordered in a cycle (cancelled orders not counted).</summary>
 /// <param name="ProductId">Product id.</param>

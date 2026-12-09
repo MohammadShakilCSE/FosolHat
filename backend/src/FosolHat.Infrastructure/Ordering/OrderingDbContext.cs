@@ -15,6 +15,7 @@ public class OrderingDbContext : DbContext, IOrderingUnitOfWork
     }
 
     public DbSet<Order> Orders => Set<Order>();
+    public DbSet<StandingOrder> StandingOrders => Set<StandingOrder>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -22,6 +22,9 @@ public interface IOrderRepository
     /// <summary>Draft orders whose cut-off is at or before <paramref name="now"/>, tracked so that the lock job can save them.</summary>
     Task<List<Order>> ListDraftsPastCutoffAsync(DateTimeOffset now, CancellationToken cancellationToken);
 
+    /// <summary>The ids of the organizations that already have an order (of any status) for this cycle.</summary>
+    Task<List<Guid>> ListOrganizationIdsForCycleAsync(Guid cycleId, CancellationToken cancellationToken);
+
     /// <summary>Marks a new order (and its lines) to be inserted on the next save.</summary>
     void Add(Order order);
 }

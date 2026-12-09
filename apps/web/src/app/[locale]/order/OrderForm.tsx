@@ -3,7 +3,9 @@
 import type { Schema } from "@fosolhat/api-client/fetch";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
+import { Link } from "@/i18n/navigation";
 import { cancelOrder, setOrderLine, type OrderResult } from "@/orders/actions";
+import { saveStandingOrderFromOrder } from "@/standing-orders/actions";
 import { takaFormat } from "@/lib/money";
 import { QuantityControl } from "./QuantityControl";
 
@@ -33,6 +35,8 @@ export function OrderForm({ organizationName, cycleId, cutoffAt, categories, ini
 
   const [order, setOrder] = useState<Order | null>(initialOrder);
   const [errorCode, setErrorCode] = useState<string | null>(null);
+  // True after "Repeat every week" worked, to show where to manage the standing order.
+  const [savedAsStandingOrder, setSavedAsStandingOrder] = useState(false);
   // One change at a time: the controls are disabled while a change is being saved.
   const [isSaving, startTransition] = useTransition();
 
@@ -60,6 +64,18 @@ export function OrderForm({ organizationName, cycleId, cutoffAt, categories, ini
 
   function changeQuantity(productId: string, quantity: number) {
     save(() => setOrderLine(cycleId, productId, quantity));
+  }
+
+  function repeatEveryWeek() {
+    if (order === null) {
+      return;
+    }
+    const orderId = order.id;
+    startTransition(async () => {
+      const result = await saveStandingOrderFromOrder(orderId);
+      setErrorCode(result.errorCode);
+      setSavedAsStandingOrder(result.errorCode === null);
+    });
   }
 
   function cancel() {
@@ -113,6 +129,9 @@ export function OrderForm({ organizationName, cycleId, cutoffAt, categories, ini
           <p className="text-sm text-text-secondary">{t("Order.orderingFor", { name: organizationName })}</p>
         </div>
 
+        {order !== null && order.fromStandingOrder && order.status === "Draft" && (
+          <p className="rounded-md bg-secondary-light p-3 text-sm text-text-primary">{t("Order.fromStandingOrder")}</p>
+        )}
         {isLocked && <p className="rounded-md bg-primary-light p-3 text-sm text-primary-dark">{t("Order.locked")}</p>}
         {isCancelled && <p className="rounded-md bg-surface-secondary p-3 text-sm text-text-secondary">{t("Order.cancelled")}</p>}
         {errorMessage && (
@@ -148,6 +167,25 @@ export function OrderForm({ organizationName, cycleId, cutoffAt, categories, ini
 
         <p className="text-sm text-text-secondary">{t("Order.payOnDelivery")}</p>
         {!isLocked && <p className="text-sm text-text-secondary">{t("Order.changeUntil", { cutoff: cutoffText })}</p>}
+
+        {order !== null && !isCancelled && order.lines.length > 0 && (
+          <button
+            type="button"
+            onClick={repeatEveryWeek}
+            disabled={isSaving}
+            className="w-full rounded-md border border-primary bg-surface px-4 py-2.5 font-semibold text-primary transition-colors duration-200 hover:bg-primary-light disabled:opacity-60"
+          >
+            {t("Order.repeatEveryWeek")}
+          </button>
+        )}
+        {savedAsStandingOrder && (
+          <p className="rounded-md bg-primary-light p-3 text-sm text-primary-dark">
+            {t("Order.savedAsStandingOrder")}{" "}
+            <Link href="/standing-order" className="font-semibold underline">
+              {t("Order.manageStandingOrder")}
+            </Link>
+          </p>
+        )}
 
         {order !== null && order.status === "Draft" && order.lines.length > 0 && (
           <button

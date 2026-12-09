@@ -181,6 +181,11 @@
       "member_not_buyer": "This number belongs to the Fosol Hat team; it can't be staff.",
       "not_member": "This person is no longer a member. Reload the page.",
       "cannot_remove_owner": "The owner can't be removed."
+    },
+    "standing_order": {
+      "none": "You have no standing order yet.",
+      "no_lines": "This order is empty: add products first.",
+      "other_organization": "You can only repeat your own orders."
     }
   },
   "NotFound": {
@@ -225,7 +230,11 @@
     },
     "setUpFirst": "Before your first order, tell us about your business or household and where to deliver.",
     "setUpButton": "Set up my business",
-    "orderingFor": "For {name}"
+    "orderingFor": "For {name}",
+    "fromStandingOrder": "We filled this in from your standing order. Change anything you like before the cut-off.",
+    "repeatEveryWeek": "Repeat every week",
+    "savedAsStandingOrder": "Saved: we'll fill in this order for you every week.",
+    "manageStandingOrder": "See standing order"
   },
   "Organization": {
     "title": "My business",
@@ -265,5 +274,25 @@
     "startOrdering": "Order for this week",
     "notABuyer": "Team accounts don't have a business. Log in with a buyer account.",
     "loadError": "We couldn't load your business. Please try again in a moment."
+  },
+  "StandingOrder": {
+    "title": "Standing order",
+    "intro": "Your usual weekly order. When a new week opens, we fill in your order from it at that week's prices. You can still change or cancel each week's order before the cut-off.",
+    "accountHint": "What we order for you every week",
+    "none": "You have no standing order yet. Make this week's order, then press \"Repeat every week\".",
+    "goToOrder": "Go to this week's order",
+    "notABuyer": "Team accounts can't order. Log in with a buyer account.",
+    "loadError": "We couldn't load your standing order. Please try again in a moment.",
+    "everyWeek": "Every week",
+    "active": "Active",
+    "paused": "Paused",
+    "activeHelp": "Each new week's order is filled in from this list. Products not for sale that week are left out.",
+    "pausedHelp": "Paused: no orders are filled in until you resume it.",
+    "changeHelp": "To change the list, change a week's order and press \"Repeat every week\" again.",
+    "pause": "Pause",
+    "resume": "Resume",
+    "delete": "Delete",
+    "deleteConfirm": "Delete your standing order? Orders already filled in stay as they are.",
+    "deleted": "Your standing order is deleted. Orders already filled in stay as they are."
   }
 }

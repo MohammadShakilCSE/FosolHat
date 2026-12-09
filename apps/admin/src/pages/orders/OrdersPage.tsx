@@ -29,7 +29,13 @@ const orderColumns: TableColumnsType<OrderSummary> = [
   { title: "Market", dataIndex: "market" },
   {
     title: "Status",
-    render: (_, order) => <Tag color={orderStatusColors[order.status]}>{order.status}</Tag>,
+    render: (_, order) => (
+      <Space size={4}>
+        <Tag color={orderStatusColors[order.status]}>{order.status}</Tag>
+        {/* Filled in automatically from the buyer's standing order (they may have changed it since). */}
+        {order.fromStandingOrder && <Tag>Standing</Tag>}
+      </Space>
+    ),
   },
   { title: "Products", dataIndex: "lineCount", align: "right" },
   { title: "Total", align: "right", render: (_, order) => formatTaka(order.total) },

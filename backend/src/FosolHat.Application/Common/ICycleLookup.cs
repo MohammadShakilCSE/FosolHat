@@ -8,6 +8,9 @@ public interface ICycleLookup
 {
     /// <summary>The cycle, or null if there is no cycle with this id.</summary>
     Task<CycleInfo?> GetAsync(Guid cycleId, CancellationToken cancellationToken);
+
+    /// <summary>The cycles that still accept orders at <paramref name="now"/>: open and before their cut-off.</summary>
+    Task<List<CycleInfo>> ListAcceptingOrdersAsync(DateTimeOffset now, CancellationToken cancellationToken);
 }
 
 /// <summary>A snapshot of one cycle, as other business areas see it.</summary>
