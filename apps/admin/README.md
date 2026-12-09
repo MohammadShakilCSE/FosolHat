@@ -1,6 +1,6 @@
 # Admin app
 
-The web app for the Fosol Hat team (**Ops** and **Admin** roles): products and categories, cycle schedules and cycles, users and runtime settings. Later it also gets the `/field` screens for hub agents and drivers.
+The web app for the Fosol Hat team (**Ops** and **Admin** roles): products and categories, weekly price lists, cycle schedules and cycles, users and runtime settings. Later it also gets the `/field` screens for hub agents and drivers.
 
 Stack: React 19 + TypeScript, [Vite](https://vite.dev), [Ant Design](https://ant.design) for the components, [TanStack Query](https://tanstack.com/query) for loading and caching API data, [React Router](https://reactrouter.com) for pages. API calls go through the typed client in [`packages/api-client`](../../packages/api-client/README.md), generated from the backend's OpenAPI description.
 
@@ -40,10 +40,12 @@ src/
 │   └── PageHeader.tsx    the top of every page: title, one-line description, main buttons
 ├── common/
 │   ├── errors.ts         getErrorMessage(error): API error → sentence for a message box
-│   └── format.ts         dates and times in Bangladesh time, week days, units
+│   └── format.ts         dates and times in Bangladesh time, week days, units, markets, taka amounts
 └── pages/                one folder per area; a page lists, a *FormModal creates and edits
     ├── HomePage.tsx      cycles taking orders now, with the time left to the cut-off
     ├── categories/  products/  cycles/  settings/  users/
+    └── price-lists/      PriceListsPage (pick cycle + market), CreatePriceListCard (new draft, by default
+                          a copy of last week's), PriceListEditor (type prices per product, save, publish)
 ```
 
 ## How a page works

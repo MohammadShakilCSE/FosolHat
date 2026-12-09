@@ -223,7 +223,7 @@ Tests: `backend/tests/FosolHat.Domain.Tests/Catalog/` (`ProductTests`, `PriceLis
 
 ## What's next
 
-- **Admin app screen** for price lists (pick a cycle, copy last week, edit prices in a table, publish), and prices on the buyer website (`/catalog?cycleId=`).
+- **Prices on the buyer website** (`/catalog?cycleId=`). The admin app's Price lists page (`apps/admin/src/pages/price-lists/`) is done: pick a cycle and market, create a draft (copied from last week by default), type prices per product, publish.
 - **Ordering** reads the published buyer price per product and copies it into the order line at lock.
 - **Supply and Money** read the farmer price and grade A premium for allocations and payouts.
 - **Photos in object storage** (S3, R2, …) for production with more than one server: a second `IProductImageStorage` implementation; nothing else changes. Resizing photos on upload would also make the website faster.
