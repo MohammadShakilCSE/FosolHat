@@ -1,5 +1,6 @@
 using FosolHat.Application.Ordering.Interfaces;
 using FosolHat.Application.Ordering.Services;
+using FosolHat.Domain.Common;
 using FosolHat.Domain.Ordering;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -24,9 +25,9 @@ public class OrderJobServiceTests
     public async Task LockDueOrders_locks_full_orders_and_cancels_empty_ones()
     {
         var cutoff = _timeProvider.Now.AddHours(-1);
-        var full = new Order(Guid.NewGuid(), Guid.NewGuid(), cutoff, cutoff.AddDays(-1));
+        var full = new Order(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Market.Dhaka, cutoff, cutoff.AddDays(-1));
         full.SetLine(new OrderProduct(Guid.NewGuid(), "আলু", "Potato", "Kg", 36, false), 5, cutoff.AddDays(-1));
-        var empty = new Order(Guid.NewGuid(), Guid.NewGuid(), cutoff, cutoff.AddDays(-1));
+        var empty = new Order(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Market.Dhaka, cutoff, cutoff.AddDays(-1));
         _orderRepository.ListDraftsPastCutoffAsync(_timeProvider.Now, Arg.Any<CancellationToken>()).Returns([full, empty]);
 
         var count = await _service.LockDueOrdersAsync(CancellationToken.None);

@@ -2,7 +2,7 @@
 
 ## What it does
 
-What each buyer gets each week. A logged-in **buyer** picks products and quantities for the open cycle (week), from that cycle's **published Dhaka price list**. They can change or cancel the order until the cycle's cut-off. At the cut-off the order is **locked** automatically and becomes final. Ops see every order and how much of each product was ordered.
+What each buyer gets each week. Orders belong to the buyer's **organization** (business or household, see [Identity](identity.md)): every member sees and changes the same weekly order. A member picks products and quantities for the open cycle (week), from that cycle's **published price list for the organization's market** (Dhaka or HubLocal). They can change or cancel the order until the cycle's cut-off. At the cut-off the order is **locked** automatically and becomes final. Ops see every order and how much of each product was ordered.
 
 Payment is **on delivery** for now: locking does not charge anything (Money is not built yet).
 
@@ -15,7 +15,9 @@ Built so far: **weekly orders**. Standing orders (a repeating template for busin
 | Field | Meaning |
 |---|---|
 | `CycleId` | The cycle (week). Belongs to Cycles, read through `ICycleLookup` |
-| `BuyerUserId` | The buyer **user** who owns the order. It moves to the buyer's organization once organizations exist (Identity) |
+| `OrganizationId` | The buyer organization that owns the order (Identity, read through `IOrganizationLookup`) |
+| `CreatedByUserId` | The member who started it |
+| `Market` | `Dhaka` or `HubLocal`: copied from the organization when the order is created. If ops change the organization's market mid-week, this order keeps its market, so its prices stay consistent |
 | `CutoffAt` | The cycle's cut-off (UTC), copied in when the order is created |
 | `Status` | `Draft`, `Locked` or `Cancelled` |
 | `CreatedAt`, `UpdatedAt`, `LockedAt`, `CancelledAt` | When things happened (UTC) |
@@ -24,7 +26,8 @@ Built so far: **weekly orders**. Standing orders (a repeating template for busin
 
 Rules:
 
-- **One order per buyer and cycle** (unique index). It is created by the buyer's first `SetLine`.
+- **One order per organization and cycle** (unique index). It is created by the first `SetLine` of any member.
+- **A buyer without an organization can't order** (`order.no_organization`); the website sends them to set one up first.
 - `SetLine(product, quantity, now)` adds the product or replaces its quantity:
   - the quantity must be above 0 and at most 10 000, with at most 3 decimals (`order_line.invalid_quantity`);
   - products sold by the piece or dozen need a whole number (`order_line.whole_units_only`).
@@ -42,11 +45,10 @@ The product's names, unit and price are **copied into the line** when it is set,
 
 ### Which products can be ordered
 
-`OrderService` reads the cycle's prices through `ICatalogLookup.GetDhakaPricesAsync(cycleId)`. This interface lives in `Application/Common` and Catalog implements it in `Infrastructure/Catalog/CatalogLookup.cs`. It returns the **active** products on the cycle's **published Dhaka** price list. Any other product gets `order_line.not_for_sale`.
+`OrderService` reads the cycle's prices through `ICatalogLookup.GetPricesAsync(cycleId, market)`, with the **order's** market. This interface lives in `Application/Common` and Catalog implements it in `Infrastructure/Catalog/CatalogLookup.cs`. It returns the **active** products on the cycle's **published** price list for that market. Any other product gets `order_line.not_for_sale`.
 
 The cycle must also still accept orders (`CycleInfo.IsAcceptingOrders`: open and before the cut-off). This also covers a cycle that ops locked early.
 
-Every buyer orders at Dhaka prices for now. HubLocal buyers need their organization's address first.
 
 ### The lock job
 
@@ -63,8 +65,8 @@ Every buyer orders at Dhaka prices for now. HubLocal buyers need their organizat
 
 | Method | Path | What it does |
 |---|---|---|
-| GET | `/orders?cycleId=` | The caller's orders, newest first (max 100). With `cycleId`: that cycle's order, a list of zero or one |
-| GET | `/orders/{orderId}` | One of the caller's orders, with lines |
+| GET | `/orders?cycleId=` | The caller's organization's orders, newest first (max 100). With `cycleId`: that cycle's order, a list of zero or one. Empty without an organization |
+| GET | `/orders/{orderId}` | One of the organization's orders, with lines |
 | PUT | `/orders/cycles/{cycleId}/lines/{productId}` | Body `{ "quantity": 2.5 }`. Sets the quantity (0 = remove). Creates the order on the first call. Returns the whole order |
 | POST | `/orders/{orderId}/cancel` | Cancels the order before the cut-off. Returns the order |
 
@@ -72,11 +74,11 @@ Every buyer orders at Dhaka prices for now. HubLocal buyers need their organizat
 
 | Method | Path | What it does |
 |---|---|---|
-| GET | `/admin/orders?cycleId=&status=` | Orders without lines, newest first (max 500), each with the buyer's phone number, line count and total |
+| GET | `/admin/orders?cycleId=&status=` | Orders without lines, newest first (max 500), each with the organization's name, market, line count and total |
 | GET | `/admin/orders/{orderId}` | One order with lines |
 | GET | `/admin/orders/demand?cycleId=` | Per product: total quantity, number of orders and amount, over draft and locked orders (cancelled ones are left out), largest amount first. This is what to buy from farmers |
 
-The buyer's phone number comes from `IUserLookup` (in `Application/Common`), which Identity implements in `Infrastructure/Identity/UserLookup.cs`.
+The organization (whose order, its name and market) comes from `IOrganizationLookup` (in `Application/Common`), which Identity implements in `Infrastructure/Identity/OrganizationLookup.cs`.
 
 ## Error codes
 
@@ -84,10 +86,11 @@ The buyer's phone number comes from `IUserLookup` (in `Application/Common`), whi
 |---|---|---|
 | `cycle.not_found` | 404 | No cycle with this id |
 | `order.not_found` | 404 | No order with this id |
-| `order.not_yours` | 403 | The order belongs to another buyer |
+| `order.not_yours` | 403 | The order belongs to another organization |
+| `order.no_organization` | 409 | The caller hasn't set up an organization yet |
 | `order.cutoff_passed` | 409 | The cut-off has passed, or the cycle no longer accepts orders |
 | `order.locked` | 409 | The order is locked; nothing can change |
-| `order_line.not_for_sale` | 409 | The product isn't on this cycle's published Dhaka price list (or is inactive) |
+| `order_line.not_for_sale` | 409 | The product isn't on this cycle's published price list for the order's market (or is inactive) |
 | `order_line.invalid_quantity` | 409 | Quantity is 0 or less, above 10 000, or has more than 3 decimals |
 | `order_line.whole_units_only` | 409 | A fraction of a piece or dozen |
 | `order.not_draft`, `order.before_cutoff` | 409 | Only the lock job can hit these (locking twice, or too early) |
@@ -97,11 +100,11 @@ The buyer's phone number comes from `IUserLookup` (in `Application/Common`), whi
 
 ## Database
 
-Schema **`ordering`**. Migrations are in `FosolHat.Infrastructure/Ordering/Migrations/` (`InitialOrdering`), and the history table is `ordering.__ef_migrations_history`.
+Schema **`ordering`**. Migrations are in `FosolHat.Infrastructure/Ordering/Migrations/` (`InitialOrdering`, `OrdersBelongToOrganizations`), and the history table is `ordering.__ef_migrations_history`. `OrdersBelongToOrganizations` deletes the orders made before organizations existed: they belonged to a user, and there was no real data yet.
 
 | Table | Columns | Keys and indexes |
 |---|---|---|
-| `ordering.orders` | `id`, `cycle_id`, `buyer_user_id`, `cutoff_at`, `status`, `created_at`, `updated_at`, `locked_at`, `cancelled_at` | PK `id`; **unique** (`cycle_id`, `buyer_user_id`); index (`status`, `cutoff_at`) for the lock job; no FK to cycles or users (other areas' schemas); version = `xmin` |
+| `ordering.orders` | `id`, `cycle_id`, `organization_id`, `created_by_user_id`, `market`, `cutoff_at`, `status`, `created_at`, `updated_at`, `locked_at`, `cancelled_at` | PK `id`; **unique** (`cycle_id`, `organization_id`); index (`status`, `cutoff_at`) for the lock job; no FK to cycles, organizations or users (other areas' schemas); version = `xmin` |
 | `ordering.order_lines` | `id`, `order_id`, `product_id`, `product_name_bn`, `product_name_en`, `unit`, `quantity` numeric(12,3), `unit_price` numeric(12,2) | PK `id`; FK `order_id → orders.id` (cascade); **unique** (`order_id`, `product_id`); no FK to products (Catalog's schema) |
 
 ## Files
@@ -116,7 +119,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Ordering/Services/IOrderService.cs`, `OrderService.cs` | Buyer use cases: own orders, set line, cancel; the cycle, price and ownership checks |
 | `FosolHat.Application/Ordering/Services/IAdminOrderService.cs`, `AdminOrderService.cs` | Ops: order list, one order, demand per product |
 | `FosolHat.Application/Ordering/Services/IOrderJobService.cs`, `OrderJobService.cs` | The lock job |
-| `FosolHat.Application/Common/ICatalogLookup.cs`, `IUserLookup.cs` | How Ordering reads prices and phone numbers (implemented by Catalog and Identity) |
+| `FosolHat.Application/Common/ICatalogLookup.cs`, `IOrganizationLookup.cs` | How Ordering reads prices and organizations (implemented by Catalog and Identity) |
 | `FosolHat.Infrastructure/Ordering/OrderingDbContext.cs` | EF Core context for schema `ordering`; also the unit of work |
 | `FosolHat.Infrastructure/Ordering/OrderRepository.cs`, `OrderConfiguration.cs`, `OrderLineConfiguration.cs` | Queries and tables |
 | `FosolHat.Infrastructure/Ordering/OrderJobsBackgroundService.cs` | Runs the lock job every minute |
@@ -132,7 +135,6 @@ Frontends:
 
 ## What's next
 
-- **Organizations:** move the owner from the user to the buyer's organization (Identity), and take the market (Dhaka or HubLocal) from its address.
 - **Standing orders** (`GET|PUT /standing-order`) and **farm box subscriptions**: templates that create each week's draft when a cycle opens.
 - **Payment at lock:** publish an event so Money charges the wallet or checks credit. This needs events/outbox, which isn't built yet. Prepaid but unpaid orders go `OnHold`, then are cancelled.
 - **After lock:** `Packed → OutForDelivery → Delivered → Closed (→ Invoiced)`, driven by Fulfillment.

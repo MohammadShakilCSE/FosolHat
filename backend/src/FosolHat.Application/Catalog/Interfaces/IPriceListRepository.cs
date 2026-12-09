@@ -1,4 +1,5 @@
 using FosolHat.Domain.Catalog;
+using FosolHat.Domain.Common;
 
 namespace FosolHat.Application.Catalog.Interfaces;
 

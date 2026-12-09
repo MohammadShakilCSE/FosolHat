@@ -1,19 +1,21 @@
 import type { Schema } from "@fosolhat/api-client/fetch";
 import { getFormatter, getLocale, getTranslations } from "next-intl/server";
+import { cookies } from "next/headers";
 import { connection } from "next/server";
 import { Icon } from "@/components/icons";
 import { Notice } from "@/components/Notice";
 import { Link } from "@/i18n/navigation";
+import { ACCESS_TOKEN_COOKIE } from "@/auth/cookies";
 import { apiClient } from "@/lib/api";
 import { takaFormat } from "@/lib/money";
+import { loadMyOrganization } from "@/organizations/load";
 
 type CatalogCategory = Schema<"CatalogCategoryDto">;
 type CatalogProduct = Schema<"CatalogProductDto">;
 type Market = Schema<"Market">;
 
-// Every buyer sees Dhaka prices for now. Once buyers belong to an organization with an address, the market
-// will come from there (HubLocal for buyers near a hub).
-const MARKET: Market = "Dhaka";
+// Visitors, and buyers who haven't set up their business yet, see Dhaka prices.
+const DEFAULT_MARKET: Market = "Dhaka";
 
 /** What the produce list shows: the products, and the cut-off of the week whose prices they carry (if any). */
 interface Produce {
@@ -51,7 +53,7 @@ export async function ProduceList({ preview = false }: { preview?: boolean }) {
 
   let produce: Produce | undefined;
   try {
-    produce = await loadProduce();
+    produce = await loadProduce(await marketOfVisitor());
   } catch {
     produce = undefined;
   }
@@ -150,7 +152,7 @@ export async function ProduceList({ preview = false }: { preview?: boolean }) {
  * Between cycles, or before the week's price list is published, every active product is shown without a price,
  * so the page never looks empty. Throws when the API can't be reached.
  */
-async function loadProduce(): Promise<Produce> {
+async function loadProduce(market: Market): Promise<Produce> {
   const cycles = await apiClient.GET("/cycles/current");
   if (cycles.data === undefined) {
     throw new Error("Could not load the current cycles.");
@@ -159,7 +161,7 @@ async function loadProduce(): Promise<Produce> {
   const currentCycle = cycles.data[0];
   if (currentCycle !== undefined) {
     const priced = await apiClient.GET("/catalog", {
-      params: { query: { cycleId: currentCycle.id, market: MARKET } },
+      params: { query: { cycleId: currentCycle.id, market } },
     });
     if (priced.data === undefined) {
       throw new Error("Could not load this week's prices.");
@@ -175,6 +177,20 @@ async function loadProduce(): Promise<Produce> {
     throw new Error("Could not load the produce list.");
   }
   return { categories: unpriced.data, pricedUntil: null };
+}
+
+/** A logged-in buyer sees their organization's market (HubLocal near a village hub); everyone else Dhaka. */
+async function marketOfVisitor(): Promise<Market> {
+  const accessToken = (await cookies()).get(ACCESS_TOKEN_COOKIE)?.value;
+  if (accessToken === undefined) {
+    return DEFAULT_MARKET;
+  }
+
+  const myOrganization = await loadMyOrganization(accessToken);
+  if (myOrganization.kind === "found") {
+    return myOrganization.organization.market;
+  }
+  return DEFAULT_MARKET;
 }
 
 /**

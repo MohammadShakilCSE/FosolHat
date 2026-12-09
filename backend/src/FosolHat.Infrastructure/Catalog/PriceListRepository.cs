@@ -1,6 +1,7 @@
 using FosolHat.Application.Catalog.Interfaces;
 using FosolHat.Domain.Catalog;
 using Microsoft.EntityFrameworkCore;
+using FosolHat.Domain.Common;
 
 namespace FosolHat.Infrastructure.Catalog;
 

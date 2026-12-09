@@ -44,6 +44,7 @@ src/
 │       ├── login/          phone → SMS code → logged in
 │       ├── account/        the logged-in buyer's details, their latest orders, "Log out"
 │       ├── order/          this week's order: OrderForm (products + summary), QuantityControl (Add, −, +)
+│       ├── organization/   the buyer's business: OrganizationManager, OrganizationForm (set up / edit), StaffList
 │       ├── produce/        every product with this week's price, grouped by category (the home page shows the first 8)
 │       ├── not-found.tsx   404 page
 │       └── [...rest]/      sends unknown addresses to the 404 page
@@ -52,12 +53,17 @@ src/
 │                           StatsBand, CurrentCycles (live), Promises, ProduceList (live), CallToAction
 ├── orders/
 │   └── actions.ts          server actions: setOrderLine, cancelOrder
+├── organizations/
+│   ├── actions.ts          server actions: createOrganization, updateOrganization, addStaff, removeStaff
+│   └── load.ts             loadMyOrganization(token): found / none / logged out / team account
 ├── auth/
 │   ├── actions.ts          server actions: requestCode, logIn, logOut
 │   ├── cookies.ts          the two login cookies and how they are saved
 │   └── refresh.ts          renews tokens, at most once per refresh token
 └── lib/
     ├── api.ts              the API client (server only) and bearer(token)
+    ├── apiErrors.ts        getErrorCode: API error → key in messages "Errors"
+    ├── digits.ts           toEnglishDigits: ০১৭… → 017…
     ├── dates.ts            parseDateOnly for "2026-12-15"-style dates
     └── money.ts            takaFormat: "৳60" / "৬০৳" for format.number
 ```
@@ -84,11 +90,13 @@ Next.js 16 with **Cache Components** builds as much of each page as it can ahead
 
 The cycles and produce list are loaded fresh on every visit, so changes in the admin app show up immediately.
 
-**Prices** (`components/home/ProduceList.tsx`): the produce list asks for `/cycles/current`, takes the cycle with the earliest cut-off, and loads `/catalog?cycleId=…&market=Dhaka`. Only products on that cycle's **published** price list are shown, each with its buyer price (`৳60 / kg`, `৬০৳ / কেজি` in Bangla). Between cycles, or before the week's price list is published, every active product is shown without a price, with a short note. Every buyer sees **Dhaka** prices for now; the market will come from the buyer's organization once that exists.
+**Prices** (`components/home/ProduceList.tsx`): the produce list asks for `/cycles/current`, takes the cycle with the earliest cut-off, and loads `/catalog?cycleId=…&market=Dhaka`. Only products on that cycle's **published** price list are shown, each with its buyer price (`৳60 / kg`, `৬০৳ / কেজি` in Bangla). Between cycles, or before the week's price list is published, every active product is shown without a price, with a short note. Visitors see **Dhaka** prices; a logged-in buyer sees their organization's market.
 
 ## Ordering
 
-`/order` (login needed) shows this week's products and prices, the same as the produce list: the cycle with the earliest cut-off, Dhaka prices. Next to them (below on phones) is the buyer's order.
+Orders belong to the buyer's **business or household** (organization). Before the first order, `/order` sends the buyer to `/organization` to set it up: type, name, phone for deliveries, address and area. There the owner also adds **staff** by phone number (Bangla digits are fine); staff log in with their own number and see and change the same order. Only the owner edits the details and staff.
+
+`/order` (login needed) shows this week's products and prices for the organization's **market** (Dhaka, or village hub prices; ops decide in the admin app). Next to them (below on phones) is the organization's order.
 
 - **Add** orders 1 unit. **−** and **+** change it by half a kilo, or by 1 piece or dozen. A typed amount is saved on Enter or when leaving the box. 0 takes the product out.
 - Every change is saved straight away by a server action (`orders/actions.ts`), and the page shows the order exactly as the API returns it. While a change is being saved, all buttons are disabled. This avoids two changes racing each other.

@@ -1,6 +1,7 @@
 using FosolHat.Application.Catalog.Dtos;
 using FosolHat.Application.Catalog.Interfaces;
 using FosolHat.Domain.Catalog;
+using FosolHat.Domain.Common;
 
 namespace FosolHat.Application.Catalog.Services;
 

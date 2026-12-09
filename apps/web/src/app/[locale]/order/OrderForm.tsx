@@ -11,6 +11,8 @@ type Order = Schema<"OrderDto">;
 type CatalogCategory = Schema<"CatalogCategoryDto">;
 
 interface OrderFormProps {
+  /** Whose order it is: every member of the organization sees and changes the same order. */
+  organizationName: string;
   cycleId: string;
   /** The last moment the order can change (UTC). */
   cutoffAt: string;
@@ -24,7 +26,7 @@ interface OrderFormProps {
  * This week's products, each with a quantity control, and the order summary next to them (below on phones).
  * Every change is saved straight away; the page then shows the order as the API returned it.
  */
-export function OrderForm({ cycleId, cutoffAt, categories, initialOrder }: OrderFormProps) {
+export function OrderForm({ organizationName, cycleId, cutoffAt, categories, initialOrder }: OrderFormProps) {
   const t = useTranslations();
   const format = useFormatter();
   const locale = useLocale();
@@ -106,7 +108,10 @@ export function OrderForm({ cycleId, cutoffAt, categories, initialOrder }: Order
 
       {/* The summary stays in view while scrolling through the products on wide screens. */}
       <aside className="h-fit space-y-4 rounded-lg border border-border bg-surface p-5 shadow-sm lg:sticky lg:top-24">
-        <h2 className="text-xl font-bold">{t("Order.summaryTitle")}</h2>
+        <div>
+          <h2 className="text-xl font-bold">{t("Order.summaryTitle")}</h2>
+          <p className="text-sm text-text-secondary">{t("Order.orderingFor", { name: organizationName })}</p>
+        </div>
 
         {isLocked && <p className="rounded-md bg-primary-light p-3 text-sm text-primary-dark">{t("Order.locked")}</p>}
         {isCancelled && <p className="rounded-md bg-surface-secondary p-3 text-sm text-text-secondary">{t("Order.cancelled")}</p>}

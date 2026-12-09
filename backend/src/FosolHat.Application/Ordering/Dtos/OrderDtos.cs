@@ -1,11 +1,14 @@
 using System.ComponentModel.DataAnnotations;
+using FosolHat.Domain.Common;
 using FosolHat.Domain.Ordering;
 
 namespace FosolHat.Application.Ordering.Dtos;
 
-/// <summary>A buyer's order for one cycle, with its lines.</summary>
+/// <summary>A buyer organization's order for one cycle, with its lines.</summary>
 /// <param name="Id">Order id.</param>
 /// <param name="CycleId">The cycle (week) it is for.</param>
+/// <param name="OrganizationId">The buyer organization that owns it.</param>
+/// <param name="Market">Whose prices it uses: Dhaka or HubLocal.</param>
 /// <param name="Status">Draft (can still change), Locked (final) or Cancelled.</param>
 /// <param name="CutoffAt">Last moment the order can change (UTC).</param>
 /// <param name="Total">What the buyer pays (BDT), paid on delivery.</param>
@@ -17,6 +20,8 @@ namespace FosolHat.Application.Ordering.Dtos;
 public record OrderDto(
     Guid Id,
     Guid CycleId,
+    Guid OrganizationId,
+    Market Market,
     OrderStatus Status,
     DateTimeOffset CutoffAt,
     decimal Total,
@@ -35,7 +40,7 @@ public record OrderDto(
         }
 
         return new OrderDto(
-            order.Id, order.CycleId, order.Status, order.CutoffAt, order.Total, lines,
+            order.Id, order.CycleId, order.OrganizationId, order.Market, order.Status, order.CutoffAt, order.Total, lines,
             order.CreatedAt, order.UpdatedAt, order.LockedAt, order.CancelledAt);
     }
 }
@@ -65,14 +70,15 @@ public record SetOrderLineRequest([Range(0, 10_000)] decimal Quantity);
 /// <summary>One order in the admin list, without its lines.</summary>
 /// <param name="Id">Order id.</param>
 /// <param name="CycleId">The cycle (week) it is for.</param>
-/// <param name="BuyerUserId">The buyer user who placed it.</param>
-/// <param name="BuyerPhoneNumber">The buyer's phone number, or null if the user no longer exists.</param>
+/// <param name="OrganizationId">The buyer organization that owns it.</param>
+/// <param name="OrganizationName">The organization's name, or null if it no longer exists.</param>
+/// <param name="Market">Whose prices it uses: Dhaka or HubLocal.</param>
 /// <param name="Status">Draft, Locked or Cancelled.</param>
 /// <param name="LineCount">How many products are in it.</param>
 /// <param name="Total">What the buyer pays (BDT).</param>
 /// <param name="UpdatedAt">When it last changed (UTC).</param>
 public record AdminOrderSummaryDto(
-    Guid Id, Guid CycleId, Guid BuyerUserId, string? BuyerPhoneNumber, OrderStatus Status, int LineCount, decimal Total, DateTimeOffset UpdatedAt);
+    Guid Id, Guid CycleId, Guid OrganizationId, string? OrganizationName, Market Market, OrderStatus Status, int LineCount, decimal Total, DateTimeOffset UpdatedAt);
 
 /// <summary>How much of one product all buyers have ordered in a cycle (cancelled orders not counted).</summary>
 /// <param name="ProductId">Product id.</param>

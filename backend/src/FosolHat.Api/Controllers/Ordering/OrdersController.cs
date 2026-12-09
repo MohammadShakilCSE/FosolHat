@@ -8,8 +8,9 @@ using Microsoft.AspNetCore.Mvc;
 namespace FosolHat.Api.Controllers.Ordering;
 
 /// <summary>
-/// The logged-in buyer's weekly orders. A buyer has at most one order per cycle (week); it is created by setting its first
-/// line, can change until the cycle's cut-off, and is then locked automatically. Payment is collected on delivery.
+/// The logged-in buyer's organization's weekly orders. An organization has at most one order per cycle (week), shared by all
+/// its members. It is created by setting its first line, can change until the cycle's cut-off, and is then locked
+/// automatically. Payment is collected on delivery.
 /// </summary>
 [ApiController]
 [Route("orders")]
@@ -25,7 +26,7 @@ public class OrdersController : ControllerBase
         _orderService = orderService;
     }
 
-    /// <summary>The caller's orders, newest first (at most 100).</summary>
+    /// <summary>The caller's organization's orders, newest first (at most 100). Empty when the caller has no organization yet.</summary>
     /// <param name="cycleId">Only this cycle's order (a list of zero or one). Leave empty for all.</param>
     /// <param name="cancellationToken">Cancelled when the caller disconnects.</param>
     [HttpGet]
@@ -36,7 +37,7 @@ public class OrdersController : ControllerBase
         return Ok(orders);
     }
 
-    /// <summary>One of the caller's orders, with its lines.</summary>
+    /// <summary>One of the caller's organization's orders, with its lines.</summary>
     /// <response code="403">`order.not_yours`.</response>
     /// <response code="404">`order.not_found`.</response>
     [HttpGet("{orderId:guid}")]
@@ -49,13 +50,14 @@ public class OrdersController : ControllerBase
     }
 
     /// <summary>
-    /// Sets how much of a product the caller orders in this cycle; 0 takes it out. Creates the caller's order for the cycle
-    /// on the first call. The price is this week's published Dhaka price. On a cancelled order this starts a new, empty draft with only this product.
+    /// Sets how much of a product the caller's organization orders in this cycle; 0 takes it out. Creates the organization's
+    /// order for the cycle on the first call. The price is this week's published price for the organization's market.
+    /// On a cancelled order this starts a new, empty draft with only this product.
     /// </summary>
     /// <response code="400">Validation failed (quantity below 0 or above 10 000).</response>
     /// <response code="404">`cycle.not_found`.</response>
     /// <response code="409">
-    /// `order.cutoff_passed`, `order.locked`, `order_line.not_for_sale` (not on this week's price list),
+    /// `order.no_organization` (set one up first), `order.cutoff_passed`, `order.locked`, `order_line.not_for_sale` (not on this week's price list),
     /// `order_line.invalid_quantity` (more than 3 decimals), `order_line.whole_units_only`, or `request.conflict`.
     /// </response>
     [HttpPut("cycles/{cycleId:guid}/lines/{productId:guid}")]
@@ -70,7 +72,7 @@ public class OrdersController : ControllerBase
         return Ok(order);
     }
 
-    /// <summary>Cancels one of the caller's orders. Setting a line again before the cut-off starts a new, empty draft.</summary>
+    /// <summary>Cancels one of the caller's organization's orders. Setting a line again before the cut-off starts a new, empty draft.</summary>
     /// <response code="403">`order.not_yours`.</response>
     /// <response code="404">`order.not_found`.</response>
     /// <response code="409">`order.cutoff_passed`, `order.locked` or `request.conflict`.</response>

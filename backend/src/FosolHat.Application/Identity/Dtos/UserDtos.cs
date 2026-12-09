@@ -8,8 +8,8 @@ namespace FosolHat.Application.Identity.Dtos;
 /// <param name="PhoneNumber">Always "+8801XXXXXXXXX".</param>
 /// <param name="Role">Buyer, HubAgent, Driver, Ops or Admin.</param>
 /// <param name="IsActive">False when an admin has blocked the user.</param>
-/// <param name="CreatedAt">First login.</param>
-/// <param name="LastLoginAt">Last SMS login. Null if never (cannot happen today, kept for imported users).</param>
+/// <param name="CreatedAt">First login, or when an organization owner added them as staff.</param>
+/// <param name="LastLoginAt">Last login. Null if never: staff added by an organization owner who haven't logged in yet.</param>
 public record UserDto(
     Guid Id,
     string PhoneNumber,

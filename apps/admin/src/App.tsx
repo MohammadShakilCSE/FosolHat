@@ -7,6 +7,7 @@ import { CycleSchedulesPage } from "./pages/cycles/CycleSchedulesPage";
 import { CyclesPage } from "./pages/cycles/CyclesPage";
 import { HomePage } from "./pages/HomePage";
 import { OrdersPage } from "./pages/orders/OrdersPage";
+import { OrganizationsPage } from "./pages/organizations/OrganizationsPage";
 import { PriceListsPage } from "./pages/price-lists/PriceListsPage";
 import { ProductsPage } from "./pages/products/ProductsPage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
@@ -31,6 +32,7 @@ export function AppRoutes() {
           <Route path="categories" element={<CategoriesPage />} />
           <Route path="price-lists" element={<PriceListsPage />} />
           <Route path="orders" element={<OrdersPage />} />
+          <Route path="organizations" element={<OrganizationsPage />} />
           <Route path="cycles" element={<CyclesPage />} />
           <Route path="cycle-schedules" element={<CycleSchedulesPage />} />
           <Route path="users" element={<UsersPage />} />

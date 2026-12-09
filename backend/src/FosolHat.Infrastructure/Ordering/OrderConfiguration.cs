@@ -12,9 +12,11 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
         builder.HasKey(o => o.Id);
 
         builder.Property(o => o.Status).HasConversion<string>().HasMaxLength(20);
+        builder.Property(o => o.Market).HasConversion<string>().HasMaxLength(20);
 
-        // One order per buyer and cycle. No foreign keys to cycles or users: they belong to other areas (other schemas).
-        builder.HasIndex(o => new { o.CycleId, o.BuyerUserId }).IsUnique();
+        // One order per organization and cycle. No foreign keys to cycles, organizations or users:
+        // they belong to other areas (other schemas).
+        builder.HasIndex(o => new { o.CycleId, o.OrganizationId }).IsUnique();
 
         // The lock job looks for drafts past their cut-off every minute.
         builder.HasIndex(o => new { o.Status, o.CutoffAt });

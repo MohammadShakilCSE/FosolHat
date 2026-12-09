@@ -30,6 +30,8 @@ public static class DependencyInjection
         // Identity
         services.AddScoped<IAuthService, AuthService>();
         services.AddScoped<IUserAdminService, UserAdminService>();
+        services.AddScoped<IOrganizationService, OrganizationService>();
+        services.AddScoped<IOrganizationAdminService, OrganizationAdminService>();
         AddRuntimeSettings(services, IdentityRuntimeSettings.All);
 
         // Ordering

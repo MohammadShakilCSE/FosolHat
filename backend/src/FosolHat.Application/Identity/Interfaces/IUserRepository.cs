@@ -16,6 +16,9 @@ public interface IUserRepository
     /// <summary>Read-only list (changes are NOT saved), newest first, optionally only one role.</summary>
     Task<List<User>> ListAsync(UserRole? role, CancellationToken cancellationToken);
 
+    /// <summary>Read-only: the users with these ids. Unknown ids are left out.</summary>
+    Task<List<User>> ListByIdsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken);
+
     /// <summary>Marks a new user to be inserted on the next save.</summary>
     void Add(User user);
 }

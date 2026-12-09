@@ -14,7 +14,8 @@ public class OrderTests
 
     private static Order CreateDraft()
     {
-        return new Order(cycleId: Guid.NewGuid(), buyerUserId: Guid.NewGuid(), Cutoff, Now);
+        return new Order(
+            cycleId: Guid.NewGuid(), organizationId: Guid.NewGuid(), createdByUserId: Guid.NewGuid(), Market.Dhaka, Cutoff, Now);
     }
 
     [Fact]

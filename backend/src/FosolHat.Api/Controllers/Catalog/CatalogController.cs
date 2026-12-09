@@ -4,6 +4,7 @@ using FosolHat.Domain.Catalog;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using FosolHat.Domain.Common;
 
 namespace FosolHat.Api.Controllers.Catalog;
 

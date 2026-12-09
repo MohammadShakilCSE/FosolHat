@@ -4,8 +4,9 @@ import { Suspense } from "react";
 import { Container } from "@/components/Container";
 import { Notice } from "@/components/Notice";
 import { ACCESS_TOKEN_COOKIE } from "@/auth/cookies";
-import { redirect } from "@/i18n/navigation";
+import { Link, redirect } from "@/i18n/navigation";
 import { apiClient, bearer } from "@/lib/api";
+import { loadMyOrganization } from "@/organizations/load";
 import { OrderForm } from "./OrderForm";
 
 /** The logged-in buyer's order for this week: pick products and quantities until the cut-off. */
@@ -38,6 +39,32 @@ async function ThisWeeksOrder({ locale }: { locale: string }) {
     return redirect({ href: "/login", locale });
   }
 
+  // Orders belong to the buyer's business or household: they set it up first, so we know where to deliver.
+  const myOrganization = await loadMyOrganization(accessToken);
+  if (myOrganization.kind === "loggedOut") {
+    return redirect({ href: "/login", locale });
+  }
+  if (myOrganization.kind === "notABuyer") {
+    return <Notice text={t("notABuyer")} />;
+  }
+  if (myOrganization.kind === "error") {
+    return <Notice text={t("loadError")} />;
+  }
+  if (myOrganization.kind === "none") {
+    return (
+      <div className="max-w-xl space-y-4 rounded-lg border border-border bg-surface p-6 shadow-sm">
+        <p className="text-lg">{t("setUpFirst")}</p>
+        <Link
+          href="/organization"
+          className="inline-block rounded-md bg-primary px-6 py-3 font-semibold text-text-on-primary transition-colors duration-200 hover:bg-primary-hover"
+        >
+          {t("setUpButton")}
+        </Link>
+      </div>
+    );
+  }
+  const organization = myOrganization.organization;
+
   // The cycle taking orders with the earliest cut-off, like the produce list.
   const cycles = await apiClient.GET("/cycles/current");
   if (cycles.data === undefined) {
@@ -49,8 +76,10 @@ async function ThisWeeksOrder({ locale }: { locale: string }) {
     return <Notice text={t("noCycle")} />;
   }
 
-  // Every buyer orders at Dhaka prices for now (see ProduceList.tsx).
-  const catalog = await apiClient.GET("/catalog", { params: { query: { cycleId: cycle.id, market: "Dhaka" } } });
+  // The organization's market decides the prices (Dhaka, or HubLocal near a village hub).
+  const catalog = await apiClient.GET("/catalog", {
+    params: { query: { cycleId: cycle.id, market: organization.market } },
+  });
   if (catalog.data === undefined) {
     return <Notice text={t("loadError")} />;
   }
@@ -62,19 +91,13 @@ async function ThisWeeksOrder({ locale }: { locale: string }) {
     params: { query: { cycleId: cycle.id } },
     headers: bearer(accessToken),
   });
-  if (orders.response.status === 401) {
-    // The token was rejected (user deactivated, logged out elsewhere): log in again.
-    return redirect({ href: "/login", locale });
-  }
-  if (orders.response.status === 403) {
-    return <Notice text={t("notABuyer")} />;
-  }
   if (orders.data === undefined) {
     return <Notice text={t("loadError")} />;
   }
 
   return (
     <OrderForm
+      organizationName={organization.name}
       cycleId={cycle.id}
       cutoffAt={cycle.cutoffAt}
       categories={catalog.data}
