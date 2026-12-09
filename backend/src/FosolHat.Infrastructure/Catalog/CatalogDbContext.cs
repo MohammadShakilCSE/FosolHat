@@ -17,6 +17,7 @@ public class CatalogDbContext : DbContext, ICatalogUnitOfWork
 
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Product> Products => Set<Product>();
+    public DbSet<PriceList> PriceLists => Set<PriceList>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

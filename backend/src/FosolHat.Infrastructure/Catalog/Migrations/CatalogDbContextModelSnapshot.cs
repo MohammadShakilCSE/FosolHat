@@ -55,6 +55,94 @@ namespace FosolHat.Infrastructure.Catalog.Migrations
                     b.ToTable("categories", "catalog");
                 });
 
+            modelBuilder.Entity("FosolHat.Domain.Catalog.PriceItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("BuyerPrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("buyer_price");
+
+                    b.Property<decimal>("FarmerPrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("farmer_price");
+
+                    b.Property<decimal>("GradeAPremiumPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)")
+                        .HasColumnName("grade_a_premium_percent");
+
+                    b.Property<Guid>("PriceListId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("price_list_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_price_items");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_price_items_product_id");
+
+                    b.HasIndex("PriceListId", "ProductId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_price_items_price_list_id_product_id");
+
+                    b.ToTable("price_items", "catalog");
+                });
+
+            modelBuilder.Entity("FosolHat.Domain.Catalog.PriceList", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CycleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cycle_id");
+
+                    b.Property<string>("Market")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("market");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_price_lists");
+
+                    b.HasIndex("CycleId", "Market")
+                        .IsUnique()
+                        .HasDatabaseName("ix_price_lists_cycle_id_market");
+
+                    b.ToTable("price_lists", "catalog");
+                });
+
             modelBuilder.Entity("FosolHat.Domain.Catalog.Product", b =>
                 {
                     b.Property<Guid>("Id")
@@ -101,6 +189,23 @@ namespace FosolHat.Infrastructure.Catalog.Migrations
                     b.ToTable("products", "catalog");
                 });
 
+            modelBuilder.Entity("FosolHat.Domain.Catalog.PriceItem", b =>
+                {
+                    b.HasOne("FosolHat.Domain.Catalog.PriceList", null)
+                        .WithMany("Items")
+                        .HasForeignKey("PriceListId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_price_items_price_lists_price_list_id");
+
+                    b.HasOne("FosolHat.Domain.Catalog.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_price_items_products_product_id");
+                });
+
             modelBuilder.Entity("FosolHat.Domain.Catalog.Product", b =>
                 {
                     b.HasOne("FosolHat.Domain.Catalog.Category", null)
@@ -109,6 +214,11 @@ namespace FosolHat.Infrastructure.Catalog.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired()
                         .HasConstraintName("fk_products_categories_category_id");
+                });
+
+            modelBuilder.Entity("FosolHat.Domain.Catalog.PriceList", b =>
+                {
+                    b.Navigation("Items");
                 });
 #pragma warning restore 612, 618
         }

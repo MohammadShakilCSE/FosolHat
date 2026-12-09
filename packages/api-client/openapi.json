@@ -2947,6 +2947,764 @@
         }
       }
     },
+    "/admin/price-lists": {
+      "get": {
+        "tags": [
+          "AdminPriceLists"
+        ],
+        "summary": "Lists price lists (without their prices), newest first, at most 200.",
+        "parameters": [
+          {
+            "name": "cycleId",
+            "in": "query",
+            "description": "Only this cycle's price lists. Leave empty for all.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PriceListSummaryDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PriceListSummaryDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PriceListSummaryDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "AdminPriceLists"
+        ],
+        "summary": "Creates a draft price list for a cycle that is still accepting orders. Give `copyFromPriceListId` to start from\r\nanother list's prices (e.g. last week's); products that are no longer active are left out.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePriceListRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePriceListRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePriceListRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (unknown market).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`cycle.not_found`, or `price_list.not_found` (the list to copy from).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`price_list.cycle_closed` (past the cut-off) or `price_list.already_exists` (this cycle and market).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/price-lists/{priceListId}": {
+      "get": {
+        "tags": [
+          "AdminPriceLists"
+        ],
+        "summary": "Gets one price list with all its prices, ordered by product name.",
+        "parameters": [
+          {
+            "name": "priceListId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`price_list.not_found`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/price-lists/{priceListId}/items/{productId}": {
+      "put": {
+        "tags": [
+          "AdminPriceLists"
+        ],
+        "summary": "Adds a product to a draft price list, or changes its prices. Returns the whole list.",
+        "parameters": [
+          {
+            "name": "priceListId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPriceItemRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPriceItemRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPriceItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (price not above 0, premium outside 0–100).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`price_list.not_found`, `product.not_found` or `cycle.not_found`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`price_list.already_published`, `price_list.cycle_closed`, `price_list.product_inactive`, `price_item.invalid_price`\r\n(more than 2 decimals), `price_item.buyer_below_farmer`, `price_item.invalid_premium`, or `request.conflict`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "AdminPriceLists"
+        ],
+        "summary": "Takes a product off a draft price list (safe if it isn't on it). Returns the whole list.",
+        "parameters": [
+          {
+            "name": "priceListId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "productId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`price_list.not_found` or `cycle.not_found`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`price_list.already_published`, `price_list.cycle_closed` or `request.conflict`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/price-lists/{priceListId}/publish": {
+      "post": {
+        "tags": [
+          "AdminPriceLists"
+        ],
+        "summary": "Publishes a draft: buyers see its prices from now on, and they can no longer change.",
+        "parameters": [
+          {
+            "name": "priceListId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceListDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`price_list.not_found` or `cycle.not_found`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`price_list.empty`, `price_list.already_published`, `price_list.cycle_closed` or `request.conflict`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/products": {
       "get": {
         "tags": [
@@ -3841,7 +4599,27 @@
         "tags": [
           "Catalog"
         ],
-        "summary": "Everything buyers can see: categories in their sort order, each with its active products.\r\nNo login needed. Prices will be added with the weekly price lists.",
+        "summary": "What buyers can see: categories in their sort order, each with its active products. No login needed.\r\nGive `cycleId` (from `/cycles/current`) to get this week's prices: then only the products on the cycle's published\r\nprice list for the market are returned, with `buyerPrice`, and the list is empty until a price list is published.\r\nWithout `cycleId`, every active product is returned without a price.",
+        "parameters": [
+          {
+            "name": "cycleId",
+            "in": "query",
+            "description": "The cycle (week) to show prices for. Leave empty for the product list without prices.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "market",
+            "in": "query",
+            "description": "Which market's prices: Dhaka (default) or HubLocal. Only used with `cycleId`.",
+            "schema": {
+              "default": "Dhaka",
+              "$ref": "#/components/schemas/Market"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "OK",
@@ -3868,6 +4646,26 @@
                   "items": {
                     "$ref": "#/components/schemas/CatalogCategoryDto"
                   }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
                 }
               }
             }
@@ -3951,7 +4749,8 @@
           "nameBn",
           "nameEn",
           "unit",
-          "imageUrl"
+          "imageUrl",
+          "buyerPrice"
         ],
         "type": "object",
         "properties": {
@@ -3978,9 +4777,17 @@
               "string"
             ],
             "description": "Full address of the product photo, or null when it has none."
+          },
+          "buyerPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "This week's price per unit (BDT) from the cycle's published price list. Null when the catalogue was asked for without a cycle.",
+            "format": "double"
           }
         },
-        "description": "A product in the public catalogue. Prices come with the weekly price lists (not built yet)."
+        "description": "A product in the public catalogue."
       },
       "CategoryDto": {
         "required": [
@@ -4024,6 +4831,34 @@
           }
         },
         "description": "Body for changing a user's role."
+      },
+      "CreatePriceListRequest": {
+        "required": [
+          "cycleId",
+          "market",
+          "copyFromPriceListId"
+        ],
+        "type": "object",
+        "properties": {
+          "cycleId": {
+            "type": "string",
+            "description": "A cycle that is still accepting orders.",
+            "format": "uuid"
+          },
+          "market": {
+            "description": "Dhaka or HubLocal. Only one price list per cycle and market.",
+            "$ref": "#/components/schemas/Market"
+          },
+          "copyFromPriceListId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Optional: another price list (e.g. last week's) to copy the prices from. Products that are no longer active are left out.",
+            "format": "uuid"
+          }
+        },
+        "description": "Body for creating a draft price list."
       },
       "CycleDto": {
         "required": [
@@ -4194,6 +5029,13 @@
         "type": "string",
         "format": "binary"
       },
+      "Market": {
+        "enum": [
+          "Dhaka",
+          "HubLocal"
+        ],
+        "description": "Where produce is sold. Each market has its own price list per cycle."
+      },
       "OtpRequestedDto": {
         "required": [
           "otpRequired",
@@ -4218,6 +5060,164 @@
           }
         },
         "description": "Answer to a code request."
+      },
+      "PriceItemDto": {
+        "required": [
+          "productId",
+          "productNameBn",
+          "productNameEn",
+          "unit",
+          "farmerPrice",
+          "buyerPrice",
+          "gradeAPremiumPercent"
+        ],
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "description": "Product id.",
+            "format": "uuid"
+          },
+          "productNameBn": {
+            "type": "string",
+            "description": "Product name in Bangla."
+          },
+          "productNameEn": {
+            "type": "string",
+            "description": "Product name in English."
+          },
+          "unit": {
+            "description": "The unit the prices are for: Kg, Piece or Dozen.",
+            "$ref": "#/components/schemas/ProductUnit"
+          },
+          "farmerPrice": {
+            "type": "number",
+            "description": "What the farmer gets per unit for grade B (BDT).",
+            "format": "double"
+          },
+          "buyerPrice": {
+            "type": "number",
+            "description": "What the buyer pays per unit (BDT).",
+            "format": "double"
+          },
+          "gradeAPremiumPercent": {
+            "type": "number",
+            "description": "Extra paid to the farmer for grade A, in percent of the farmer price.",
+            "format": "double"
+          }
+        },
+        "description": "The price of one product in a price list."
+      },
+      "PriceListDto": {
+        "required": [
+          "id",
+          "cycleId",
+          "market",
+          "status",
+          "publishedAt",
+          "updatedAt",
+          "items"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Price list id.",
+            "format": "uuid"
+          },
+          "cycleId": {
+            "type": "string",
+            "description": "The cycle (week) these prices are for.",
+            "format": "uuid"
+          },
+          "market": {
+            "description": "Dhaka or HubLocal.",
+            "$ref": "#/components/schemas/Market"
+          },
+          "status": {
+            "description": "Draft (can change) or Published (final, visible to buyers).",
+            "$ref": "#/components/schemas/PriceListStatus"
+          },
+          "publishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was published (UTC), or null for a draft.",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When it last changed (UTC).",
+            "format": "date-time"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceItemDto"
+            },
+            "description": "One price per product, ordered by the product's English name."
+          }
+        },
+        "description": "A price list with all its prices."
+      },
+      "PriceListStatus": {
+        "enum": [
+          "Draft",
+          "Published"
+        ],
+        "description": "A price list is prepared as a Draft and then published. Published prices never change."
+      },
+      "PriceListSummaryDto": {
+        "required": [
+          "id",
+          "cycleId",
+          "market",
+          "status",
+          "publishedAt",
+          "updatedAt",
+          "itemCount"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Price list id.",
+            "format": "uuid"
+          },
+          "cycleId": {
+            "type": "string",
+            "description": "The cycle (week) these prices are for.",
+            "format": "uuid"
+          },
+          "market": {
+            "description": "Dhaka or HubLocal.",
+            "$ref": "#/components/schemas/Market"
+          },
+          "status": {
+            "description": "Draft or Published.",
+            "$ref": "#/components/schemas/PriceListStatus"
+          },
+          "publishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was published (UTC), or null for a draft.",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "description": "When it last changed (UTC).",
+            "format": "date-time"
+          },
+          "itemCount": {
+            "type": "integer",
+            "description": "Number of products on the list.",
+            "format": "int32"
+          }
+        },
+        "description": "A price list in the admin list (without its items)."
       },
       "ProblemDetails": {
         "type": "object",
@@ -4434,6 +5434,32 @@
           }
         },
         "description": "Body for creating or updating a product."
+      },
+      "SetPriceItemRequest": {
+        "required": [
+          "farmerPrice",
+          "buyerPrice",
+          "gradeAPremiumPercent"
+        ],
+        "type": "object",
+        "properties": {
+          "farmerPrice": {
+            "type": "number",
+            "description": "BDT per unit, more than 0, at most 2 decimals.",
+            "format": "double"
+          },
+          "buyerPrice": {
+            "type": "number",
+            "description": "BDT per unit, at least the farmer price, at most 2 decimals.",
+            "format": "double"
+          },
+          "gradeAPremiumPercent": {
+            "type": "number",
+            "description": "0 to 100 (e.g. 10 = +10 % for grade A).",
+            "format": "double"
+          }
+        },
+        "description": "Body for setting one product's prices in a draft price list."
       },
       "SettingDto": {
         "required": [
@@ -4688,6 +5714,9 @@
     },
     {
       "name": "AdminCategories"
+    },
+    {
+      "name": "AdminPriceLists"
     },
     {
       "name": "AdminProducts"
