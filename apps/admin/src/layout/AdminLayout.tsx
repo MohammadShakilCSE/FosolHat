@@ -3,6 +3,7 @@ import {
   CalendarOutlined,
   HomeOutlined,
   LogoutOutlined,
+  ProfileOutlined,
   ScheduleOutlined,
   SettingOutlined,
   TagsOutlined,
@@ -27,6 +28,7 @@ export function AdminLayout() {
     { type: "group", label: "Catalog", children: [
       { key: "/admin/products", icon: <AppstoreOutlined />, label: "Products" },
       { key: "/admin/categories", icon: <TagsOutlined />, label: "Categories" },
+      { key: "/admin/price-lists", icon: <ProfileOutlined />, label: "Price lists" },
     ] },
     { type: "group", label: "Cycles", children: [
       { key: "/admin/cycles", icon: <CalendarOutlined />, label: "Cycles" },

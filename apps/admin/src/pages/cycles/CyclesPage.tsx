@@ -2,6 +2,7 @@ import { ThunderboltOutlined } from "@ant-design/icons";
 import type { Schema } from "@fosolhat/api-client";
 import { Alert, App, Button, Popconfirm, Select, Space, Table, Tag } from "antd";
 import { useState } from "react";
+import { useNavigate } from "react-router";
 import { api, queryClient } from "../../api";
 import { getErrorMessage } from "../../common/errors";
 import { PageHeader } from "../../layout/PageHeader";
@@ -14,6 +15,7 @@ type CycleStatus = Schema<"CycleStatus">;
 /** Every weekly cycle, newest first. Ops move a cycle to its next step by hand until the later modules do it. */
 export function CyclesPage() {
   const { message } = App.useApp();
+  const navigate = useNavigate();
   const [scheduleId, setScheduleId] = useState<string | undefined>(undefined);
   const [status, setStatus] = useState<CycleStatus | undefined>(undefined);
 
@@ -104,16 +106,20 @@ export function CyclesPage() {
           },
           {
             title: "",
-            width: 170,
+            width: 250,
             render: (_, cycle) => {
               const next = nextStatus(cycle.status);
-              if (next === null) {
-                return null;
-              }
               return (
-                <Popconfirm title={`Move this cycle to ${next}?`} onConfirm={() => advanceCycle(cycle)}>
-                  <Button size="small">Move to {next}</Button>
-                </Popconfirm>
+                <Space>
+                  <Button size="small" onClick={() => navigate(`/admin/price-lists?cycleId=${cycle.id}`)}>
+                    Prices
+                  </Button>
+                  {next !== null && (
+                    <Popconfirm title={`Move this cycle to ${next}?`} onConfirm={() => advanceCycle(cycle)}>
+                      <Button size="small">Move to {next}</Button>
+                    </Popconfirm>
+                  )}
+                </Space>
               );
             },
           },

@@ -65,3 +65,9 @@ export const weekDays: Schema<"DayOfWeek">[] = [
 ];
 
 export const productUnits: Schema<"ProductUnit">[] = ["Kg", "Piece", "Dozen"];
+export const markets: Schema<"Market">[] = ["Dhaka", "HubLocal"];
+
+/** "৳60.00": an amount in Bangladeshi taka. */
+export function formatTaka(value: number): string {
+  return `৳${value.toFixed(2)}`;
+}

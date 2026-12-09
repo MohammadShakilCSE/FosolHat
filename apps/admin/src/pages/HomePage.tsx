@@ -1,5 +1,5 @@
 import { AppstoreOutlined, CalendarOutlined, ClockCircleOutlined, TagsOutlined } from "@ant-design/icons";
-import { Alert, Card, Col, Empty, Flex, Row, Tag, Typography } from "antd";
+import { Alert, Button, Card, Col, Empty, Flex, Row, Tag, Typography } from "antd";
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { api } from "../api";
@@ -109,6 +109,10 @@ export function HomePage() {
               <CycleDate label="Cut-off" value={formatDateTime(cycle.cutoffAt)} />
               <CycleDate label="Harvest" value={formatDate(cycle.harvestDate)} />
               <CycleDate label="Delivery" value={formatDate(cycle.deliveryDate)} />
+
+              <Button block style={{ marginTop: 12 }} onClick={() => navigate(`/admin/price-lists?cycleId=${cycle.id}`)}>
+                Set prices
+              </Button>
             </Card>
           </Col>
         ))}
