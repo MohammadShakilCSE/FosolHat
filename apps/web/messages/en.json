@@ -75,7 +75,7 @@
     "promise4Title": "Pay for what arrives",
     "promise4Text": "Delivered less than you ordered? The difference goes back to you.",
     "produceTitle": "What's growing",
-    "produceText": "Prices are published with each week's price list.",
+    "produceText": "This week's harvest at this week's prices. Prices are set once a week and stay the same until the cut-off.",
     "noProduce": "The produce list is being prepared.",
     "productCount": "{count, plural, one {# item} other {# items}}",
     "viewAllProduce": "View all {count, number} products",
@@ -91,7 +91,9 @@
     "stat3Value": "100%",
     "stat3Label": "Of every harvest is already ordered",
     "stat4Value": "2",
-    "stat4Label": "Languages: Bangla and English"
+    "stat4Label": "Languages: Bangla and English",
+    "pricesFor": "This week's prices · order by {cutoff}",
+    "pricesNotYet": "This week's prices aren't published yet. Here is what we grow; check back soon."
   },
   "Cycle": {
     "closesIn": "Orders close in {time}",
@@ -108,6 +110,11 @@
     "Kg": "by the kg",
     "Piece": "by the piece",
     "Dozen": "by the dozen"
+  },
+  "PerUnit": {
+    "Kg": "/ kg",
+    "Piece": "/ piece",
+    "Dozen": "/ dozen"
   },
   "Login": {
     "title": "Log in",

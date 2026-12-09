@@ -1,5 +1,5 @@
 import type { Schema } from "@fosolhat/api-client/fetch";
-import { getLocale, getTranslations } from "next-intl/server";
+import { getFormatter, getLocale, getTranslations } from "next-intl/server";
 import { connection } from "next/server";
 import { Icon } from "@/components/icons";
 import { Notice } from "@/components/Notice";
@@ -8,6 +8,18 @@ import { apiClient } from "@/lib/api";
 
 type CatalogCategory = Schema<"CatalogCategoryDto">;
 type CatalogProduct = Schema<"CatalogProductDto">;
+type Market = Schema<"Market">;
+
+// Every buyer sees Dhaka prices for now. Once buyers belong to an organization with an address, the market
+// will come from there (HubLocal for buyers near a hub).
+const MARKET: Market = "Dhaka";
+
+/** What the produce list shows: the products, and the cut-off of the week whose prices they carry (if any). */
+interface Produce {
+  categories: CatalogCategory[];
+  /** The cut-off of the cycle these prices belong to, or null when the products are shown without prices. */
+  pricedUntil: string | null;
+}
 
 /** How many products the landing page shows; the rest are on the /produce page. */
 const PREVIEW_COUNT = 8;
@@ -24,7 +36,7 @@ const TILE_COLORS = [
 ];
 
 /**
- * The active products. No prices yet: those come with the weekly price list.
+ * The active products with this week's prices.
  * - preview (landing page): the first few products in one grid, and a button to the /produce page.
  * - otherwise (/produce page): every product, grouped by category.
  */
@@ -34,21 +46,38 @@ export async function ProduceList({ preview = false }: { preview?: boolean }) {
   const t = await getTranslations();
   const locale = await getLocale();
 
-  let categories: CatalogCategory[] | undefined;
+  const format = await getFormatter();
+
+  let produce: Produce | undefined;
   try {
-    const { data } = await apiClient.GET("/catalog");
-    categories = data;
+    produce = await loadProduce();
   } catch {
-    categories = undefined;
+    produce = undefined;
   }
 
-  if (categories === undefined) {
+  if (produce === undefined) {
     return <Notice text={t("Home.produceError")} />;
   }
 
+  const { categories, pricedUntil } = produce;
   if (categories.length === 0) {
     return <Notice text={t("Home.noProduce")} />;
   }
+
+  // One line above the cards: until when these prices hold, or that this week's prices aren't out yet.
+  const priceNote =
+    pricedUntil !== null ? (
+      <p className="mb-6 inline-flex items-center gap-2 rounded-full bg-accent-light px-4 py-2 text-sm font-medium text-primary-dark">
+        <Icon name="basket" className="size-4 shrink-0 text-accent-dark" />
+        {t("Home.pricesFor", {
+          cutoff: format.dateTime(new Date(pricedUntil), { weekday: "long", hour: "numeric", minute: "2-digit" }),
+        })}
+      </p>
+    ) : (
+      <div className="mb-6">
+        <Notice text={t("Home.pricesNotYet")} />
+      </div>
+    );
 
   if (preview) {
     // All products in one list, each with the name of its category.
@@ -61,6 +90,7 @@ export async function ProduceList({ preview = false }: { preview?: boolean }) {
 
     return (
       <div>
+        {priceNote}
         <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
           {allProducts.slice(0, PREVIEW_COUNT).map(({ product, categoryName }, index) => (
             <ProductCard key={product.id} product={product} categoryName={categoryName} colorIndex={index} />
@@ -83,35 +113,73 @@ export async function ProduceList({ preview = false }: { preview?: boolean }) {
   }
 
   return (
-    <div className="space-y-12">
-      {categories.map((category) => (
-        <section key={category.id}>
-          {/* Category name, how many products, and a thin line to the edge */}
-          <div className="mb-5 flex items-center gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-dark text-accent">
-              <Icon name="sprout" className="size-5" />
-            </span>
-            <h2 className="font-display text-2xl font-bold text-primary-dark">
-              {locale === "bn" ? category.nameBn : category.nameEn}
-            </h2>
-            <span className="shrink-0 rounded-full bg-accent-light px-3 py-1 text-xs font-semibold text-accent-dark">
-              {t("Home.productCount", { count: category.products.length })}
-            </span>
-            <span className="hidden h-px flex-1 bg-border sm:block" />
-          </div>
+    <div>
+      {priceNote}
+      <div className="space-y-12">
+        {categories.map((category) => (
+          <section key={category.id}>
+            {/* Category name, how many products, and a thin line to the edge */}
+            <div className="mb-5 flex items-center gap-3">
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-dark text-accent">
+                <Icon name="sprout" className="size-5" />
+              </span>
+              <h2 className="font-display text-2xl font-bold text-primary-dark">
+                {locale === "bn" ? category.nameBn : category.nameEn}
+              </h2>
+              <span className="shrink-0 rounded-full bg-accent-light px-3 py-1 text-xs font-semibold text-accent-dark">
+                {t("Home.productCount", { count: category.products.length })}
+              </span>
+              <span className="hidden h-px flex-1 bg-border sm:block" />
+            </div>
 
-          <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            {category.products.map((product, index) => (
-              <ProductCard key={product.id} product={product} colorIndex={index} />
-            ))}
-          </ul>
-        </section>
-      ))}
+            <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+              {category.products.map((product, index) => (
+                <ProductCard key={product.id} product={product} colorIndex={index} />
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
     </div>
   );
 }
 
-/** One product: its photo (or, without one, a coloured tile with its first letter), then the name and how it is sold. */
+/**
+ * This week's products and prices: the published price list of the cycle taking orders with the earliest cut-off.
+ * Between cycles, or before the week's price list is published, every active product is shown without a price,
+ * so the page never looks empty. Throws when the API can't be reached.
+ */
+async function loadProduce(): Promise<Produce> {
+  const cycles = await apiClient.GET("/cycles/current");
+  if (cycles.data === undefined) {
+    throw new Error("Could not load the current cycles.");
+  }
+
+  const currentCycle = cycles.data[0];
+  if (currentCycle !== undefined) {
+    const priced = await apiClient.GET("/catalog", {
+      params: { query: { cycleId: currentCycle.id, market: MARKET } },
+    });
+    if (priced.data === undefined) {
+      throw new Error("Could not load this week's prices.");
+    }
+    // Empty = no price list published for this cycle yet: fall through to the list without prices.
+    if (priced.data.length > 0) {
+      return { categories: priced.data, pricedUntil: currentCycle.cutoffAt };
+    }
+  }
+
+  const unpriced = await apiClient.GET("/catalog");
+  if (unpriced.data === undefined) {
+    throw new Error("Could not load the produce list.");
+  }
+  return { categories: unpriced.data, pricedUntil: null };
+}
+
+/**
+ * One product: its photo (or, without one, a coloured tile with its first letter), then the name and either
+ * this week's price per unit ("৳60 / kg") or, without a price, how it is sold ("by the kg").
+ */
 async function ProductCard({
   product,
   categoryName,
@@ -122,7 +190,8 @@ async function ProductCard({
   categoryName?: string;
   colorIndex: number;
 }) {
-  const t = await getTranslations("Units");
+  const t = await getTranslations();
+  const format = await getFormatter();
   const locale = await getLocale();
   const name = locale === "bn" ? product.nameBn : product.nameEn;
 
@@ -158,10 +227,26 @@ async function ProductCard({
           </p>
         )}
         <p className="truncate font-semibold text-text-primary">{name}</p>
-        <p className="mt-1.5 flex items-center gap-1.5 text-sm text-text-secondary">
-          <Icon name="basket" className="size-4 shrink-0 text-primary" />
-          {t(product.unit)}
-        </p>
+        {product.buyerPrice !== null && product.buyerPrice !== undefined ? (
+          <p className="mt-1.5 flex items-baseline gap-1.5">
+            <span className="font-display text-xl font-bold text-primary-dark">
+              {/* "৳60" in English, "৬০৳" in Bangla; decimals only when the price has them (৳20.50). */}
+              {format.number(product.buyerPrice, {
+                style: "currency",
+                currency: "BDT",
+                currencyDisplay: "narrowSymbol",
+                minimumFractionDigits: Number.isInteger(product.buyerPrice) ? 0 : 2,
+                maximumFractionDigits: 2,
+              })}
+            </span>
+            <span className="text-sm text-text-secondary">{t(`PerUnit.${product.unit}`)}</span>
+          </p>
+        ) : (
+          <p className="mt-1.5 flex items-center gap-1.5 text-sm text-text-secondary">
+            <Icon name="basket" className="size-4 shrink-0 text-primary" />
+            {t(`Units.${product.unit}`)}
+          </p>
+        )}
       </div>
     </li>
   );
