@@ -35,6 +35,16 @@ public class UserRepository : IUserRepository
         return await query.OrderByDescending(u => u.CreatedAt).ToListAsync(cancellationToken);
     }
 
+    public async Task<List<User>> ListByIdsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken)
+    {
+        if (userIds.Count == 0)
+        {
+            return [];
+        }
+
+        return await _db.Users.AsNoTracking().Where(u => userIds.Contains(u.Id)).ToListAsync(cancellationToken);
+    }
+
     public void Add(User user)
     {
         _db.Users.Add(user);

@@ -49,7 +49,7 @@ It also keeps the **weekly prices**. Products carry no price themselves: every c
 |---|---|---|
 | `Id` | Guid | Created in C# |
 | `CycleId` | Guid | The cycle (week), owned by [Cycles](cycles.md). Checked through `ICycleLookup`, not a foreign key |
-| `Market` | `Dhaka` or `HubLocal` | Stored and sent as text |
+| `Market` | `Dhaka` or `HubLocal` | Stored and sent as text. The enum is in `Domain/Common/Market.cs`, because Identity (an organization's market) and Ordering use it too |
 | `Status` | `Draft` or `Published` | |
 | `PublishedAt` | timestamp, optional | Set when published |
 | `UpdatedAt` | timestamp | Changes with every edit, including to an item (this also makes two edits at once conflict, see below) |
@@ -197,7 +197,7 @@ All paths are under `backend/src/`.
 | File | Purpose |
 |---|---|
 | `FosolHat.Domain/Catalog/Category.cs`, `Product.cs`, `ProductUnit.cs` | The business objects |
-| `FosolHat.Domain/Catalog/PriceList.cs`, `PriceItem.cs`, `PriceListStatus.cs`, `Market.cs` | Weekly prices and their rules |
+| `FosolHat.Domain/Catalog/PriceList.cs`, `PriceItem.cs`, `PriceListStatus.cs` | Weekly prices and their rules (`Market` is in `FosolHat.Domain/Common/Market.cs`) |
 | `FosolHat.Application/Catalog/Dtos/PriceListDtos.cs` | Price list request and response shapes |
 | `FosolHat.Application/Catalog/Interfaces/IPriceListRepository.cs` | Price list queries (interface) |
 | `FosolHat.Application/Catalog/Services/IPriceListService.cs`, `PriceListService.cs` | Price list use cases; the cycle and product checks |
@@ -223,7 +223,6 @@ Tests: `backend/tests/FosolHat.Domain.Tests/Catalog/` (`ProductTests`, `PriceLis
 
 ## What's next
 
-- **The market per buyer:** the buyer website shows Dhaka prices to everyone (`apps/web/src/components/home/ProduceList.tsx`); HubLocal buyers need their organization's address first (Identity).
-- **Ordering** reads the published Dhaka buyer prices through `ICatalogLookup` (`Infrastructure/Catalog/CatalogLookup.cs`) and copies each price into the order line. See [Ordering](ordering.md).
+- **Ordering** reads the published buyer prices of the order's market through `ICatalogLookup` (`Infrastructure/Catalog/CatalogLookup.cs`) and copies each price into the order line. See [Ordering](ordering.md). The buyer website shows a logged-in buyer their organization's market; visitors see Dhaka.
 - **Supply and Money** read the farmer price and grade A premium for allocations and payouts.
 - **Photos in object storage** (S3, R2, …) for production with more than one server: a second `IProductImageStorage` implementation; nothing else changes. Resizing photos on upload would also make the website faster.

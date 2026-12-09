@@ -8,27 +8,29 @@ namespace FosolHat.Application.Ordering.Services;
 public class AdminOrderService : IAdminOrderService
 {
     private readonly IOrderRepository _orderRepository;
-    private readonly IUserLookup _userLookup;
+    private readonly IOrganizationLookup _organizationLookup;
 
-    public AdminOrderService(IOrderRepository orderRepository, IUserLookup userLookup)
+    public AdminOrderService(IOrderRepository orderRepository, IOrganizationLookup organizationLookup)
     {
         _orderRepository = orderRepository;
-        _userLookup = userLookup;
+        _organizationLookup = organizationLookup;
     }
 
     public async Task<List<AdminOrderSummaryDto>> GetAllAsync(Guid? cycleId, OrderStatus? status, CancellationToken cancellationToken)
     {
         var orders = await _orderRepository.ListAsync(cycleId, status, cancellationToken);
 
-        var buyerIds = orders.Select(order => order.BuyerUserId).Distinct().ToList();
-        var phoneNumbers = await _userLookup.GetPhoneNumbersAsync(buyerIds, cancellationToken);
+        var organizationIds = orders.Select(order => order.OrganizationId).Distinct().ToList();
+        var organizations = await _organizationLookup.ListByIdsAsync(organizationIds, cancellationToken);
+        var namesById = organizations.ToDictionary(o => o.Id, o => o.Name);
 
         var result = new List<AdminOrderSummaryDto>();
         foreach (var order in orders)
         {
-            phoneNumbers.TryGetValue(order.BuyerUserId, out var phoneNumber);
+            namesById.TryGetValue(order.OrganizationId, out var organizationName);
             result.Add(new AdminOrderSummaryDto(
-                order.Id, order.CycleId, order.BuyerUserId, phoneNumber, order.Status, order.Lines.Count, order.Total, order.UpdatedAt));
+                order.Id, order.CycleId, order.OrganizationId, organizationName, order.Market, order.Status,
+                order.Lines.Count, order.Total, order.UpdatedAt));
         }
 
         return result;

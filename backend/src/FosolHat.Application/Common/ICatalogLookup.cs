@@ -1,3 +1,5 @@
+using FosolHat.Domain.Common;
+
 namespace FosolHat.Application.Common;
 
 /// <summary>
@@ -7,10 +9,10 @@ namespace FosolHat.Application.Common;
 public interface ICatalogLookup
 {
     /// <summary>
-    /// The active products on the cycle's published Dhaka price list, with their buyer price.
-    /// Empty when no Dhaka price list is published for the cycle yet.
+    /// The active products on the cycle's published price list for this market, with their buyer price.
+    /// Empty when no price list is published for the cycle and market yet.
     /// </summary>
-    Task<List<ProductPriceInfo>> GetDhakaPricesAsync(Guid cycleId, CancellationToken cancellationToken);
+    Task<List<ProductPriceInfo>> GetPricesAsync(Guid cycleId, Market market, CancellationToken cancellationToken);
 }
 
 /// <summary>A product with its price for one cycle, as other business areas see it.</summary>

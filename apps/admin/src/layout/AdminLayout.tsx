@@ -1,5 +1,6 @@
 import {
   AppstoreOutlined,
+  BankOutlined,
   CalendarOutlined,
   HomeOutlined,
   LogoutOutlined,
@@ -33,6 +34,7 @@ export function AdminLayout() {
     ] },
     { type: "group", label: "Ordering", children: [
       { key: "/admin/orders", icon: <ShoppingCartOutlined />, label: "Orders" },
+      { key: "/admin/organizations", icon: <BankOutlined />, label: "Organizations" },
     ] },
     { type: "group", label: "Cycles", children: [
       { key: "/admin/cycles", icon: <CalendarOutlined />, label: "Cycles" },

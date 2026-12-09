@@ -14,32 +14,37 @@ public class OrderServiceTests
     private readonly IOrderRepository _orderRepository = Substitute.For<IOrderRepository>();
     private readonly ICycleLookup _cycleLookup = Substitute.For<ICycleLookup>();
     private readonly ICatalogLookup _catalogLookup = Substitute.For<ICatalogLookup>();
+    private readonly IOrganizationLookup _organizationLookup = Substitute.For<IOrganizationLookup>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IOrderingUnitOfWork _unitOfWork = Substitute.For<IOrderingUnitOfWork>();
     private readonly FixedTimeProvider _timeProvider = new();
     private readonly OrderService _service;
 
     private readonly Guid _buyerId = Guid.NewGuid();
+    private readonly OrganizationInfo _organization = new(Guid.NewGuid(), "Spice Garden", Market.Dhaka);
     private readonly CycleInfo _openCycle;
     private readonly ProductPriceInfo _tomato = new(Guid.NewGuid(), "টমেটো", "Tomato", "Kg", 60);
 
     public OrderServiceTests()
     {
         _currentUser.UserId.Returns(_buyerId);
+        _organizationLookup.GetForUserAsync(_buyerId, Arg.Any<CancellationToken>()).Returns(_organization);
 
         // The clock is 1 Dec 08:00 UTC; this cycle's cut-off is a day later.
         _openCycle = new CycleInfo(Guid.NewGuid(), "Main", new DateOnly(2026, 11, 28), _timeProvider.Now.AddDays(1), IsOpen: true);
         _cycleLookup.GetAsync(_openCycle.Id, Arg.Any<CancellationToken>()).Returns(_openCycle);
-        _catalogLookup.GetDhakaPricesAsync(_openCycle.Id, Arg.Any<CancellationToken>()).Returns([_tomato]);
+        _catalogLookup.GetPricesAsync(Arg.Any<Guid>(), Arg.Any<Market>(), Arg.Any<CancellationToken>()).Returns([]);
+        _catalogLookup.GetPricesAsync(_openCycle.Id, Market.Dhaka, Arg.Any<CancellationToken>()).Returns([_tomato]);
 
-        _service = new OrderService(_orderRepository, _cycleLookup, _catalogLookup, _currentUser, _unitOfWork, _timeProvider);
+        _service = new OrderService(
+            _orderRepository, _cycleLookup, _catalogLookup, _organizationLookup, _currentUser, _unitOfWork, _timeProvider);
     }
 
-    private Order ExistingOrder(Guid buyerId)
+    private Order ExistingOrder(Guid organizationId, Market market = Market.Dhaka)
     {
-        var order = new Order(_openCycle.Id, buyerId, _openCycle.CutoffAt, _timeProvider.Now);
+        var order = new Order(_openCycle.Id, organizationId, _buyerId, market, _openCycle.CutoffAt, _timeProvider.Now);
         _orderRepository.GetByIdAsync(order.Id, Arg.Any<CancellationToken>()).Returns(order);
-        _orderRepository.GetForBuyerAsync(_openCycle.Id, buyerId, Arg.Any<CancellationToken>()).Returns(order);
+        _orderRepository.GetForOrganizationAsync(_openCycle.Id, organizationId, Arg.Any<CancellationToken>()).Returns(order);
         return order;
     }
 
@@ -52,14 +57,15 @@ public class OrderServiceTests
         var line = Assert.Single(result.Lines);
         Assert.Equal(60, line.UnitPrice);
         Assert.Equal(120, result.Total);
-        _orderRepository.Received(1).Add(Arg.Is<Order>(o => o.BuyerUserId == _buyerId && o.CycleId == _openCycle.Id));
+        _orderRepository.Received(1).Add(Arg.Is<Order>(o =>
+            o.OrganizationId == _organization.Id && o.CreatedByUserId == _buyerId && o.CycleId == _openCycle.Id && o.Market == Market.Dhaka));
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
     public async Task SetLine_changes_the_existing_order()
     {
-        var order = ExistingOrder(_buyerId);
+        var order = ExistingOrder(_organization.Id);
 
         await _service.SetLineAsync(_openCycle.Id, _tomato.ProductId, new SetOrderLineRequest(3), CancellationToken.None);
 
@@ -70,7 +76,7 @@ public class OrderServiceTests
     [Fact]
     public async Task SetLine_with_zero_takes_the_product_out()
     {
-        var order = ExistingOrder(_buyerId);
+        var order = ExistingOrder(_organization.Id);
         await _service.SetLineAsync(_openCycle.Id, _tomato.ProductId, new SetOrderLineRequest(3), CancellationToken.None);
 
         await _service.SetLineAsync(_openCycle.Id, _tomato.ProductId, new SetOrderLineRequest(0), CancellationToken.None);
@@ -112,12 +118,45 @@ public class OrderServiceTests
     [Fact]
     public async Task Cancel_cancels_the_callers_order()
     {
-        var order = ExistingOrder(_buyerId);
+        var order = ExistingOrder(_organization.Id);
 
         var result = await _service.CancelAsync(order.Id, CancellationToken.None);
 
         Assert.Equal(OrderStatus.Cancelled, result.Status);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SetLine_without_an_organization_is_refused()
+    {
+        _organizationLookup.GetForUserAsync(_buyerId, Arg.Any<CancellationToken>()).Returns((OrganizationInfo?)null);
+
+        var exception = await Assert.ThrowsAsync<BusinessRuleException>(() =>
+            _service.SetLineAsync(_openCycle.Id, _tomato.ProductId, new SetOrderLineRequest(1), CancellationToken.None));
+
+        Assert.Equal("order.no_organization", exception.Code);
+    }
+
+    [Fact]
+    public async Task GetMyOrders_without_an_organization_is_empty()
+    {
+        _organizationLookup.GetForUserAsync(_buyerId, Arg.Any<CancellationToken>()).Returns((OrganizationInfo?)null);
+
+        var result = await _service.GetMyOrdersAsync(null, CancellationToken.None);
+
+        Assert.Empty(result);
+    }
+
+    [Fact]
+    public async Task SetLine_uses_the_prices_of_the_orders_market()
+    {
+        // The order started on HubLocal; HubLocal has no tomato price this week, so it can't be ordered.
+        ExistingOrder(_organization.Id, Market.HubLocal);
+
+        var exception = await Assert.ThrowsAsync<BusinessRuleException>(() =>
+            _service.SetLineAsync(_openCycle.Id, _tomato.ProductId, new SetOrderLineRequest(1), CancellationToken.None));
+
+        Assert.Equal("order_line.not_for_sale", exception.Code);
     }
 
     [Fact]

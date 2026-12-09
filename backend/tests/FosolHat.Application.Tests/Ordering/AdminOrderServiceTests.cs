@@ -1,6 +1,7 @@
 using FosolHat.Application.Common;
 using FosolHat.Application.Ordering.Interfaces;
 using FosolHat.Application.Ordering.Services;
+using FosolHat.Domain.Common;
 using FosolHat.Domain.Ordering;
 using NSubstitute;
 using Xunit;
@@ -12,7 +13,7 @@ public class AdminOrderServiceTests
     private static readonly DateTimeOffset Now = new(2026, 12, 1, 8, 0, 0, TimeSpan.Zero);
 
     private readonly IOrderRepository _orderRepository = Substitute.For<IOrderRepository>();
-    private readonly IUserLookup _userLookup = Substitute.For<IUserLookup>();
+    private readonly IOrganizationLookup _organizationLookup = Substitute.For<IOrganizationLookup>();
     private readonly AdminOrderService _service;
 
     private readonly Guid _cycleId = Guid.NewGuid();
@@ -21,12 +22,12 @@ public class AdminOrderServiceTests
 
     public AdminOrderServiceTests()
     {
-        _service = new AdminOrderService(_orderRepository, _userLookup);
+        _service = new AdminOrderService(_orderRepository, _organizationLookup);
     }
 
-    private Order NewOrder(Guid buyerId)
+    private Order NewOrder(Guid organizationId)
     {
-        return new Order(_cycleId, buyerId, Now.AddDays(1), Now);
+        return new Order(_cycleId, organizationId, Guid.NewGuid(), Market.Dhaka, Now.AddDays(1), Now);
     }
 
     [Fact]
@@ -59,19 +60,19 @@ public class AdminOrderServiceTests
     }
 
     [Fact]
-    public async Task GetAll_shows_the_buyers_phone_number()
+    public async Task GetAll_shows_the_organization_name()
     {
-        var buyerId = Guid.NewGuid();
-        var order = NewOrder(buyerId);
+        var organizationId = Guid.NewGuid();
+        var order = NewOrder(organizationId);
         order.SetLine(_tomato, 2, Now);
         _orderRepository.ListAsync(null, null, Arg.Any<CancellationToken>()).Returns([order]);
-        _userLookup.GetPhoneNumbersAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns(new Dictionary<Guid, string> { [buyerId] = "+8801700000001" });
+        _organizationLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns([new OrganizationInfo(organizationId, "Spice Garden", Market.Dhaka)]);
 
         var result = await _service.GetAllAsync(null, null, CancellationToken.None);
 
         var summary = Assert.Single(result);
-        Assert.Equal("+8801700000001", summary.BuyerPhoneNumber);
+        Assert.Equal("Spice Garden", summary.OrganizationName);
         Assert.Equal(1, summary.LineCount);
         Assert.Equal(120, summary.Total);
     }

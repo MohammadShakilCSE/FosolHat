@@ -7,6 +7,7 @@ import { cookies } from "next/headers";
 import { redirect } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
 import { apiClient } from "@/lib/api";
+import { toEnglishDigits } from "@/lib/digits";
 import { ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE, saveTokens } from "./cookies";
 
 export interface RequestCodeResult {
@@ -84,17 +85,4 @@ function getErrorCode(error: { title?: string | null; errors?: unknown }): strin
   }
 
   return error.title ?? "unknown";
-}
-
-// People with a Bangla keyboard type ০১৭১২৩৪৫৬৭৮. The API expects 01712345678.
-function toEnglishDigits(text: string): string {
-  const banglaDigits = "০১২৩৪৫৬৭৮৯";
-  let result = "";
-
-  for (const character of text.trim()) {
-    const index = banglaDigits.indexOf(character);
-    result += index === -1 ? character : String(index);
-  }
-
-  return result;
 }

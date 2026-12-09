@@ -6,6 +6,7 @@ import type { Schema } from "@fosolhat/api-client/fetch";
 import { cookies } from "next/headers";
 import { ACCESS_TOKEN_COOKIE } from "@/auth/cookies";
 import { apiClient, bearer } from "@/lib/api";
+import { getErrorCode } from "@/lib/apiErrors";
 
 type Order = Schema<"OrderDto">;
 
@@ -61,21 +62,4 @@ export async function cancelOrder(orderId: string): Promise<OrderResult> {
   } catch {
     return { order: null, errorCode: "network" };
   }
-}
-
-// The API answers errors with ProblemDetails: "title" is a stable code such as "order.cutoff_passed".
-function getErrorCode(status: number, error: { title?: string | null; errors?: unknown }): string {
-  // 401: the login has expired. 403 on a buyer's own order can only mean a team login (Ops, Admin): they can't order.
-  if (status === 401) {
-    return "session_expired";
-  }
-  if (status === 403 && error.title !== "order.not_yours") {
-    return "not_a_buyer";
-  }
-
-  if (error.errors) {
-    return "invalid_input";
-  }
-
-  return error.title ?? "unknown";
 }

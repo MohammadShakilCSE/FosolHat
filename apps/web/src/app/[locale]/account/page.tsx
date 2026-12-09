@@ -8,6 +8,7 @@ import { redirect } from "@/i18n/navigation";
 import { Link } from "@/i18n/navigation";
 import { apiClient, bearer } from "@/lib/api";
 import { takaFormat } from "@/lib/money";
+import { loadMyOrganization } from "@/organizations/load";
 
 export default async function AccountPage({ params }: PageProps<"/[locale]/account">) {
   const { locale } = await params;
@@ -58,6 +59,7 @@ async function AccountDetails({ locale }: { locale: string }) {
         )}
       </dl>
 
+      <MyOrganizationLink accessToken={accessToken} />
       <MyOrders accessToken={accessToken} />
 
       {/* A form calling a server action: works even before the page's JavaScript has loaded. */}
@@ -71,6 +73,40 @@ async function AccountDetails({ locale }: { locale: string }) {
       </form>
     </div>
   );
+}
+
+/** The buyer's business or household, with a link to manage it, or a button to set one up. Nothing for team accounts. */
+async function MyOrganizationLink({ accessToken }: { accessToken: string }) {
+  const t = await getTranslations("Organization");
+  const myOrganization = await loadMyOrganization(accessToken);
+
+  if (myOrganization.kind === "found") {
+    return (
+      <Link
+        href="/organization"
+        className="flex items-center justify-between gap-4 rounded-lg border border-border bg-surface p-5 shadow-sm transition-colors duration-200 hover:bg-surface-secondary"
+      >
+        <span>
+          <span className="block text-sm text-text-secondary">{t("title")}</span>
+          <span className="block text-lg font-bold">{myOrganization.organization.name}</span>
+        </span>
+        <span className="text-sm font-semibold text-primary">{t("manage")}</span>
+      </Link>
+    );
+  }
+
+  if (myOrganization.kind === "none") {
+    return (
+      <div className="space-y-3 rounded-lg border border-primary-light bg-primary-light p-5 text-primary-dark">
+        <p>{t("setUpIntro")}</p>
+        <Link href="/organization" className="inline-block font-semibold underline">
+          {t("setUpLink")}
+        </Link>
+      </div>
+    );
+  }
+
+  return null;
 }
 
 /** The buyer's latest orders, and a button to this week's order page. Team accounts (Ops, Admin) can't order: nothing shown. */

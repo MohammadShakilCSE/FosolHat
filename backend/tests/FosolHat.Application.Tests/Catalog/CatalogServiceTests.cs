@@ -3,6 +3,7 @@ using FosolHat.Application.Catalog.Services;
 using FosolHat.Domain.Catalog;
 using NSubstitute;
 using Xunit;
+using FosolHat.Domain.Common;
 
 namespace FosolHat.Application.Tests.Catalog;
 

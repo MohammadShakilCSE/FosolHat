@@ -71,8 +71,10 @@ public static class DependencyInjection
         services.AddScoped<IOtpCodeRepository, OtpCodeRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
 
-        // How other business areas (Ordering's admin list) read users.
-        services.AddScoped<IUserLookup, UserLookup>();
+        services.AddScoped<IOrganizationRepository, OrganizationRepository>();
+
+        // How other business areas (Ordering) read organizations.
+        services.AddScoped<IOrganizationLookup, OrganizationLookup>();
 
         var identitySection = configuration.GetSection(IdentitySettings.SectionName);
         var identitySettings = identitySection.Get<IdentitySettings>() ?? new IdentitySettings();

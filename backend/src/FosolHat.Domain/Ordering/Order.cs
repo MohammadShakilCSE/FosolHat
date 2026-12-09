@@ -3,9 +3,9 @@ using FosolHat.Domain.Common;
 namespace FosolHat.Domain.Ordering;
 
 /// <summary>
-/// A buyer's order for one cycle (week): which products, how much, at this week's prices.
-/// The buyer changes it freely until the cut-off; then the lock job makes it final (<see cref="Lock"/>).
-/// There is at most one order per buyer and cycle. Payment is collected on delivery (not handled here yet).
+/// A buyer organization's order for one cycle (week): which products, how much, at this week's prices.
+/// Any member changes it freely until the cut-off; then the lock job makes it final (<see cref="Lock"/>).
+/// There is at most one order per organization and cycle. Payment is collected on delivery (not handled here yet).
 /// </summary>
 public class Order : Entity
 {
@@ -19,10 +19,18 @@ public class Order : Entity
     {
     }
 
-    public Order(Guid cycleId, Guid buyerUserId, DateTimeOffset cutoffAt, DateTimeOffset now)
+    /// <param name="cycleId">The cycle (week).</param>
+    /// <param name="organizationId">The buyer organization that owns the order.</param>
+    /// <param name="createdByUserId">The member who started it.</param>
+    /// <param name="market">The organization's market: the order uses this market's prices.</param>
+    /// <param name="cutoffAt">The cycle's cut-off (UTC).</param>
+    /// <param name="now">The current time (UTC).</param>
+    public Order(Guid cycleId, Guid organizationId, Guid createdByUserId, Market market, DateTimeOffset cutoffAt, DateTimeOffset now)
     {
         CycleId = cycleId;
-        BuyerUserId = buyerUserId;
+        OrganizationId = organizationId;
+        CreatedByUserId = createdByUserId;
+        Market = market;
         CutoffAt = cutoffAt;
         Status = OrderStatus.Draft;
         CreatedAt = now;
@@ -32,8 +40,17 @@ public class Order : Entity
     /// <summary>The cycle (week) this order is for. The cycle itself belongs to the Cycles area.</summary>
     public Guid CycleId { get; private set; }
 
-    /// <summary>The buyer user who owns the order (Identity). Later this moves to the buyer's organization.</summary>
-    public Guid BuyerUserId { get; private set; }
+    /// <summary>The buyer organization that owns the order (Identity). Every member sees and changes the same order.</summary>
+    public Guid OrganizationId { get; private set; }
+
+    /// <summary>The member who started the order (Identity user).</summary>
+    public Guid CreatedByUserId { get; private set; }
+
+    /// <summary>
+    /// Whose prices the order uses, copied from the organization when the order is created.
+    /// If ops change the organization's market during the week, this order keeps its market, so its prices stay consistent.
+    /// </summary>
+    public Market Market { get; private set; }
 
     /// <summary>The cycle's cut-off (UTC), copied in when the order was created: the last moment it can change.</summary>
     public DateTimeOffset CutoffAt { get; private set; }

@@ -1,6 +1,6 @@
 # Identity module
 
-**Status:** login, tokens, roles and admin user management are done. Organizations (business accounts with staff) come next (see [What's next](#whats-next)).
+**Status:** login, tokens, roles, admin user management and buyer organizations (businesses and households with staff) are done. Payment terms come with Money (see [What's next](#whats-next)).
 
 ## What it does
 
@@ -10,6 +10,7 @@ Identity answers two questions for the whole API: **who is calling** and **what 
 - **Tokens.** After login the app gets a short-lived **access token** (JWT, 15 minutes) for API calls and a long-lived **refresh token** (30 days) to get new access tokens without another SMS.
 - **Roles.** Every user has one role: `Buyer`, `HubAgent`, `Driver`, `Ops` or `Admin`. Controllers check it with `[Authorize(Roles = Roles.X)]`.
 - **Admin user management.** Admins list users, change roles, and block or unblock accounts.
+- **Organizations.** A buyer sets up their business or household (restaurant, shop or household) with a delivery address. They become its **owner** and can add **staff** by phone number. Orders belong to the organization, so every member sees and changes the same weekly order. Ops decide which **market's prices** (Dhaka or HubLocal) each organization orders at.
 
 **Who uses it:** every app (buyer website, hub agent app, driver app, admin app). Other modules never call Identity's services or tables. They get the caller through `ICurrentUser` and protect endpoints with the `Roles` constants (both in `FosolHat.Application.Common`).
 
@@ -59,8 +60,8 @@ The number `01700000000` becomes **Admin** on its first login (setting `Identity
 | `PhoneNumber` | text, max 20 | Always `+8801XXXXXXXXX`, **unique** |
 | `Role` | `Buyer`, `HubAgent`, `Driver`, `Ops`, `Admin` | Stored and sent as text |
 | `IsActive` | bool | False = blocked by an admin |
-| `CreatedAt` | time | First login |
-| `LastLoginAt` | time, nullable | Last SMS login (refresh does not count) |
+| `CreatedAt` | time | First login, or when an organization owner added the number as staff |
+| `LastLoginAt` | time, nullable | Last SMS login (refresh does not count). Null for staff an owner added who haven't logged in yet |
 
 **Rules:**
 - **Phone numbers are normalized** (`Domain/Identity/PhoneNumber.cs`): `01712345678`, `8801712345678` and `+880 1712-345678` are the same user. Only Bangladeshi mobile numbers (`013`–`019`) are accepted.
@@ -102,6 +103,26 @@ The number `01700000000` becomes **Admin** on its first login (setting `Identity
 - **Reuse detection:** if a revoked token is used again, someone probably copied it. Identity then revokes **all** of the user's refresh tokens (logged out on every device) and returns `token.revoked`. The real user logs in again with SMS.
 - Logout is idempotent: unknown or already revoked tokens still return 204.
 
+### Organization (`Domain/Identity/Organization.cs`) and OrganizationMember (`OrganizationMember.cs`)
+
+| Field | Type | Notes |
+|---|---|---|
+| `Name` | text, 2–150 | Business or household name |
+| `Type` | `Restaurant`, `Shop`, `Household` | |
+| `ContactPhone` | text, max 20 | Phone for deliveries, normalized like login numbers |
+| `DeliveryAddress` | text, 5–500 | |
+| `Area` | text, 2–100 | Neighbourhood, e.g. "Gulshan"; for planning delivery runs |
+| `Market` | `Dhaka`, `HubLocal` | Whose prices it orders at. **Dhaka for every new organization; only ops change it.** The `Market` enum is shared with Catalog, so it lives in `Domain/Common` |
+| `Members` | `UserId`, `Role` (`Owner`/`Staff`), `AddedAt` | Exactly one owner |
+
+Rules:
+
+- **A user belongs to at most one organization**: enforced by a unique index on `organization_members.user_id`. Creating a second one gives `organization.already_member`; adding someone who is in another organization gives `organization.user_in_other_organization`.
+- The creator is the **owner**. Only the owner edits the details and adds or removes staff (`organization.not_owner`). The owner can't be removed (`organization.cannot_remove_owner`).
+- **Adding staff by phone:** if nobody has logged in with the number yet, a `Buyer` user is created for it, so the person can log in and order straight away. Numbers of the Fosol Hat team are refused (`organization.member_not_buyer`): users with another role, and the `AdminPhoneNumbers` from the settings (they would otherwise become a buyer before their first login made them Admin).
+- **Market changes** apply to orders started afterwards. An order already started this week keeps the market it began with (see [Ordering](ordering.md)).
+- The `organizations` row has a version (`xmin`). If the owner and an admin save at the same moment, the second save gets `request.conflict`.
+
 ## API
 
 | Method | Path | Who | What it does | Success | Errors |
@@ -116,6 +137,15 @@ The number `01700000000` becomes **Admin** on its first login (setting `Identity
 | PUT | `/admin/users/{id}/role` | Admin | Change role | 200 | 400, 401, 403, 404, 409 |
 | POST | `/admin/users/{id}/deactivate` | Admin | Block + revoke refresh tokens | 204 | 401, 403, 404, 409 |
 | POST | `/admin/users/{id}/activate` | Admin | Unblock | 204 | 401, 403, 404 |
+| GET | `/organizations/mine` | Buyer | The caller's organization with members and `myRole` | 200 | 401, 403, 404 |
+| POST | `/organizations` | Buyer | Create one; the caller becomes owner | 201 | 400, 401, 403, 409 |
+| PUT | `/organizations/mine` | Buyer (owner) | Change name, type, contact phone, address, area | 200 | 400, 401, 403, 404, 409 |
+| POST | `/organizations/mine/members` | Buyer (owner) | Add staff by `phoneNumber` | 200 | 400, 401, 403, 404, 409 |
+| DELETE | `/organizations/mine/members/{userId}` | Buyer (owner) | Remove staff | 200 | 401, 403, 404, 409 |
+| GET | `/admin/organizations` | Ops, Admin | List, newest first (max 500) | 200 | 401, 403 |
+| GET | `/admin/organizations/{id}` | Ops, Admin | One organization with members | 200 | 401, 403, 404 |
+| PUT | `/admin/organizations/{id}` | Ops, Admin | Correct the details | 200 | 400, 401, 403, 404, 409 |
+| PUT | `/admin/organizations/{id}/market` | Ops, Admin | `{ "market": "HubLocal" }` | 200 | 400, 401, 403, 404, 409 |
 
 **Rate limit:** the `/auth/*` endpoints except `/auth/me` allow **20 requests per minute per IP address** (429 when exceeded). This is on top of the per-number limits above.
 
@@ -158,6 +188,14 @@ Content-Type: application/json
 | `user.cannot_change_self` | 409 | Admins can't change their own role or block themselves |
 | `request.conflict` | 409 | The same code or token was used twice at the same moment; try again |
 | `phone.invalid` | 400 | Not a Bangladeshi mobile number (only when a service is called without the controller's validation) |
+| `organization.none` | 404 | The caller hasn't set up an organization yet (`/organizations/mine`) |
+| `organization.not_found` | 404 | No organization with this id (admin) |
+| `organization.not_owner` | 403 | Only the owner may change the organization or its staff |
+| `organization.already_member` | 409 | The caller already belongs to an organization, or the person is already a member |
+| `organization.user_in_other_organization` | 409 | The person to add belongs to another organization |
+| `organization.member_not_buyer` | 409 | The number belongs to the Fosol Hat team |
+| `organization.not_member` | 409 | Removing someone who isn't a member |
+| `organization.cannot_remove_owner` | 409 | Removing the owner |
 | *(validation)* | 400 | Phone number or code format, missing refresh token, unknown role |
 | *(no body)* | 429 | More than 20 requests per minute from this IP |
 
@@ -170,6 +208,8 @@ Schema **`identity`**. Migrations are in `FosolHat.Infrastructure/Identity/Migra
 | `identity.users` | `id`, `phone_number`, `role`, `is_active`, `created_at`, `last_login_at` | PK `id`; **unique** `phone_number` |
 | `identity.otp_codes` | `id`, `phone_number`, `code_hash`, `created_at`, `expires_at`, `failed_attempts`, `used_at` | PK `id`; index (`phone_number`, `created_at`); version = PostgreSQL's hidden `xmin` column |
 | `identity.refresh_tokens` | `id`, `user_id`, `token_hash`, `created_at`, `expires_at`, `revoked_at` | PK `id`; **unique** `token_hash`; FK `user_id → users.id` (restrict); version = `xmin` |
+| `identity.organizations` | `id`, `name`, `type`, `contact_phone`, `delivery_address`, `area`, `market`, `created_at`, `updated_at` | PK `id`; version = `xmin` |
+| `identity.organization_members` | `id`, `organization_id`, `user_id`, `role`, `added_at` | PK `id`; FK `organization_id → organizations.id` (cascade); FK `user_id → users.id` (restrict); **unique** `user_id` (one organization per user) |
 
 Old `otp_codes` and expired `refresh_tokens` rows are not cleaned up yet (see What's next).
 
@@ -204,6 +244,7 @@ A change applies to new codes and new checks. A code already sent keeps the life
 ## Used by other business areas
 
 - **`ICurrentUser`** (`FosolHat.Application.Common`, implemented by `HttpCurrentUser` in the Api project): `UserId` and `IsInRole(...)` of the caller. Inject it into a service to check that a record belongs to the caller. Don't use `HttpContext` in services.
+- **`IOrganizationLookup`** (`FosolHat.Application.Common`, implemented by `Infrastructure/Identity/OrganizationLookup.cs`): the organization a user belongs to (id, name, market), and names by id. Ordering uses it to decide whose order it is and at which prices.
 - **`Roles`** (`FosolHat.Application.Common`): `Roles.Buyer`, `Roles.HubAgent`, `Roles.Driver`, `Roles.Ops`, `Roles.Admin`, `Roles.OpsOrAdmin`. Use them in `[Authorize(Roles = ...)]`. A test checks they match the `UserRole` enum.
 
 ## Files
@@ -214,6 +255,12 @@ All paths are under `backend/src/`.
 |---|---|
 | `FosolHat.Domain/Identity/User.cs`, `UserRole.cs`, `OtpCode.cs`, `RefreshToken.cs`, `PhoneNumber.cs` | The business objects and rules |
 | `FosolHat.Domain/Identity/Secrets.cs` | Random codes and tokens; SHA-256 hashing |
+| `FosolHat.Domain/Identity/Organization.cs`, `OrganizationMember.cs`, `OrganizationType.cs`, `OrganizationRole.cs` | Buyer organizations and their members |
+| `FosolHat.Application/Identity/Dtos/OrganizationDtos.cs` | Organization shapes with validation |
+| `FosolHat.Application/Identity/Services/IOrganizationService.cs`, `OrganizationService.cs` | The buyer's own organization: create, edit, add and remove staff |
+| `FosolHat.Application/Identity/Services/IOrganizationAdminService.cs`, `OrganizationAdminService.cs` | Ops: list, view, edit, change market |
+| `FosolHat.Application/Common/IOrganizationLookup.cs`, `FosolHat.Infrastructure/Identity/OrganizationLookup.cs` | How other areas read organizations |
+| `FosolHat.Api/Controllers/Identity/OrganizationsController.cs`, `AdminOrganizationsController.cs` | `/organizations/*`, `/admin/organizations/*` |
 | `FosolHat.Application/Identity/IdentitySettings.cs`, `IdentityClaims.cs` | The `Identity` settings section; claim names in the token |
 | `FosolHat.Application/Identity/IdentityRuntimeSettings.cs` | The OTP settings admins can change at runtime |
 | `FosolHat.Application/Identity/Dtos/AuthDtos.cs`, `UserDtos.cs`, `BangladeshMobileNumberAttribute.cs` | API shapes with validation |
@@ -230,11 +277,12 @@ All paths are under `backend/src/`.
 | `FosolHat.Api/Controllers/Identity/AuthController.cs` | `/auth/*` |
 | `FosolHat.Api/Controllers/Identity/AdminUsersController.cs` | `/admin/users/*` (Admin only) |
 
-Tests: `backend/tests/FosolHat.Domain.Tests/Identity/` (`PhoneNumberTests`, `OtpCodeTests`, `RefreshTokenTests`) and `backend/tests/FosolHat.Application.Tests/Identity/` (`AuthServiceTests`, `UserAdminServiceTests` with fake repositories; `RolesTests` keeps `Roles` and `UserRole` in sync).
+Tests: `backend/tests/FosolHat.Domain.Tests/Identity/` (`PhoneNumberTests`, `OtpCodeTests`, `RefreshTokenTests`, `OrganizationTests`) and `backend/tests/FosolHat.Application.Tests/Identity/` (`AuthServiceTests`, `UserAdminServiceTests`, `OrganizationServiceTests` with fake repositories; `RolesTests` keeps `Roles` and `UserRole` in sync).
 ## What's next
 
 - **Real SMS sending** through the Notifications module (an `IOtpSender` that calls an SMS gateway). Until then, production can't start.
-- **Organizations and memberships:** business accounts (restaurant, shop, household) with several staff users, `payment_terms`, `credit_limit`, `is_trusted`. `ICurrentUser` will then also give the organization id.
+- **Payment terms** on organizations (`payment_terms` Prepaid/Credit 7 days, `credit_limit`, `is_trusted`), together with Money: nothing uses them until wallets and invoices exist.
+- **More than one organization per user** (e.g. a chef who orders for two restaurants) would need a way to pick the active organization; today a user belongs to one.
 - **Hub scoping:** hub agents only see their own hub's data.
 - **Cleanup job** (Hangfire): delete old `otp_codes` and expired `refresh_tokens`.
 - **Deploying behind a proxy:** configure forwarded headers, or the per-IP limit sees every user as the proxy's IP.

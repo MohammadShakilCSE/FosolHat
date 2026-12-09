@@ -21,16 +21,16 @@ public class OrderRepository : IOrderRepository
             .FirstOrDefaultAsync(o => o.Id == orderId, cancellationToken);
     }
 
-    public async Task<Order?> GetForBuyerAsync(Guid cycleId, Guid buyerUserId, CancellationToken cancellationToken)
+    public async Task<Order?> GetForOrganizationAsync(Guid cycleId, Guid organizationId, CancellationToken cancellationToken)
     {
         return await _db.Orders
             .Include(o => o.Lines)
-            .FirstOrDefaultAsync(o => o.CycleId == cycleId && o.BuyerUserId == buyerUserId, cancellationToken);
+            .FirstOrDefaultAsync(o => o.CycleId == cycleId && o.OrganizationId == organizationId, cancellationToken);
     }
 
-    public async Task<List<Order>> ListForBuyerAsync(Guid buyerUserId, Guid? cycleId, CancellationToken cancellationToken)
+    public async Task<List<Order>> ListForOrganizationAsync(Guid organizationId, Guid? cycleId, CancellationToken cancellationToken)
     {
-        var query = _db.Orders.AsNoTracking().Include(o => o.Lines).Where(o => o.BuyerUserId == buyerUserId);
+        var query = _db.Orders.AsNoTracking().Include(o => o.Lines).Where(o => o.OrganizationId == organizationId);
 
         if (cycleId != null)
         {

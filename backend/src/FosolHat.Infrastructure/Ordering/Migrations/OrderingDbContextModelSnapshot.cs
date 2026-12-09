@@ -29,10 +29,6 @@ namespace FosolHat.Infrastructure.Ordering.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
-                    b.Property<Guid>("BuyerUserId")
-                        .HasColumnType("uuid")
-                        .HasColumnName("buyer_user_id");
-
                     b.Property<DateTimeOffset?>("CancelledAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("cancelled_at");
@@ -40,6 +36,10 @@ namespace FosolHat.Infrastructure.Ordering.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by_user_id");
 
                     b.Property<DateTimeOffset>("CutoffAt")
                         .HasColumnType("timestamp with time zone")
@@ -52,6 +52,16 @@ namespace FosolHat.Infrastructure.Ordering.Migrations
                     b.Property<DateTimeOffset?>("LockedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("locked_at");
+
+                    b.Property<string>("Market")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("market");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
 
                     b.Property<string>("Status")
                         .IsRequired()
@@ -72,9 +82,9 @@ namespace FosolHat.Infrastructure.Ordering.Migrations
                     b.HasKey("Id")
                         .HasName("pk_orders");
 
-                    b.HasIndex("CycleId", "BuyerUserId")
+                    b.HasIndex("CycleId", "OrganizationId")
                         .IsUnique()
-                        .HasDatabaseName("ix_orders_cycle_id_buyer_user_id");
+                        .HasDatabaseName("ix_orders_cycle_id_organization_id");
 
                     b.HasIndex("Status", "CutoffAt")
                         .HasDatabaseName("ix_orders_status_cutoff_at");

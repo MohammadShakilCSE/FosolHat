@@ -162,7 +162,8 @@
       "cutoff_passed": "The cut-off has passed: this week's order can no longer change.",
       "locked": "This order is final and can no longer change.",
       "not_found": "This order no longer exists. Reload the page.",
-      "not_yours": "This order belongs to another account."
+      "not_yours": "This order belongs to another account.",
+      "no_organization": "Set up your business or household first, so we know where to deliver."
     },
     "order_line": {
       "not_for_sale": "This product isn't for sale this week.",
@@ -171,6 +172,15 @@
     },
     "request": {
       "conflict": "Your order changed at the same moment somewhere else. Reload the page and try again."
+    },
+    "organization": {
+      "none": "You haven't set up your business yet.",
+      "already_member": "This person is already part of a business.",
+      "not_owner": "Only the owner can change this.",
+      "user_in_other_organization": "This person already orders for another business.",
+      "member_not_buyer": "This number belongs to the Fosol Hat team; it can't be staff.",
+      "not_member": "This person is no longer a member. Reload the page.",
+      "cannot_remove_owner": "The owner can't be removed."
     }
   },
   "NotFound": {
@@ -212,6 +222,48 @@
       "Draft": "Open for changes",
       "Locked": "Final",
       "Cancelled": "Cancelled"
-    }
+    },
+    "setUpFirst": "Before your first order, tell us about your business or household and where to deliver.",
+    "setUpButton": "Set up my business",
+    "orderingFor": "For {name}"
+  },
+  "Organization": {
+    "title": "My business",
+    "setUpIntro": "Tell us who you are and where to deliver. Your staff can then order with their own phone numbers.",
+    "setUpLink": "Set up your business or household",
+    "manage": "Manage",
+    "type": "What are you?",
+    "types": {
+      "Restaurant": "Restaurant",
+      "Shop": "Shop",
+      "Household": "Household"
+    },
+    "name": "Name",
+    "contactPhone": "Phone for deliveries",
+    "deliveryAddress": "Delivery address",
+    "area": "Area",
+    "areaPlaceholder": "e.g. Gulshan",
+    "prices": "Prices",
+    "markets": {
+      "Dhaka": "Dhaka prices",
+      "HubLocal": "Village hub prices"
+    },
+    "create": "Save and continue",
+    "save": "Save",
+    "cancel": "Cancel",
+    "edit": "Edit",
+    "members": "Who can order",
+    "membersIntro": "Everyone here sees and changes the same weekly order.",
+    "roles": {
+      "Owner": "Owner",
+      "Staff": "Staff"
+    },
+    "staffPhone": "Staff member's mobile number",
+    "addStaff": "Add staff",
+    "remove": "Remove",
+    "removeConfirm": "Remove {phone} from your business?",
+    "startOrdering": "Order for this week",
+    "notABuyer": "Team accounts don't have a business. Log in with a buyer account.",
+    "loadError": "We couldn't load your business. Please try again in a moment."
   }
 }

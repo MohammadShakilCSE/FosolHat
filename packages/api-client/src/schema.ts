@@ -534,7 +534,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The caller's orders, newest first (at most 100). */
+        /** The caller's organization's orders, newest first (at most 100). Empty when the caller has no organization yet. */
         get: {
             parameters: {
                 query?: {
@@ -597,7 +597,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One of the caller's orders, with its lines. */
+        /** One of the caller's organization's orders, with its lines. */
         get: {
             parameters: {
                 query?: never;
@@ -672,8 +672,9 @@ export interface paths {
         };
         get?: never;
         /**
-         * Sets how much of a product the caller orders in this cycle; 0 takes it out. Creates the caller's order for the cycle
-         *     on the first call. The price is this week's published Dhaka price. On a cancelled order this starts a new, empty draft with only this product.
+         * Sets how much of a product the caller's organization orders in this cycle; 0 takes it out. Creates the organization's
+         *     order for the cycle on the first call. The price is this week's published price for the organization's market.
+         *     On a cancelled order this starts a new, empty draft with only this product.
          */
         put: {
             parameters: {
@@ -749,7 +750,7 @@ export interface paths {
                     };
                 };
                 /**
-                 * @description `order.cutoff_passed`, `order.locked`, `order_line.not_for_sale` (not on this week's price list),
+                 * @description `order.no_organization` (set one up first), `order.cutoff_passed`, `order.locked`, `order_line.not_for_sale` (not on this week's price list),
                  *     `order_line.invalid_quantity` (more than 3 decimals), `order_line.whole_units_only`, or `request.conflict`.
                  */
                 409: {
@@ -780,7 +781,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Cancels one of the caller's orders. Setting a line again before the cut-off starts a new, empty draft. */
+        /** Cancels one of the caller's organization's orders. Setting a line again before the cut-off starts a new, empty draft. */
         post: {
             parameters: {
                 query?: never;
@@ -849,6 +850,328 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists organizations, newest first, at most 500. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrganizationSummaryDto"][];
+                        "application/json": components["schemas"]["OrganizationSummaryDto"][];
+                        "text/json": components["schemas"]["OrganizationSummaryDto"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/organizations/{organizationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gets one organization with its members. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organizationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrganizationDto"];
+                        "application/json": components["schemas"]["OrganizationDto"];
+                        "text/json": components["schemas"]["OrganizationDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `organization.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        /** Changes an organization's details, e.g. to correct a delivery address. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organizationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SaveOrganizationRequest"];
+                    "text/json": components["schemas"]["SaveOrganizationRequest"];
+                    "application/*+json": components["schemas"]["SaveOrganizationRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrganizationDto"];
+                        "application/json": components["schemas"]["OrganizationDto"];
+                        "text/json": components["schemas"]["OrganizationDto"];
+                    };
+                };
+                /** @description Validation failed. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `organization.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `request.conflict`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/organizations/{organizationId}/market": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Moves an organization to Dhaka or HubLocal prices. Its orders from now on use the new market;
+         *     an order already started this week keeps the market it started with.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organizationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChangeMarketRequest"];
+                    "text/json": components["schemas"]["ChangeMarketRequest"];
+                    "application/*+json": components["schemas"]["ChangeMarketRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrganizationDto"];
+                        "application/json": components["schemas"]["OrganizationDto"];
+                        "text/json": components["schemas"]["OrganizationDto"];
+                    };
+                };
+                /** @description Validation failed (unknown market). */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `organization.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `request.conflict`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1581,6 +1904,437 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizations/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's organization, with its members and the caller's role. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrganizationDto"];
+                        "application/json": components["schemas"]["OrganizationDto"];
+                        "text/json": components["schemas"]["OrganizationDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `organization.none`: the caller hasn't set one up yet. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        /** Changes the caller's organization's details. Owner only. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SaveOrganizationRequest"];
+                    "text/json": components["schemas"]["SaveOrganizationRequest"];
+                    "application/*+json": components["schemas"]["SaveOrganizationRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrganizationDto"];
+                        "application/json": components["schemas"]["OrganizationDto"];
+                        "text/json": components["schemas"]["OrganizationDto"];
+                    };
+                };
+                /** @description Validation failed. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `organization.not_owner`. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `organization.none`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `request.conflict`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Creates an organization with the caller as owner. New organizations order at Dhaka prices. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SaveOrganizationRequest"];
+                    "text/json": components["schemas"]["SaveOrganizationRequest"];
+                    "application/*+json": components["schemas"]["SaveOrganizationRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrganizationDto"];
+                        "application/json": components["schemas"]["OrganizationDto"];
+                        "text/json": components["schemas"]["OrganizationDto"];
+                    };
+                };
+                /** @description Validation failed (name, phone, address or area missing or too long; unknown type). */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `organization.already_member`: the caller already belongs to an organization. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizations/mine/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Adds a staff member by phone number. If nobody has logged in with that number yet, a Buyer account is created for it,
+         *     so they can log in and order straight away. Owner only.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AddStaffRequest"];
+                    "text/json": components["schemas"]["AddStaffRequest"];
+                    "application/*+json": components["schemas"]["AddStaffRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrganizationDto"];
+                        "application/json": components["schemas"]["OrganizationDto"];
+                        "text/json": components["schemas"]["OrganizationDto"];
+                    };
+                };
+                /** @description Validation failed (not a Bangladeshi mobile number). */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `organization.not_owner`. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `organization.none`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /**
+                 * @description `organization.already_member`, `organization.user_in_other_organization`, `organization.member_not_buyer`
+                 *     (a Fosol Hat team number), or `request.conflict`.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizations/mine/members/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Removes a staff member. Owner only; the owner can't be removed. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    userId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrganizationDto"];
+                        "application/json": components["schemas"]["OrganizationDto"];
+                        "text/json": components["schemas"]["OrganizationDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `organization.not_owner`. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `organization.none`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `organization.not_member`, `organization.cannot_remove_owner` or `request.conflict`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -3759,6 +4513,11 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description Body for adding a staff member. */
+        AddStaffRequest: {
+            /** @description Their Bangladeshi mobile number. They log in with it; an account is created if they have none. */
+            phoneNumber: string;
+        };
         /** @description One order in the admin list, without its lines. */
         AdminOrderSummaryDto: {
             /**
@@ -3773,11 +4532,13 @@ export interface components {
             cycleId: string;
             /**
              * Format: uuid
-             * @description The buyer user who placed it.
+             * @description The buyer organization that owns it.
              */
-            buyerUserId: string;
-            /** @description The buyer's phone number, or null if the user no longer exists. */
-            buyerPhoneNumber: null | string;
+            organizationId: string;
+            /** @description The organization's name, or null if it no longer exists. */
+            organizationName: null | string;
+            /** @description Whose prices it uses: Dhaka or HubLocal. */
+            market: components["schemas"]["Market"];
             /** @description Draft, Locked or Cancelled. */
             status: components["schemas"]["OrderStatus"];
             /**
@@ -3869,6 +4630,11 @@ export interface components {
              * @description Lower numbers are shown first.
              */
             sortOrder: number;
+        };
+        /** @description Body for changing an organization's market. */
+        ChangeMarketRequest: {
+            /** @description Dhaka or HubLocal. */
+            market: components["schemas"]["Market"];
         };
         /** @description Body for changing a user's role. */
         ChangeUserRoleRequest: {
@@ -3991,11 +4757,12 @@ export interface components {
         /** Format: binary */
         IFormFile: string;
         /**
-         * @description Where produce is sold. Each market has its own price list per cycle.
+         * @description Where produce is sold. Each market has its own price list per cycle (Catalog), and each buyer organization
+         *     buys in one market (Identity). Shared by several business areas, so it lives in Common.
          * @enum {unknown}
          */
         Market: "Dhaka" | "HubLocal";
-        /** @description A buyer's order for one cycle, with its lines. */
+        /** @description A buyer organization's order for one cycle, with its lines. */
         OrderDto: {
             /**
              * Format: uuid
@@ -4007,6 +4774,13 @@ export interface components {
              * @description The cycle (week) it is for.
              */
             cycleId: string;
+            /**
+             * Format: uuid
+             * @description The buyer organization that owns it.
+             */
+            organizationId: string;
+            /** @description Whose prices it uses: Dhaka or HubLocal. */
+            market: components["schemas"]["Market"];
             /** @description Draft (can still change), Locked (final) or Cancelled. */
             status: components["schemas"]["OrderStatus"];
             /**
@@ -4076,6 +4850,84 @@ export interface components {
          * @enum {unknown}
          */
         OrderStatus: "Draft" | "Locked" | "Cancelled";
+        /** @description A buyer organization with its members. */
+        OrganizationDto: {
+            /**
+             * Format: uuid
+             * @description Organization id.
+             */
+            id: string;
+            /** @description Business or household name. */
+            name: string;
+            /** @description Restaurant, Shop or Household. */
+            type: components["schemas"]["OrganizationType"];
+            /** @description Phone number for deliveries, "+8801XXXXXXXXX". */
+            contactPhone: string;
+            /** @description Where orders are delivered. */
+            deliveryAddress: string;
+            /** @description The neighbourhood, e.g. "Gulshan". */
+            area: string;
+            /** @description Whose prices it orders at: Dhaka or HubLocal. Set by ops. */
+            market: components["schemas"]["Market"];
+            myRole: null | components["schemas"]["OrganizationRole"];
+            /** @description Owner first, then staff in the order they were added. */
+            members: components["schemas"]["OrganizationMemberDto"][];
+            /**
+             * Format: date-time
+             * @description When it was created (UTC).
+             */
+            createdAt: string;
+        };
+        /** @description A member of an organization. */
+        OrganizationMemberDto: {
+            /**
+             * Format: uuid
+             * @description User id.
+             */
+            userId: string;
+            /** @description The member's login phone number. */
+            phoneNumber: string;
+            /** @description Owner or Staff. */
+            role: components["schemas"]["OrganizationRole"];
+            /**
+             * Format: date-time
+             * @description When they joined (UTC).
+             */
+            addedAt: string;
+        };
+        /** @enum {unknown} */
+        OrganizationRole: "Owner" | "Staff" | null;
+        /** @description One organization in the admin list. */
+        OrganizationSummaryDto: {
+            /**
+             * Format: uuid
+             * @description Organization id.
+             */
+            id: string;
+            /** @description Business or household name. */
+            name: string;
+            /** @description Restaurant, Shop or Household. */
+            type: components["schemas"]["OrganizationType"];
+            /** @description The neighbourhood. */
+            area: string;
+            /** @description Dhaka or HubLocal. */
+            market: components["schemas"]["Market"];
+            /**
+             * Format: int32
+             * @description Owner plus staff.
+             */
+            memberCount: number;
+            /**
+             * Format: date-time
+             * @description When it was created (UTC).
+             */
+            createdAt: string;
+        };
+        /**
+         * @description What kind of buyer an organization is.
+         * @enum {unknown}
+         */
+        OrganizationType: "Restaurant" | "Shop" | "Household";
         /** @description Answer to a code request. */
         OtpRequestedDto: {
             /**
@@ -4299,6 +5151,19 @@ export interface components {
             /** @description First such day on or after the harvest day. */
             deliveryDay: components["schemas"]["DayOfWeek"];
         };
+        /** @description Body for creating or changing an organization's details. */
+        SaveOrganizationRequest: {
+            /** @description Business or household name, 2–150 characters. */
+            name: string;
+            /** @description Restaurant, Shop or Household. */
+            type: components["schemas"]["OrganizationType"];
+            /** @description Bangladeshi mobile number for deliveries, e.g. 01712345678. */
+            contactPhone: string;
+            /** @description Full delivery address, 5–500 characters. */
+            deliveryAddress: string;
+            /** @description Neighbourhood, e.g. "Gulshan", 2–100 characters. */
+            area: string;
+        };
         /** @description Body for creating or updating a product. */
         SaveProductRequest: {
             /** @description Name in Bangla, 1 to 150 characters. */
@@ -4399,12 +5264,12 @@ export interface components {
             isActive: boolean;
             /**
              * Format: date-time
-             * @description First login.
+             * @description First login, or when an organization owner added them as staff.
              */
             createdAt: string;
             /**
              * Format: date-time
-             * @description Last SMS login. Null if never (cannot happen today, kept for imported users).
+             * @description Last login. Null if never: staff added by an organization owner who haven't logged in yet.
              */
             lastLoginAt: null | string;
         };

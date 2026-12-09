@@ -25,7 +25,8 @@ const demandColumns: TableColumnsType<ProductDemand> = [
 ];
 
 const orderColumns: TableColumnsType<OrderSummary> = [
-  { title: "Buyer", render: (_, order) => order.buyerPhoneNumber ?? "Unknown user" },
+  { title: "Buyer", render: (_, order) => order.organizationName ?? "Unknown organization" },
+  { title: "Market", dataIndex: "market" },
   {
     title: "Status",
     render: (_, order) => <Tag color={orderStatusColors[order.status]}>{order.status}</Tag>,

@@ -1,6 +1,7 @@
 using FosolHat.Application.Common;
 using FosolHat.Domain.Catalog;
 using Microsoft.EntityFrameworkCore;
+using FosolHat.Domain.Common;
 
 namespace FosolHat.Infrastructure.Catalog;
 
@@ -14,14 +15,14 @@ public class CatalogLookup : ICatalogLookup
         _db = db;
     }
 
-    public async Task<List<ProductPriceInfo>> GetDhakaPricesAsync(Guid cycleId, CancellationToken cancellationToken)
+    public async Task<List<ProductPriceInfo>> GetPricesAsync(Guid cycleId, Market market, CancellationToken cancellationToken)
     {
         var query =
             from priceList in _db.PriceLists.AsNoTracking()
             from item in priceList.Items
             join product in _db.Products.AsNoTracking() on item.ProductId equals product.Id
             where priceList.CycleId == cycleId
-                && priceList.Market == Market.Dhaka
+                && priceList.Market == market
                 && priceList.Status == PriceListStatus.Published
                 && product.IsActive
             select new { product.Id, product.NameBn, product.NameEn, product.Unit, item.BuyerPrice };

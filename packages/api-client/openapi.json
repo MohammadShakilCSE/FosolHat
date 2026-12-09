@@ -758,7 +758,7 @@
         "tags": [
           "Orders"
         ],
-        "summary": "The caller's orders, newest first (at most 100).",
+        "summary": "The caller's organization's orders, newest first (at most 100). Empty when the caller has no organization yet.",
         "parameters": [
           {
             "name": "cycleId",
@@ -848,7 +848,7 @@
         "tags": [
           "Orders"
         ],
-        "summary": "One of the caller's orders, with its lines.",
+        "summary": "One of the caller's organization's orders, with its lines.",
         "parameters": [
           {
             "name": "orderId",
@@ -949,7 +949,7 @@
         "tags": [
           "Orders"
         ],
-        "summary": "Sets how much of a product the caller orders in this cycle; 0 takes it out. Creates the caller's order for the cycle\r\non the first call. The price is this week's published Dhaka price. On a cancelled order this starts a new, empty draft with only this product.",
+        "summary": "Sets how much of a product the caller's organization orders in this cycle; 0 takes it out. Creates the organization's\r\norder for the cycle on the first call. The price is this week's published price for the organization's market.\r\nOn a cancelled order this starts a new, empty draft with only this product.",
         "parameters": [
           {
             "name": "cycleId",
@@ -1092,7 +1092,7 @@
             }
           },
           "409": {
-            "description": "`order.cutoff_passed`, `order.locked`, `order_line.not_for_sale` (not on this week's price list),\r\n`order_line.invalid_quantity` (more than 3 decimals), `order_line.whole_units_only`, or `request.conflict`.",
+            "description": "`order.no_organization` (set one up first), `order.cutoff_passed`, `order.locked`, `order_line.not_for_sale` (not on this week's price list),\r\n`order_line.invalid_quantity` (more than 3 decimals), `order_line.whole_units_only`, or `request.conflict`.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -1119,7 +1119,7 @@
         "tags": [
           "Orders"
         ],
-        "summary": "Cancels one of the caller's orders. Setting a line again before the cut-off starts a new, empty draft.",
+        "summary": "Cancels one of the caller's organization's orders. Setting a line again before the cut-off starts a new, empty draft.",
         "parameters": [
           {
             "name": "orderId",
@@ -1214,6 +1214,506 @@
           },
           "409": {
             "description": "`order.cutoff_passed`, `order.locked` or `request.conflict`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/organizations": {
+      "get": {
+        "tags": [
+          "AdminOrganizations"
+        ],
+        "summary": "Lists organizations, newest first, at most 500.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrganizationSummaryDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrganizationSummaryDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/OrganizationSummaryDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/organizations/{organizationId}": {
+      "get": {
+        "tags": [
+          "AdminOrganizations"
+        ],
+        "summary": "Gets one organization with its members.",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`organization.not_found`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "AdminOrganizations"
+        ],
+        "summary": "Changes an organization's details, e.g. to correct a delivery address.",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveOrganizationRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveOrganizationRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveOrganizationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`organization.not_found`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`request.conflict`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/organizations/{organizationId}/market": {
+      "put": {
+        "tags": [
+          "AdminOrganizations"
+        ],
+        "summary": "Moves an organization to Dhaka or HubLocal prices. Its orders from now on use the new market;\r\nan order already started this week keeps the market it started with.",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeMarketRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeMarketRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeMarketRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (unknown market).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`organization.not_found`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`request.conflict`.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -2206,6 +2706,645 @@
           },
           "401": {
             "description": "No access token, or it is expired or invalid.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organizations/mine": {
+      "get": {
+        "tags": [
+          "Organizations"
+        ],
+        "summary": "The caller's organization, with its members and the caller's role.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`organization.none`: the caller hasn't set one up yet.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Organizations"
+        ],
+        "summary": "Changes the caller's organization's details. Owner only.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveOrganizationRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveOrganizationRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveOrganizationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`organization.not_owner`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`organization.none`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`request.conflict`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organizations": {
+      "post": {
+        "tags": [
+          "Organizations"
+        ],
+        "summary": "Creates an organization with the caller as owner. New organizations order at Dhaka prices.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveOrganizationRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveOrganizationRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveOrganizationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (name, phone, address or area missing or too long; unknown type).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`organization.already_member`: the caller already belongs to an organization.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organizations/mine/members": {
+      "post": {
+        "tags": [
+          "Organizations"
+        ],
+        "summary": "Adds a staff member by phone number. If nobody has logged in with that number yet, a Buyer account is created for it,\r\nso they can log in and order straight away. Owner only.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddStaffRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddStaffRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddStaffRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (not a Bangladeshi mobile number).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`organization.not_owner`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`organization.none`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`organization.already_member`, `organization.user_in_other_organization`, `organization.member_not_buyer`\r\n(a Fosol Hat team number), or `request.conflict`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organizations/mine/members/{userId}": {
+      "delete": {
+        "tags": [
+          "Organizations"
+        ],
+        "summary": "Removes a staff member. Owner only; the owner can't be removed.",
+        "parameters": [
+          {
+            "name": "userId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`organization.not_owner`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`organization.none`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`organization.not_member`, `organization.cannot_remove_owner` or `request.conflict`.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -5487,12 +6626,26 @@
   },
   "components": {
     "schemas": {
+      "AddStaffRequest": {
+        "required": [
+          "phoneNumber"
+        ],
+        "type": "object",
+        "properties": {
+          "phoneNumber": {
+            "type": "string",
+            "description": "Their Bangladeshi mobile number. They log in with it; an account is created if they have none."
+          }
+        },
+        "description": "Body for adding a staff member."
+      },
       "AdminOrderSummaryDto": {
         "required": [
           "id",
           "cycleId",
-          "buyerUserId",
-          "buyerPhoneNumber",
+          "organizationId",
+          "organizationName",
+          "market",
           "status",
           "lineCount",
           "total",
@@ -5510,17 +6663,21 @@
             "description": "The cycle (week) it is for.",
             "format": "uuid"
           },
-          "buyerUserId": {
+          "organizationId": {
             "type": "string",
-            "description": "The buyer user who placed it.",
+            "description": "The buyer organization that owns it.",
             "format": "uuid"
           },
-          "buyerPhoneNumber": {
+          "organizationName": {
             "type": [
               "null",
               "string"
             ],
-            "description": "The buyer's phone number, or null if the user no longer exists."
+            "description": "The organization's name, or null if it no longer exists."
+          },
+          "market": {
+            "description": "Whose prices it uses: Dhaka or HubLocal.",
+            "$ref": "#/components/schemas/Market"
           },
           "status": {
             "description": "Draft, Locked or Cancelled.",
@@ -5686,6 +6843,19 @@
           }
         },
         "description": "A category as returned by the API."
+      },
+      "ChangeMarketRequest": {
+        "required": [
+          "market"
+        ],
+        "type": "object",
+        "properties": {
+          "market": {
+            "description": "Dhaka or HubLocal.",
+            "$ref": "#/components/schemas/Market"
+          }
+        },
+        "description": "Body for changing an organization's market."
       },
       "ChangeUserRoleRequest": {
         "required": [
@@ -5902,12 +7072,14 @@
           "Dhaka",
           "HubLocal"
         ],
-        "description": "Where produce is sold. Each market has its own price list per cycle."
+        "description": "Where produce is sold. Each market has its own price list per cycle (Catalog), and each buyer organization\r\nbuys in one market (Identity). Shared by several business areas, so it lives in Common."
       },
       "OrderDto": {
         "required": [
           "id",
           "cycleId",
+          "organizationId",
+          "market",
           "status",
           "cutoffAt",
           "total",
@@ -5928,6 +7100,15 @@
             "type": "string",
             "description": "The cycle (week) it is for.",
             "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "description": "The buyer organization that owns it.",
+            "format": "uuid"
+          },
+          "market": {
+            "description": "Whose prices it uses: Dhaka or HubLocal.",
+            "$ref": "#/components/schemas/Market"
           },
           "status": {
             "description": "Draft (can still change), Locked (final) or Cancelled.",
@@ -5977,7 +7158,7 @@
             "format": "date-time"
           }
         },
-        "description": "A buyer's order for one cycle, with its lines."
+        "description": "A buyer organization's order for one cycle, with its lines."
       },
       "OrderLineDto": {
         "required": [
@@ -6033,6 +7214,167 @@
           "Cancelled"
         ],
         "description": "Where an order is in its life."
+      },
+      "OrganizationDto": {
+        "required": [
+          "id",
+          "name",
+          "type",
+          "contactPhone",
+          "deliveryAddress",
+          "area",
+          "market",
+          "myRole",
+          "members",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Organization id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Business or household name."
+          },
+          "type": {
+            "description": "Restaurant, Shop or Household.",
+            "$ref": "#/components/schemas/OrganizationType"
+          },
+          "contactPhone": {
+            "type": "string",
+            "description": "Phone number for deliveries, \"+8801XXXXXXXXX\"."
+          },
+          "deliveryAddress": {
+            "type": "string",
+            "description": "Where orders are delivered."
+          },
+          "area": {
+            "type": "string",
+            "description": "The neighbourhood, e.g. \"Gulshan\"."
+          },
+          "market": {
+            "description": "Whose prices it orders at: Dhaka or HubLocal. Set by ops.",
+            "$ref": "#/components/schemas/Market"
+          },
+          "myRole": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The caller's role (Owner or Staff); null when an admin is looking.",
+                "$ref": "#/components/schemas/OrganizationRole"
+              }
+            ]
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrganizationMemberDto"
+            },
+            "description": "Owner first, then staff in the order they were added."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When it was created (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "A buyer organization with its members."
+      },
+      "OrganizationMemberDto": {
+        "required": [
+          "userId",
+          "phoneNumber",
+          "role",
+          "addedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "description": "User id.",
+            "format": "uuid"
+          },
+          "phoneNumber": {
+            "type": "string",
+            "description": "The member's login phone number."
+          },
+          "role": {
+            "description": "Owner or Staff.",
+            "$ref": "#/components/schemas/OrganizationRole"
+          },
+          "addedAt": {
+            "type": "string",
+            "description": "When they joined (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "A member of an organization."
+      },
+      "OrganizationRole": {
+        "enum": [
+          "Owner",
+          "Staff",
+          null
+        ]
+      },
+      "OrganizationSummaryDto": {
+        "required": [
+          "id",
+          "name",
+          "type",
+          "area",
+          "market",
+          "memberCount",
+          "createdAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Organization id.",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "Business or household name."
+          },
+          "type": {
+            "description": "Restaurant, Shop or Household.",
+            "$ref": "#/components/schemas/OrganizationType"
+          },
+          "area": {
+            "type": "string",
+            "description": "The neighbourhood."
+          },
+          "market": {
+            "description": "Dhaka or HubLocal.",
+            "$ref": "#/components/schemas/Market"
+          },
+          "memberCount": {
+            "type": "integer",
+            "description": "Owner plus staff.",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When it was created (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "One organization in the admin list."
+      },
+      "OrganizationType": {
+        "enum": [
+          "Restaurant",
+          "Shop",
+          "Household"
+        ],
+        "description": "What kind of buyer an organization is."
       },
       "OtpRequestedDto": {
         "required": [
@@ -6451,6 +7793,39 @@
         },
         "description": "Body for creating or changing a schedule. Days and times are Bangladesh time."
       },
+      "SaveOrganizationRequest": {
+        "required": [
+          "name",
+          "type",
+          "contactPhone",
+          "deliveryAddress",
+          "area"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "Business or household name, 2–150 characters."
+          },
+          "type": {
+            "description": "Restaurant, Shop or Household.",
+            "$ref": "#/components/schemas/OrganizationType"
+          },
+          "contactPhone": {
+            "type": "string",
+            "description": "Bangladeshi mobile number for deliveries, e.g. 01712345678."
+          },
+          "deliveryAddress": {
+            "type": "string",
+            "description": "Full delivery address, 5–500 characters."
+          },
+          "area": {
+            "type": "string",
+            "description": "Neighbourhood, e.g. \"Gulshan\", 2–100 characters."
+          }
+        },
+        "description": "Body for creating or changing an organization's details."
+      },
       "SaveProductRequest": {
         "required": [
           "nameBn",
@@ -6644,7 +8019,7 @@
           },
           "createdAt": {
             "type": "string",
-            "description": "First login.",
+            "description": "First login, or when an organization owner added them as staff.",
             "format": "date-time"
           },
           "lastLoginAt": {
@@ -6652,7 +8027,7 @@
               "null",
               "string"
             ],
-            "description": "Last SMS login. Null if never (cannot happen today, kept for imported users).",
+            "description": "Last login. Null if never: staff added by an organization owner who haven't logged in yet.",
             "format": "date-time"
           }
         },
@@ -6763,10 +8138,16 @@
       "name": "Orders"
     },
     {
+      "name": "AdminOrganizations"
+    },
+    {
       "name": "AdminUsers"
     },
     {
       "name": "Auth"
+    },
+    {
+      "name": "Organizations"
     },
     {
       "name": "AdminCycleSchedules"

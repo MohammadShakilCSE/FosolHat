@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using FosolHat.Domain.Catalog;
+using FosolHat.Domain.Common;
 
 namespace FosolHat.Application.Catalog.Dtos;
 
