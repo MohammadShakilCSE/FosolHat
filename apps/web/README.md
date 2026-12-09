@@ -1,6 +1,6 @@
 # Buyer website
 
-The public Fosol Hat website for buyers, in **English** (`/`) and **Bangla** (`/bn`). The home page is a landing page: our purpose, what we do for farmers, businesses and families, how a week works, our promises, this week's ordering windows (cycles) with a countdown to the cut-off, and the list of produce. Buyers can log in with their phone number and see their account. Weekly prices and ordering come next.
+The public Fosol Hat website for buyers, in **English** (`/`) and **Bangla** (`/bn`). The home page is a landing page: our purpose, what we do for farmers, businesses and families, how a week works, our promises, this week's ordering windows (cycles) with a countdown to the cut-off, and the list of produce with this week's prices. Buyers can log in with their phone number and see their account. Ordering comes next.
 
 Stack: [Next.js 16](https://nextjs.org) (App Router, Cache Components), [next-intl](https://next-intl.dev) for the two languages, [Tailwind CSS 4](https://tailwindcss.com) for styling. API calls go through the typed client in [`packages/api-client`](../../packages/api-client/README.md).
 
@@ -43,7 +43,7 @@ src/
 │       ├── page.tsx        the landing page: puts the sections from components/home/ in order
 │       ├── login/          phone → SMS code → logged in
 │       ├── account/        the logged-in buyer's details, "Log out"
-│       ├── produce/        every product, grouped by category (the home page shows the first 8)
+│       ├── produce/        every product with this week's price, grouped by category (the home page shows the first 8)
 │       ├── not-found.tsx   404 page
 │       └── [...rest]/      sends unknown addresses to the 404 page
 ├── components/             Header (+ NavLink, MobileMenu), Footer, Container, LanguageSwitch, Notice, icons
@@ -79,6 +79,8 @@ Next.js 16 with **Cache Components** builds as much of each page as it can ahead
 - `next build` tells you if a part reads request data outside a `<Suspense>` box.
 
 The cycles and produce list are loaded fresh on every visit, so changes in the admin app show up immediately.
+
+**Prices** (`components/home/ProduceList.tsx`): the produce list asks for `/cycles/current`, takes the cycle with the earliest cut-off, and loads `/catalog?cycleId=…&market=Dhaka`. Only products on that cycle's **published** price list are shown, each with its buyer price (`৳60 / kg`, `৬০৳ / কেজি` in Bangla). Between cycles, or before the week's price list is published, every active product is shown without a price, with a short note. Every buyer sees **Dhaka** prices for now; the market will come from the buyer's organization once that exists.
 
 ## Login
 
