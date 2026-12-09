@@ -2079,6 +2079,486 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/price-lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lists price lists (without their prices), newest first, at most 200. */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Only this cycle's price lists. Leave empty for all. */
+                    cycleId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PriceListSummaryDto"][];
+                        "application/json": components["schemas"]["PriceListSummaryDto"][];
+                        "text/json": components["schemas"]["PriceListSummaryDto"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Creates a draft price list for a cycle that is still accepting orders. Give `copyFromPriceListId` to start from
+         *     another list's prices (e.g. last week's); products that are no longer active are left out.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreatePriceListRequest"];
+                    "text/json": components["schemas"]["CreatePriceListRequest"];
+                    "application/*+json": components["schemas"]["CreatePriceListRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PriceListDto"];
+                        "application/json": components["schemas"]["PriceListDto"];
+                        "text/json": components["schemas"]["PriceListDto"];
+                    };
+                };
+                /** @description Validation failed (unknown market). */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `cycle.not_found`, or `price_list.not_found` (the list to copy from). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `price_list.cycle_closed` (past the cut-off) or `price_list.already_exists` (this cycle and market). */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/price-lists/{priceListId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Gets one price list with all its prices, ordered by product name. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    priceListId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PriceListDto"];
+                        "application/json": components["schemas"]["PriceListDto"];
+                        "text/json": components["schemas"]["PriceListDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `price_list.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/price-lists/{priceListId}/items/{productId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Adds a product to a draft price list, or changes its prices. Returns the whole list. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    priceListId: string;
+                    productId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetPriceItemRequest"];
+                    "text/json": components["schemas"]["SetPriceItemRequest"];
+                    "application/*+json": components["schemas"]["SetPriceItemRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PriceListDto"];
+                        "application/json": components["schemas"]["PriceListDto"];
+                        "text/json": components["schemas"]["PriceListDto"];
+                    };
+                };
+                /** @description Validation failed (price not above 0, premium outside 0–100). */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `price_list.not_found`, `product.not_found` or `cycle.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /**
+                 * @description `price_list.already_published`, `price_list.cycle_closed`, `price_list.product_inactive`, `price_item.invalid_price`
+                 *     (more than 2 decimals), `price_item.buyer_below_farmer`, `price_item.invalid_premium`, or `request.conflict`.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Takes a product off a draft price list (safe if it isn't on it). Returns the whole list. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    priceListId: string;
+                    productId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PriceListDto"];
+                        "application/json": components["schemas"]["PriceListDto"];
+                        "text/json": components["schemas"]["PriceListDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `price_list.not_found` or `cycle.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `price_list.already_published`, `price_list.cycle_closed` or `request.conflict`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/price-lists/{priceListId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Publishes a draft: buyers see its prices from now on, and they can no longer change. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    priceListId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PriceListDto"];
+                        "application/json": components["schemas"]["PriceListDto"];
+                        "text/json": components["schemas"]["PriceListDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `price_list.not_found` or `cycle.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `price_list.empty`, `price_list.already_published`, `price_list.cycle_closed` or `request.conflict`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/products": {
         parameters: {
             query?: never;
@@ -2670,12 +3150,19 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Everything buyers can see: categories in their sort order, each with its active products.
-         *     No login needed. Prices will be added with the weekly price lists.
+         * What buyers can see: categories in their sort order, each with its active products. No login needed.
+         *     Give `cycleId` (from `/cycles/current`) to get this week's prices: then only the products on the cycle's published
+         *     price list for the market are returned, with `buyerPrice`, and the list is empty until a price list is published.
+         *     Without `cycleId`, every active product is returned without a price.
          */
         get: {
             parameters: {
-                query?: never;
+                query?: {
+                    /** @description The cycle (week) to show prices for. Leave empty for the product list without prices. */
+                    cycleId?: string;
+                    /** @description Which market's prices: Dhaka (default) or HubLocal. Only used with `cycleId`. */
+                    market?: components["schemas"]["Market"];
+                };
                 header?: never;
                 path?: never;
                 cookie?: never;
@@ -2691,6 +3178,17 @@ export interface paths {
                         "text/plain": components["schemas"]["CatalogCategoryDto"][];
                         "application/json": components["schemas"]["CatalogCategoryDto"][];
                         "text/json": components["schemas"]["CatalogCategoryDto"][];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
                     };
                 };
             };
@@ -2743,7 +3241,7 @@ export interface components {
             /** @description Active products in this category, ordered by English name. Never empty. */
             products: components["schemas"]["CatalogProductDto"][];
         };
-        /** @description A product in the public catalogue. Prices come with the weekly price lists (not built yet). */
+        /** @description A product in the public catalogue. */
         CatalogProductDto: {
             /**
              * Format: uuid
@@ -2758,6 +3256,11 @@ export interface components {
             unit: components["schemas"]["ProductUnit"];
             /** @description Full address of the product photo, or null when it has none. */
             imageUrl: null | string;
+            /**
+             * Format: double
+             * @description This week's price per unit (BDT) from the cycle's published price list. Null when the catalogue was asked for without a cycle.
+             */
+            buyerPrice: null | number;
         };
         /** @description A category as returned by the API. */
         CategoryDto: {
@@ -2780,6 +3283,21 @@ export interface components {
         ChangeUserRoleRequest: {
             /** @description Buyer, HubAgent, Driver, Ops or Admin. */
             role: components["schemas"]["UserRole"];
+        };
+        /** @description Body for creating a draft price list. */
+        CreatePriceListRequest: {
+            /**
+             * Format: uuid
+             * @description A cycle that is still accepting orders.
+             */
+            cycleId: string;
+            /** @description Dhaka or HubLocal. Only one price list per cycle and market. */
+            market: components["schemas"]["Market"];
+            /**
+             * Format: uuid
+             * @description Optional: another price list (e.g. last week's) to copy the prices from. Products that are no longer active are left out.
+             */
+            copyFromPriceListId: null | string;
         };
         /** @description A weekly cycle. */
         CycleDto: {
@@ -2881,6 +3399,11 @@ export interface components {
         DayOfWeek: "Sunday" | "Monday" | "Tuesday" | "Wednesday" | "Thursday" | "Friday" | "Saturday";
         /** Format: binary */
         IFormFile: string;
+        /**
+         * @description Where produce is sold. Each market has its own price list per cycle.
+         * @enum {unknown}
+         */
+        Market: "Dhaka" | "HubLocal";
         /** @description Answer to a code request. */
         OtpRequestedDto: {
             /**
@@ -2898,6 +3421,101 @@ export interface components {
              * @description How long the app must wait before offering "send again". 0 when no code was sent.
              */
             resendAfterSeconds: number;
+        };
+        /** @description The price of one product in a price list. */
+        PriceItemDto: {
+            /**
+             * Format: uuid
+             * @description Product id.
+             */
+            productId: string;
+            /** @description Product name in Bangla. */
+            productNameBn: string;
+            /** @description Product name in English. */
+            productNameEn: string;
+            /** @description The unit the prices are for: Kg, Piece or Dozen. */
+            unit: components["schemas"]["ProductUnit"];
+            /**
+             * Format: double
+             * @description What the farmer gets per unit for grade B (BDT).
+             */
+            farmerPrice: number;
+            /**
+             * Format: double
+             * @description What the buyer pays per unit (BDT).
+             */
+            buyerPrice: number;
+            /**
+             * Format: double
+             * @description Extra paid to the farmer for grade A, in percent of the farmer price.
+             */
+            gradeAPremiumPercent: number;
+        };
+        /** @description A price list with all its prices. */
+        PriceListDto: {
+            /**
+             * Format: uuid
+             * @description Price list id.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The cycle (week) these prices are for.
+             */
+            cycleId: string;
+            /** @description Dhaka or HubLocal. */
+            market: components["schemas"]["Market"];
+            /** @description Draft (can change) or Published (final, visible to buyers). */
+            status: components["schemas"]["PriceListStatus"];
+            /**
+             * Format: date-time
+             * @description When it was published (UTC), or null for a draft.
+             */
+            publishedAt: null | string;
+            /**
+             * Format: date-time
+             * @description When it last changed (UTC).
+             */
+            updatedAt: string;
+            /** @description One price per product, ordered by the product's English name. */
+            items: components["schemas"]["PriceItemDto"][];
+        };
+        /**
+         * @description A price list is prepared as a Draft and then published. Published prices never change.
+         * @enum {unknown}
+         */
+        PriceListStatus: "Draft" | "Published";
+        /** @description A price list in the admin list (without its items). */
+        PriceListSummaryDto: {
+            /**
+             * Format: uuid
+             * @description Price list id.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The cycle (week) these prices are for.
+             */
+            cycleId: string;
+            /** @description Dhaka or HubLocal. */
+            market: components["schemas"]["Market"];
+            /** @description Draft or Published. */
+            status: components["schemas"]["PriceListStatus"];
+            /**
+             * Format: date-time
+             * @description When it was published (UTC), or null for a draft.
+             */
+            publishedAt: null | string;
+            /**
+             * Format: date-time
+             * @description When it last changed (UTC).
+             */
+            updatedAt: string;
+            /**
+             * Format: int32
+             * @description Number of products on the list.
+             */
+            itemCount: number;
         };
         ProblemDetails: {
             type?: null | string;
@@ -2993,6 +3611,24 @@ export interface components {
             categoryId: string;
             /** @description Kg, Piece or Dozen. */
             unit: components["schemas"]["ProductUnit"];
+        };
+        /** @description Body for setting one product's prices in a draft price list. */
+        SetPriceItemRequest: {
+            /**
+             * Format: double
+             * @description BDT per unit, more than 0, at most 2 decimals.
+             */
+            farmerPrice: number;
+            /**
+             * Format: double
+             * @description BDT per unit, at least the farmer price, at most 2 decimals.
+             */
+            buyerPrice: number;
+            /**
+             * Format: double
+             * @description 0 to 100 (e.g. 10 = +10 % for grade A).
+             */
+            gradeAPremiumPercent: number;
         };
         /** @description A runtime setting as shown to admins. */
         SettingDto: {
