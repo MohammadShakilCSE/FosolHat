@@ -24,4 +24,15 @@ public class CycleLookup : ICycleLookup
 
         return await query.FirstOrDefaultAsync(cancellationToken);
     }
+
+    public async Task<List<CycleInfo>> ListAcceptingOrdersAsync(DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var query =
+            from cycle in _db.Cycles.AsNoTracking()
+            join schedule in _db.CycleSchedules.AsNoTracking() on cycle.ScheduleId equals schedule.Id
+            where cycle.Status == CycleStatus.Open && cycle.CutoffAt > now
+            select new CycleInfo(cycle.Id, schedule.Name, cycle.OpenDate, cycle.CutoffAt, true);
+
+        return await query.ToListAsync(cancellationToken);
+    }
 }

@@ -6,7 +6,8 @@ using Microsoft.Extensions.Logging;
 namespace FosolHat.Infrastructure.Ordering;
 
 /// <summary>
-/// Locks the orders past their cycle's cut-off, once a minute while the API is running.
+/// Once a minute while the API is running: fills in each open week's orders from the standing orders,
+/// then locks the orders past their cycle's cut-off.
 /// The job is idempotent, so a minute's delay or a repeated run is harmless.
 /// </summary>
 public class OrderJobsBackgroundService : BackgroundService
@@ -41,6 +42,7 @@ public class OrderJobsBackgroundService : BackgroundService
             // A background service lives for the whole app, but DbContext and services are per request (scoped).
             using var scope = _scopeFactory.CreateScope();
             var jobService = scope.ServiceProvider.GetRequiredService<IOrderJobService>();
+            await jobService.CreateOrdersFromStandingOrdersAsync(stoppingToken);
             await jobService.LockDueOrdersAsync(stoppingToken);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
@@ -50,7 +52,7 @@ public class OrderJobsBackgroundService : BackgroundService
         catch (Exception exception)
         {
             // Log and keep going: one failed run (e.g. a buyer saved the same order at that moment) must not stop the job.
-            _logger.LogError(exception, "Order lock job failed; it will run again in {IntervalSeconds} seconds", Interval.TotalSeconds);
+            _logger.LogError(exception, "Order job failed; it will run again in {IntervalSeconds} seconds", Interval.TotalSeconds);
         }
     }
 }

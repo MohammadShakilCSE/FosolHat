@@ -6,7 +6,7 @@ What each buyer gets each week. Orders belong to the buyer's **organization** (b
 
 Payment is **on delivery** for now: locking does not charge anything (Money is not built yet).
 
-Built so far: **weekly orders**. Standing orders (a repeating template for businesses) and farm box subscriptions (households) come later. See "What's next".
+Built so far: **weekly orders** and **standing orders** (an organization's usual order, filled in automatically every week). Farm box subscriptions (households) come later. See "What's next".
 
 ## Entities and rules
 
@@ -19,6 +19,7 @@ Built so far: **weekly orders**. Standing orders (a repeating template for busin
 | `CreatedByUserId` | The member who started it |
 | `Market` | `Dhaka` or `HubLocal`: copied from the organization when the order is created. If ops change the organization's market mid-week, this order keeps its market, so its prices stay consistent |
 | `CutoffAt` | The cycle's cut-off (UTC), copied in when the order is created |
+| `FromStandingOrder` | True when the standing-order job created it (see below). Members can still change it like any order |
 | `Status` | `Draft`, `Locked` or `Cancelled` |
 | `CreatedAt`, `UpdatedAt`, `LockedAt`, `CancelledAt` | When things happened (UTC) |
 | `Lines` | The products ordered (`OrderLine`) |
@@ -50,9 +51,39 @@ The product's names, unit and price are **copied into the line** when it is set,
 The cycle must also still accept orders (`CycleInfo.IsAcceptingOrders`: open and before the cut-off). This also covers a cycle that ops locked early.
 
 
+### StandingOrder (`Domain/Ordering/StandingOrder.cs`, `StandingOrderLine.cs`)
+
+An organization's usual weekly order. At most one per organization (unique index).
+
+| Field | Meaning |
+|---|---|
+| `OrganizationId` | The buyer organization it belongs to |
+| `IsPaused` | While true, no orders are created from it (e.g. closed for a holiday) |
+| `UpdatedByUserId` | The member who last changed it. Orders created from it record this member as `CreatedByUserId` |
+| `CreatedAt`, `UpdatedAt` | When it was saved and last changed (UTC) |
+| `Lines` | `StandingOrderLine`: `ProductId`, `ProductNameBn`, `ProductNameEn`, `Unit`, `Quantity`. **No price**: each week's order uses that week's price |
+
+Rules:
+
+- It is made **from an order**: `new StandingOrder(organizationId, order, …)` or `CopyLinesFrom(order, …)` copies the order's products and quantities, replacing all old lines. Any of the organization's orders can be used (this week's, or a past week's); a buyer changes the list by changing an order and saving it again.
+- The order must have at least one line (`standing_order.no_lines`) and belong to the same organization (`standing_order.other_organization`; the service already answers 403 `order.not_yours` before that).
+- `Pause` and `Resume`. Deleting it does not touch orders already created from it.
+- Any member can save, pause, resume or delete it, like the weekly order itself.
+
+### The standing-order job
+
+`IOrderJobService.CreateOrdersFromStandingOrdersAsync` runs every minute, just before the lock job. For every cycle that accepts orders (`ICycleLookup.ListAcceptingOrdersAsync`: open and before the cut-off) and every standing order that isn't paused:
+
+- if the organization **already has an order for that cycle** (any status, even cancelled), it is skipped. So the job fills in each week once and never undoes a member's change or cancel;
+- otherwise a new `Draft` with `FromStandingOrder = true` is created in the organization's **current** market, with each line at that cycle's published price;
+- a line is left out if the product isn't on the cycle's price list (not for sale that week, or prices not published yet) or **its unit changed** since the standing order was saved (4 kg can't become 4 pieces);
+- if no line is left, no order is created. The job tries again a minute later, so an order appears as soon as the week's prices are published.
+
+Saving or resuming a standing order mid-week fills in the current week within a minute if the organization has no order for it yet. If a member starts the week's order at the same moment the job creates it, the unique index (cycle, organization) makes the job's save fail, and the next run skips that organization.
+
 ### The lock job
 
-`OrderJobsBackgroundService` runs `IOrderJobService.LockDueOrdersAsync` at startup and then once a minute. It locks every `Draft` order whose `CutoffAt` has passed (empty ones are cancelled). The job is idempotent: locked orders are skipped, so a repeated or delayed run is harmless.
+`OrderJobsBackgroundService` runs the standing-order job and then `IOrderJobService.LockDueOrdersAsync` at startup and then once a minute. It locks every `Draft` order whose `CutoffAt` has passed (empty ones are cancelled). The job is idempotent: locked orders are skipped, so a repeated or delayed run is harmless.
 
 **Two writers:** a buyer's save that started just before the cut-off and the lock job can touch the same order. The `orders` row has a version (PostgreSQL's `xmin`), and only the first save wins:
 
@@ -70,11 +101,21 @@ The cycle must also still accept orders (`CycleInfo.IsAcceptingOrders`: open and
 | PUT | `/orders/cycles/{cycleId}/lines/{productId}` | Body `{ "quantity": 2.5 }`. Sets the quantity (0 = remove). Creates the order on the first call. Returns the whole order |
 | POST | `/orders/{orderId}/cancel` | Cancels the order before the cut-off. Returns the order |
 
+### Standing order (buyer, `[Authorize(Roles = Buyer)]`)
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/standing-order` | The caller's organization's standing order. 404 `standing_order.none` if there is none |
+| POST | `/standing-order/from-order/{orderId}` | Repeat this order every week: creates the standing order, or replaces its lines. Returns it |
+| POST | `/standing-order/pause` | Pause it. Returns it |
+| POST | `/standing-order/resume` | Resume it. Returns it |
+| DELETE | `/standing-order` | Delete it (204). Orders already created from it stay |
+
 ### Admin (`[Authorize(Roles = OpsOrAdmin)]`)
 
 | Method | Path | What it does |
 |---|---|---|
-| GET | `/admin/orders?cycleId=&status=` | Orders without lines, newest first (max 500), each with the organization's name, market, line count and total |
+| GET | `/admin/orders?cycleId=&status=` | Orders without lines, newest first (max 500), each with the organization's name, market, `fromStandingOrder`, line count and total |
 | GET | `/admin/orders/{orderId}` | One order with lines |
 | GET | `/admin/orders/demand?cycleId=` | Per product: total quantity, number of orders and amount, over draft and locked orders (cancelled ones are left out), largest amount first. This is what to buy from farmers |
 
@@ -87,7 +128,10 @@ The organization (whose order, its name and market) comes from `IOrganizationLoo
 | `cycle.not_found` | 404 | No cycle with this id |
 | `order.not_found` | 404 | No order with this id |
 | `order.not_yours` | 403 | The order belongs to another organization |
-| `order.no_organization` | 409 | The caller hasn't set up an organization yet |
+| `order.no_organization` | 409 | The caller hasn't set up an organization yet (orders and standing order) |
+| `standing_order.none` | 404 | The organization has no standing order |
+| `standing_order.no_lines` | 409 | The order to repeat has no products |
+| `standing_order.other_organization` | 409 | The order to repeat belongs to another organization (normally answered as 403 `order.not_yours` first) |
 | `order.cutoff_passed` | 409 | The cut-off has passed, or the cycle no longer accepts orders |
 | `order.locked` | 409 | The order is locked; nothing can change |
 | `order_line.not_for_sale` | 409 | The product isn't on this cycle's published price list for the order's market (or is inactive) |
@@ -100,12 +144,14 @@ The organization (whose order, its name and market) comes from `IOrganizationLoo
 
 ## Database
 
-Schema **`ordering`**. Migrations are in `FosolHat.Infrastructure/Ordering/Migrations/` (`InitialOrdering`, `OrdersBelongToOrganizations`), and the history table is `ordering.__ef_migrations_history`. `OrdersBelongToOrganizations` deletes the orders made before organizations existed: they belonged to a user, and there was no real data yet.
+Schema **`ordering`**. Migrations are in `FosolHat.Infrastructure/Ordering/Migrations/` (`InitialOrdering`, `OrdersBelongToOrganizations`, `AddStandingOrders`), and the history table is `ordering.__ef_migrations_history`. `OrdersBelongToOrganizations` deletes the orders made before organizations existed: they belonged to a user, and there was no real data yet.
 
 | Table | Columns | Keys and indexes |
 |---|---|---|
-| `ordering.orders` | `id`, `cycle_id`, `organization_id`, `created_by_user_id`, `market`, `cutoff_at`, `status`, `created_at`, `updated_at`, `locked_at`, `cancelled_at` | PK `id`; **unique** (`cycle_id`, `organization_id`); index (`status`, `cutoff_at`) for the lock job; no FK to cycles, organizations or users (other areas' schemas); version = `xmin` |
+| `ordering.orders` | `id`, `cycle_id`, `organization_id`, `created_by_user_id`, `market`, `from_standing_order`, `cutoff_at`, `status`, `created_at`, `updated_at`, `locked_at`, `cancelled_at` | PK `id`; **unique** (`cycle_id`, `organization_id`); index (`status`, `cutoff_at`) for the lock job; no FK to cycles, organizations or users (other areas' schemas); version = `xmin` |
 | `ordering.order_lines` | `id`, `order_id`, `product_id`, `product_name_bn`, `product_name_en`, `unit`, `quantity` numeric(12,3), `unit_price` numeric(12,2) | PK `id`; FK `order_id → orders.id` (cascade); **unique** (`order_id`, `product_id`); no FK to products (Catalog's schema) |
+| `ordering.standing_orders` | `id`, `organization_id`, `is_paused`, `updated_by_user_id`, `created_at`, `updated_at` | PK `id`; **unique** `organization_id`; no FK to organizations (Identity's schema); version = `xmin` (two members changing it at once) |
+| `ordering.standing_order_lines` | `id`, `standing_order_id`, `product_id`, `product_name_bn`, `product_name_en`, `unit`, `quantity` numeric(12,3) | PK `id`; FK `standing_order_id → standing_orders.id` (cascade); **unique** (`standing_order_id`, `product_id`) |
 
 ## Files
 
@@ -114,28 +160,32 @@ All paths are under `backend/src/`.
 | File | Purpose |
 |---|---|
 | `FosolHat.Domain/Ordering/Order.cs`, `OrderLine.cs`, `OrderStatus.cs`, `OrderProduct.cs` | The business objects and their rules |
-| `FosolHat.Application/Ordering/Dtos/OrderDtos.cs` | Request and response shapes |
-| `FosolHat.Application/Ordering/Interfaces/IOrderRepository.cs`, `IOrderingUnitOfWork.cs` | Interfaces the services use |
+| `FosolHat.Domain/Ordering/StandingOrder.cs`, `StandingOrderLine.cs` | The standing order and its rules |
+| `FosolHat.Application/Ordering/Dtos/OrderDtos.cs`, `StandingOrderDtos.cs` | Request and response shapes |
+| `FosolHat.Application/Ordering/Interfaces/IOrderRepository.cs`, `IStandingOrderRepository.cs`, `IOrderingUnitOfWork.cs` | Interfaces the services use |
+| `FosolHat.Application/Ordering/Services/IStandingOrderService.cs`, `StandingOrderService.cs` | Buyer: get, save from an order, pause, resume, delete |
 | `FosolHat.Application/Ordering/Services/IOrderService.cs`, `OrderService.cs` | Buyer use cases: own orders, set line, cancel; the cycle, price and ownership checks |
 | `FosolHat.Application/Ordering/Services/IAdminOrderService.cs`, `AdminOrderService.cs` | Ops: order list, one order, demand per product |
-| `FosolHat.Application/Ordering/Services/IOrderJobService.cs`, `OrderJobService.cs` | The lock job |
-| `FosolHat.Application/Common/ICatalogLookup.cs`, `IOrganizationLookup.cs` | How Ordering reads prices and organizations (implemented by Catalog and Identity) |
+| `FosolHat.Application/Ordering/Services/IOrderJobService.cs`, `OrderJobService.cs` | The standing-order job and the lock job |
+| `FosolHat.Application/Common/ICycleLookup.cs`, `ICatalogLookup.cs`, `IOrganizationLookup.cs` | How Ordering reads cycles, prices and organizations (implemented by Cycles, Catalog and Identity) |
 | `FosolHat.Infrastructure/Ordering/OrderingDbContext.cs` | EF Core context for schema `ordering`; also the unit of work |
-| `FosolHat.Infrastructure/Ordering/OrderRepository.cs`, `OrderConfiguration.cs`, `OrderLineConfiguration.cs` | Queries and tables |
-| `FosolHat.Infrastructure/Ordering/OrderJobsBackgroundService.cs` | Runs the lock job every minute |
-| `FosolHat.Api/Controllers/Ordering/OrdersController.cs`, `AdminOrdersController.cs` | The endpoints above |
+| `FosolHat.Infrastructure/Ordering/OrderRepository.cs`, `OrderConfiguration.cs`, `OrderLineConfiguration.cs` | Queries and tables for orders |
+| `FosolHat.Infrastructure/Ordering/StandingOrderRepository.cs`, `StandingOrderConfiguration.cs`, `StandingOrderLineConfiguration.cs` | Queries and tables for standing orders |
+| `FosolHat.Infrastructure/Ordering/OrderJobsBackgroundService.cs` | Runs both jobs every minute |
+| `FosolHat.Api/Controllers/Ordering/OrdersController.cs`, `StandingOrderController.cs`, `AdminOrdersController.cs` | The endpoints above |
 
 Registration: services in `FosolHat.Application/DependencyInjection.cs`; DbContext, unit of work, repository, lookups and the background job in `FosolHat.Infrastructure/DependencyInjection.cs`.
 
-Tests: `backend/tests/FosolHat.Domain.Tests/Ordering/OrderTests.cs` and `backend/tests/FosolHat.Application.Tests/Ordering/` (`OrderServiceTests`, `AdminOrderServiceTests`, `OrderJobServiceTests`).
+Tests: `backend/tests/FosolHat.Domain.Tests/Ordering/` (`OrderTests`, `StandingOrderTests`) and `backend/tests/FosolHat.Application.Tests/Ordering/` (`OrderServiceTests`, `StandingOrderServiceTests`, `AdminOrderServiceTests`, `OrderJobServiceTests`).
 
 Frontends:
-- buyer website: `apps/web/src/app/[locale]/order/` and the "My orders" list on `/account`;
-- admin app: `apps/admin/src/pages/orders/`.
+- buyer website: `apps/web/src/app/[locale]/order/` ("Repeat every week" in the summary), `apps/web/src/app/[locale]/standing-order/`, and the "My orders" list on `/account`;
+- admin app: `apps/admin/src/pages/orders/` (a "Standing" tag on orders created from a standing order).
 
 ## What's next
 
-- **Standing orders** (`GET|PUT /standing-order`) and **farm box subscriptions**: templates that create each week's draft when a cycle opens.
+- **Farm box subscriptions** for households: like a standing order, but the box's contents are chosen by ops each week.
+- **Editing a standing order line by line** (today it is replaced from an order) and an **admin list of standing orders**, if ops need them.
 - **Payment at lock:** publish an event so Money charges the wallet or checks credit. This needs events/outbox, which isn't built yet. Prepaid but unpaid orders go `OnHold`, then are cancelled.
 - **After lock:** `Packed → OutForDelivery → Delivered → Closed (→ Invoiced)`, driven by Fulfillment.
 

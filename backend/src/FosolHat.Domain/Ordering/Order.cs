@@ -25,13 +25,17 @@ public class Order : Entity
     /// <param name="market">The organization's market: the order uses this market's prices.</param>
     /// <param name="cutoffAt">The cycle's cut-off (UTC).</param>
     /// <param name="now">The current time (UTC).</param>
-    public Order(Guid cycleId, Guid organizationId, Guid createdByUserId, Market market, DateTimeOffset cutoffAt, DateTimeOffset now)
+    /// <param name="fromStandingOrder">True when the standing-order job created it from the organization's <see cref="StandingOrder"/>.</param>
+    public Order(
+        Guid cycleId, Guid organizationId, Guid createdByUserId, Market market, DateTimeOffset cutoffAt, DateTimeOffset now,
+        bool fromStandingOrder = false)
     {
         CycleId = cycleId;
         OrganizationId = organizationId;
         CreatedByUserId = createdByUserId;
         Market = market;
         CutoffAt = cutoffAt;
+        FromStandingOrder = fromStandingOrder;
         Status = OrderStatus.Draft;
         CreatedAt = now;
         UpdatedAt = now;
@@ -54,6 +58,9 @@ public class Order : Entity
 
     /// <summary>The cycle's cut-off (UTC), copied in when the order was created: the last moment it can change.</summary>
     public DateTimeOffset CutoffAt { get; private set; }
+
+    /// <summary>True when it was filled in automatically from the organization's standing order (members can still change it).</summary>
+    public bool FromStandingOrder { get; private set; }
 
     public OrderStatus Status { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }

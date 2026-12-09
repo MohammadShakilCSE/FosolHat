@@ -49,6 +49,10 @@ namespace FosolHat.Infrastructure.Ordering.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("cycle_id");
 
+                    b.Property<bool>("FromStandingOrder")
+                        .HasColumnType("boolean")
+                        .HasColumnName("from_standing_order");
+
                     b.Property<DateTimeOffset?>("LockedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("locked_at");
@@ -144,6 +148,95 @@ namespace FosolHat.Infrastructure.Ordering.Migrations
                     b.ToTable("order_lines", "ordering");
                 });
 
+            modelBuilder.Entity("FosolHat.Domain.Ordering.StandingOrder", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsPaused")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_paused");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UpdatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_user_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_standing_orders");
+
+                    b.HasIndex("OrganizationId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_standing_orders_organization_id");
+
+                    b.ToTable("standing_orders", "ordering");
+                });
+
+            modelBuilder.Entity("FosolHat.Domain.Ordering.StandingOrderLine", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<string>("ProductNameBn")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("product_name_bn");
+
+                    b.Property<string>("ProductNameEn")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("product_name_en");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<Guid>("StandingOrderId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("standing_order_id");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("unit");
+
+                    b.HasKey("Id")
+                        .HasName("pk_standing_order_lines");
+
+                    b.HasIndex("StandingOrderId", "ProductId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_standing_order_lines_standing_order_id_product_id");
+
+                    b.ToTable("standing_order_lines", "ordering");
+                });
+
             modelBuilder.Entity("FosolHat.Domain.Ordering.OrderLine", b =>
                 {
                     b.HasOne("FosolHat.Domain.Ordering.Order", null)
@@ -154,7 +247,22 @@ namespace FosolHat.Infrastructure.Ordering.Migrations
                         .HasConstraintName("fk_order_lines_orders_order_id");
                 });
 
+            modelBuilder.Entity("FosolHat.Domain.Ordering.StandingOrderLine", b =>
+                {
+                    b.HasOne("FosolHat.Domain.Ordering.StandingOrder", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("StandingOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_standing_order_lines_standing_orders_standing_order_id");
+                });
+
             modelBuilder.Entity("FosolHat.Domain.Ordering.Order", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("FosolHat.Domain.Ordering.StandingOrder", b =>
                 {
                     b.Navigation("Lines");
                 });

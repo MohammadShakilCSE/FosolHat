@@ -38,6 +38,7 @@ public static class DependencyInjection
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<IAdminOrderService, AdminOrderService>();
         services.AddScoped<IOrderJobService, OrderJobService>();
+        services.AddScoped<IStandingOrderService, StandingOrderService>();
 
         // Settings
         services.AddMemoryCache();

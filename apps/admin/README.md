@@ -47,6 +47,7 @@ src/
     ├── price-lists/      PriceListsPage (pick cycle + market), CreatePriceListCard (new draft, by default
     │                     a copy of last week's), PriceListEditor (type prices per product, save, publish)
     ├── orders/           OrdersPage (pick a cycle: total ordered per product, and every order;
+    │                     "Standing" marks orders filled in from a standing order;
     │                     open a row to see its products in OrderLines)
     └── organizations/    OrganizationsPage (search), OrganizationDrawer (details, members, market switch),
                           OrganizationFormModal (correct the details)
