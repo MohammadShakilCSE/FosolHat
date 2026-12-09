@@ -1,15 +1,17 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router";
 import { LoginPage } from "./auth/LoginPage";
-import { RequireHubAgent } from "./auth/RequireHubAgent";
+import { RequireFieldUser } from "./auth/RequireFieldUser";
 import { RequireTeamMember } from "./auth/RequireTeamMember";
 import { FieldFarmersPage } from "./field/FieldFarmersPage";
-import { FieldHarvestPage } from "./field/FieldHarvestPage";
+import { FieldHomePage } from "./field/FieldHomePage";
 import { FieldLayout } from "./field/FieldLayout";
+import { FieldPackingPage } from "./field/FieldPackingPage";
 import { AdminLayout } from "./layout/AdminLayout";
 import { AllocationsPage } from "./pages/allocations/AllocationsPage";
 import { CategoriesPage } from "./pages/categories/CategoriesPage";
 import { CycleSchedulesPage } from "./pages/cycles/CycleSchedulesPage";
 import { CyclesPage } from "./pages/cycles/CyclesPage";
+import { DeliveriesPage } from "./pages/deliveries/DeliveriesPage";
 import { FarmersPage } from "./pages/farmers/FarmersPage";
 import { HomePage } from "./pages/HomePage";
 import { HubsPage } from "./pages/hubs/HubsPage";
@@ -20,7 +22,7 @@ import { ProductsPage } from "./pages/products/ProductsPage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
 import { UsersPage } from "./pages/users/UsersPage";
 
-/** Every URL of the app. Pages under /admin need an Ops or Admin login; pages under /field a HubAgent login. */
+/** Every URL of the app. Pages under /admin need an Ops or Admin login; pages under /field a HubAgent or Driver login. */
 export function AppRoutes() {
   return (
     <BrowserRouter>
@@ -43,6 +45,7 @@ export function AppRoutes() {
           <Route path="hubs" element={<HubsPage />} />
           <Route path="farmers" element={<FarmersPage />} />
           <Route path="allocations" element={<AllocationsPage />} />
+          <Route path="deliveries" element={<DeliveriesPage />} />
           <Route path="cycles" element={<CyclesPage />} />
           <Route path="cycle-schedules" element={<CycleSchedulesPage />} />
           <Route path="users" element={<UsersPage />} />
@@ -51,12 +54,13 @@ export function AppRoutes() {
         <Route
           path="/field"
           element={
-            <RequireHubAgent>
+            <RequireFieldUser>
               <FieldLayout />
-            </RequireHubAgent>
+            </RequireFieldUser>
           }
         >
-          <Route index element={<FieldHarvestPage />} />
+          <Route index element={<FieldHomePage />} />
+          <Route path="packing" element={<FieldPackingPage />} />
           <Route path="farmers" element={<FieldFarmersPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/admin" replace />} />

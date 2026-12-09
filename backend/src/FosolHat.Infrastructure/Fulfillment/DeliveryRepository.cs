@@ -1,0 +1,83 @@
+using FosolHat.Application.Fulfillment.Interfaces;
+using FosolHat.Domain.Fulfillment;
+using Microsoft.EntityFrameworkCore;
+
+namespace FosolHat.Infrastructure.Fulfillment;
+
+public class DeliveryRepository : IDeliveryRepository
+{
+    private readonly FulfillmentDbContext _db;
+
+    public DeliveryRepository(FulfillmentDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<Delivery?> GetByIdAsync(Guid deliveryId, CancellationToken cancellationToken)
+    {
+        return await _db.Deliveries
+            .Include(d => d.Lines)
+            .Include(d => d.Crates)
+            .FirstOrDefaultAsync(d => d.Id == deliveryId, cancellationToken);
+    }
+
+    public async Task<List<Delivery>> ListAsync(Guid cycleId, Guid? hubId, CancellationToken cancellationToken)
+    {
+        var query = _db.Deliveries
+            .AsNoTracking()
+            .Include(d => d.Lines)
+            .Include(d => d.Crates)
+            .Where(d => d.CycleId == cycleId);
+
+        if (hubId != null)
+        {
+            query = query.Where(d => d.HubId == hubId);
+        }
+
+        return await query.OrderBy(d => d.Area).ThenBy(d => d.OrganizationName).ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<Delivery>> ListForDriverAsync(Guid driverUserId, DateTimeOffset deliveredSince, CancellationToken cancellationToken)
+    {
+        return await _db.Deliveries
+            .AsNoTracking()
+            .Include(d => d.Lines)
+            .Include(d => d.Crates)
+            .Where(d => d.DriverUserId == driverUserId)
+            .Where(d => d.Status != DeliveryStatus.Delivered || d.DeliveredAt >= deliveredSince)
+            .OrderBy(d => d.Area)
+            .ThenBy(d => d.OrganizationName)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<HashSet<Guid>> ListOrderIdsAsync(Guid cycleId, CancellationToken cancellationToken)
+    {
+        var orderIds = await _db.Deliveries
+            .Where(d => d.CycleId == cycleId)
+            .Select(d => d.OrderId)
+            .ToListAsync(cancellationToken);
+
+        return orderIds.ToHashSet();
+    }
+
+    public async Task<bool> IsCrateInUseAsync(Guid cycleId, string qrCode, Guid exceptDeliveryId, CancellationToken cancellationToken)
+    {
+        return await _db.Deliveries
+            .Where(d => d.CycleId == cycleId && d.Id != exceptDeliveryId)
+            .AnyAsync(d => d.Crates.Any(c => c.QrCode == qrCode), cancellationToken);
+    }
+
+    public async Task<Guid?> FindLatestCycleIdForHubAsync(Guid hubId, CancellationToken cancellationToken)
+    {
+        return await _db.Deliveries
+            .Where(d => d.HubId == hubId)
+            .OrderByDescending(d => d.CreatedAt)
+            .Select(d => (Guid?)d.CycleId)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    public void Add(Delivery delivery)
+    {
+        _db.Deliveries.Add(delivery);
+    }
+}

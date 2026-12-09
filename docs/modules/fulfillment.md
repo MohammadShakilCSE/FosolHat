@@ -1,22 +1,159 @@
 # Fulfillment module
 
-**Status:** not started; no code yet. When you build it, add a folder for it in each layer (Domain, Application, Infrastructure, Api/Controllers) and replace the "Planned" sections here with real documentation, following [Catalog](catalog.md) as the model.
+## What it does
 
-## Purpose
+**Getting the food to the buyer.** After the cut-off, every locked order becomes a **delivery**:
 
-**Getting the food to the buyer.** Packing at the hub, crates with QR labels, the truck run to Dhaka, and delivery with proof.
+1. **Ops** create the week's deliveries and choose, for each one, the **hub** that packs it and the **driver** who delivers it (admin page "Deliveries").
+2. The **hub agent** packs it into crates. Each crate has a pre-printed **QR sticker**: the agent scans (or types) its code, then presses "Packing done" (field app, Packing tab).
+3. The **driver** sees their route, marks the delivery **picked up**, and at the buyer's door records **who received it** and **how much of each product the buyer accepted** (field app for drivers).
 
-## Planned scope
+The buyer pays for the accepted quantities only (`DeliveredTotal`). Charging and refunds belong to Money, which isn't built yet.
 
-- **Packing lists** per hub and buyer: `GET /field/packing-list`. Pack a crate by scanning its pre-printed QR sticker: `POST /field/crates/{qr}/pack`.
-- **Shipments:** the Thursday-night truck run that carries crates.
-- **Deliveries:** the driver's route for today (`GET /field/deliveries/today`) and completing a delivery (`POST /field/deliveries/{id}/complete`) with receiver name, signature, photo, GPS and the **accepted quantity per line**.
-- **After delivery:** the delivered quantity sets the final amount. An event tells Money to refund the difference to the wallet.
+Status: `Pending` (packing) → `Packed` → `OutForDelivery` → `Delivered`.
+
+## Entities and rules
+
+### Delivery (`Domain/Fulfillment/Delivery.cs`)
+
+| Field | Meaning |
+|---|---|
+| `CycleId`, `OrderId` | The cycle and the locked order (Ordering). **One delivery per order** (unique `order_id`) |
+| `OrganizationId`, `OrganizationName`, `ContactPhone`, `DeliveryAddress`, `Area` | The buyer, **copied in** from Identity when the delivery is created |
+| `HubId` | The hub that packs it (Supply), or null until ops choose one |
+| `DriverUserId` | The driver (Identity user with the Driver role), or null |
+| `Status` | `Pending`, `Packed`, `OutForDelivery`, `Delivered` |
+| `Lines` | `DeliveryLine`: product id and names, `Unit`, `OrderedQuantity`, `UnitPrice` (copied from the order), `AcceptedQuantity` (null before delivery) |
+| `Crates` | `Crate`: `QrCode` (capital letters), `CycleId`, `PackedByUserId`, `PackedAt` |
+| `ReceiverName`, `Note` | Filled in at delivery |
+| `PackedAt`, `PickedUpAt`, `DeliveredAt`, `CreatedAt`, `UpdatedAt` | UTC |
+
+Computed: `OrderedTotal` (Σ ordered × price) and `DeliveredTotal` (Σ accepted × price, null before delivery), each line rounded to 2 decimals.
+
+Rules:
+
+- **Creating** (`DeliveryService.GenerateAsync`): one delivery for each locked order of the cycle that has none yet, so it is **safe to run again**. Orders are read through `IOrderLookup`, buyers' addresses through `IOrganizationLookup` (both in `Application/Common`).
+- **Assigning** (`Delivery.Assign`): the hub must be open (`hub.inactive`) and the driver an active user with the Driver role (`delivery.driver_not_driver`). The **hub can't change once packed** (`delivery.already_packed`); the driver can change until pick-up. Nothing can change after pick-up (`delivery.already_picked_up`).
+- **Crates** (`AddCrate`, `RemoveCrate`): codes are 3–50 letters, digits or dashes, stored in capitals (`crate.invalid_code`). Stickers are reused every week, so a code is unique **per cycle**: the same code on another buyer's delivery that week is refused (`crate.in_use`, plus a unique index on `(cycle_id, qr_code)`). Crates can only change while packing (`delivery.already_packed`).
+- **Packing done** (`MarkPacked`) needs at least one crate (`delivery.no_crates`). **Reopen** (`ReopenPacking`) goes back to packing until the driver picks it up.
+- **Pick-up** (`PickUp`) only when packed (`delivery.not_packed`).
+- **Delivering** (`Complete`): only after pick-up (`delivery.not_out_for_delivery`); a receiver name of 2–100 characters (`delivery.receiver_required`); an accepted quantity for **every** product (`delivery.line_missing`), between 0 and the ordered quantity (`delivery_line.invalid_quantity`), whole for pieces and dozens (`delivery_line.whole_units_only`).
+- Agents only see and pack **their hub's** deliveries (`delivery.not_in_your_hub`, 403; `field.no_hub` without a hub). Drivers only handle **their own** (`delivery.not_yours`, 403).
+
+## API
+
+### Admin (`[Authorize(Roles = OpsOrAdmin)]`)
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/admin/deliveries?cycleId=&hubId=` | A cycle's deliveries (optionally one hub's), by area and buyer |
+| POST | `/admin/deliveries/generate` | Body `{ cycleId }`. Creates the missing deliveries. Returns `{ created }` |
+| PUT | `/admin/deliveries/{deliveryId}/assignment` | Body `{ hubId, driverUserId }` (null = not chosen). Returns the delivery |
+| GET | `/admin/deliveries/drivers` | Active users with the Driver role: `{ userId, phoneNumber }` |
+
+### Field: hub agents (`[Authorize(Roles = HubAgent)]`)
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/field/packing-list?cycleId=` | The hub's deliveries. Without `cycleId`: the cycle of the hub's latest delivery (empty list if none) |
+| POST | `/field/packing-list/{deliveryId}/crates` | Body `{ qrCode }`. Adds a crate |
+| DELETE | `/field/packing-list/{deliveryId}/crates/{qrCode}` | Removes a crate |
+| POST | `/field/packing-list/{deliveryId}/packed` | Packing done |
+| POST | `/field/packing-list/{deliveryId}/reopen` | Back to packing |
+
+### Field: drivers (`[Authorize(Roles = Driver)]`)
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/field/deliveries` | The driver's deliveries not yet delivered, plus those delivered in the last 12 hours |
+| POST | `/field/deliveries/{deliveryId}/pick-up` | Takes the packed crates |
+| POST | `/field/deliveries/{deliveryId}/complete` | Body below. Hands it over |
+
+Every change returns the delivery (`DeliveryDto`). Example of a hand-over where the buyer refused 1.5 kg of tomatoes:
+
+```json
+POST /field/deliveries/01a2.../complete
+{
+  "receiverName": "Rahim",
+  "lines": [
+    { "productId": "0193...", "acceptedQuantity": 8.5 },
+    { "productId": "0194...", "acceptedQuantity": 5 }
+  ],
+  "note": "1.5 kg tomatoes soft"
+}
+```
+
+## Error codes
+
+| Code (`title` in the response) | HTTP | Meaning |
+|---|---|---|
+| `cycle.not_found` | 404 | Creating deliveries for a cycle that doesn't exist |
+| `delivery.not_found` | 404 | No delivery with this id |
+| `hub.not_found` / `hub.inactive` | 404 / 409 | Assigning a hub that doesn't exist / is closed |
+| `delivery.driver_not_found` / `delivery.driver_not_driver` | 404 / 409 | Assigning a user who doesn't exist / isn't an active driver |
+| `delivery.already_packed` | 409 | Changing crates or the hub after packing is done |
+| `delivery.already_picked_up` | 409 | Assigning after pick-up |
+| `crate.invalid_code` | 409 | Not 3–50 letters, digits or dashes |
+| `crate.already_added` / `crate.not_found` | 409 | Adding a crate twice / removing one that isn't there |
+| `crate.in_use` | 409 | The crate is on another buyer's delivery this cycle |
+| `delivery.no_crates` | 409 | "Packing done" without crates |
+| `delivery.not_packed` | 409 | Picking up (or reopening) a delivery that isn't packed |
+| `delivery.not_out_for_delivery` | 409 | Completing before pick-up |
+| `delivery.receiver_required` | 409 | Receiver name missing or too long |
+| `delivery.line_missing` / `delivery_line.not_found` | 409 | A product without an accepted quantity / a product that isn't in the delivery |
+| `delivery_line.invalid_quantity` / `delivery_line.whole_units_only` | 409 | Below 0, above the ordered quantity, or too many decimals / not whole for pieces and dozens |
+| `delivery.not_in_your_hub` | 403 | An agent touching another hub's delivery |
+| `delivery.not_yours` | 403 | A driver touching another driver's delivery |
+| `field.no_hub` | 403 | The agent hasn't been added to a hub |
+| *(validation)* | 400 | A field missing or too long (receiver name, note, crate code) |
+| *(no body)* | 401 / 403 | No valid access token / wrong role |
+
+## Database
+
+Schema **`fulfillment`**. Migrations are in `FosolHat.Infrastructure/Fulfillment/Migrations/` (`InitialFulfillment`), and the history table is `fulfillment.__ef_migrations_history`.
+
+| Table | Columns | Keys and indexes |
+|---|---|---|
+| `fulfillment.deliveries` | `id`, `cycle_id`, `order_id`, `organization_id`, `organization_name`, `contact_phone`, `delivery_address`, `area`, `hub_id`, `driver_user_id` (both nullable), `status` (text), `receiver_name`, `note` (nullable), `packed_at`, `picked_up_at`, `delivered_at` (nullable), `created_at`, `updated_at`, `xmin` (row version) | PK `id`; **unique** `order_id`; index (`cycle_id`, `hub_id`); index `driver_user_id`; no foreign keys to other schemas |
+| `fulfillment.delivery_lines` | `id`, `delivery_id`, `product_id`, `product_name_bn`, `product_name_en`, `unit`, `ordered_quantity` (12,3), `unit_price` (12,2), `accepted_quantity` (12,3, nullable) | PK `id`; FK `delivery_id → deliveries.id` (cascade) |
+| `fulfillment.crates` | `id`, `delivery_id`, `cycle_id`, `qr_code`, `packed_by_user_id`, `packed_at` | PK `id`; FK `delivery_id → deliveries.id` (cascade); **unique** (`cycle_id`, `qr_code`) |
+
+## Files
+
+All paths are under `backend/src/`.
+
+| File | Purpose |
+|---|---|
+| `FosolHat.Domain/Fulfillment/Delivery.cs`, `DeliveryLine.cs`, `Crate.cs`, `DeliveryStatus.cs`, `DeliveryBuyer.cs`, `DeliveryOrderLine.cs` | The business objects and their rules |
+| `FosolHat.Application/Fulfillment/Dtos/DeliveryDtos.cs` | Request and response shapes |
+| `FosolHat.Application/Fulfillment/Interfaces/IDeliveryRepository.cs`, `IFulfillmentUnitOfWork.cs` | Interfaces the services use |
+| `FosolHat.Application/Fulfillment/Services/IDeliveryService.cs`, `DeliveryService.cs` | Ops: create, assign, list drivers |
+| `FosolHat.Application/Fulfillment/Services/IPackingService.cs`, `PackingService.cs` | Hub agents: packing list, crates, packing done, reopen |
+| `FosolHat.Application/Fulfillment/Services/IDriverService.cs`, `DriverService.cs` | Drivers: route, pick-up, hand-over |
+| `FosolHat.Application/Fulfillment/Services/DeliveryDtoBuilder.cs` | Builds `DeliveryDto`s with hub names and driver phone numbers (shared by the three services) |
+| `FosolHat.Application/Common/IOrderLookup.cs`, `IHubLookup.cs` | How Fulfillment reads locked orders (implemented by Ordering) and hubs (implemented by Supply) |
+| `FosolHat.Application/Common/IOrganizationLookup.cs`, `IUserLookup.cs` | Buyers' addresses and drivers (implemented by Identity) |
+| `FosolHat.Infrastructure/Fulfillment/FulfillmentDbContext.cs` | EF Core context for schema `fulfillment`; also the unit of work |
+| `FosolHat.Infrastructure/Fulfillment/DeliveryRepository.cs`, `*Configuration.cs` | Queries and tables |
+| `FosolHat.Api/Controllers/Fulfillment/AdminDeliveriesController.cs`, `FieldPackingController.cs`, `FieldDeliveriesController.cs` | The endpoints above |
+
+Registration: services in `FosolHat.Application/DependencyInjection.cs`; DbContext, unit of work and repository in `FosolHat.Infrastructure/DependencyInjection.cs`.
+
+Tests: `backend/tests/FosolHat.Domain.Tests/Fulfillment/DeliveryTests.cs` and `backend/tests/FosolHat.Application.Tests/Fulfillment/` (`DeliveryServiceTests`, `PackingServiceTests`, `DriverServiceTests`).
+
+Frontend (admin app, `apps/admin/src/`):
+
+- `pages/deliveries/`: pick a cycle (and hub), "Create deliveries", counts per status, the table (open a row for address, crates, accepted quantities), and `AssignDeliveryModal`.
+- `field/FieldPackingPage.tsx`: the hub agent's Packing tab.
+- `field/FieldDeliveriesPage.tsx` and `CompleteDeliveryModal.tsx`: the driver's page at `/field` (the login page sends drivers there).
+
+## What's next
+
+- **Order status for buyers:** show "Packed / Out for delivery / Delivered" on the buyer's orders (Ordering reading delivery status through a lookup, or events).
+- **Money:** charge the buyer the `DeliveredTotal` and refund the difference (needs Money and events).
+- **Proof of delivery:** signature, photo and GPS (needs uploads), and camera QR scanning in the browser.
+- **Shipments:** the truck run from the hubs to Dhaka, grouping crates.
 - **Delivery slots:** B2B 6–10 am, homes 2–8 pm.
-- **Tables (schema `fulfillment`):** shipments, crates, crate_items, deliveries.
+- Linking crates to the **harvest logs** they came from (traceability).
 
-## Depends on
-
-- **Ordering** (what to pack), **Supply** (harvest logs as the source of crate items), **Identity** (drivers, agents), and **Money** (final amounts, via events).
-
-More detail: [docs/architecture.md](../../../docs/architecture.md), sections 4.4 and 5.
+More detail: [docs/architecture.md](../architecture.md), sections 4.3, 4.4 and 5.

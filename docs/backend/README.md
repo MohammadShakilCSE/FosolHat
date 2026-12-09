@@ -78,7 +78,7 @@ Inside each layer there is **one folder per business area**. Each area owns its 
 | [Cycles](../modules/cycles.md) | Weekly order cycles, cut-off times | **Done (schedules, cycles, open/lock jobs)** |
 | [Ordering](../modules/ordering.md) | Standing orders, weekly orders | **Done (weekly orders per organization, standing orders, lock at cut-off, admin demand)**; farm boxes later |
 | [Supply](../modules/supply.md) | Hubs, farmers, allocations, harvest | **Done** (hubs, agents, farmers, allocations, harvest logs; field app). SMS to farmers waits for Notifications |
-| [Fulfillment](../modules/fulfillment.md) | Crates, shipments, deliveries | Not started |
+| [Fulfillment](../modules/fulfillment.md) | Crates, shipments, deliveries | **Started** (deliveries, packing with crate QR codes, driver hand-over); shipments, proof photos and slots next |
 | [Money](../modules/money.md) | Wallets, ledger, invoices, payouts | Not started |
 | [Notifications](../modules/notifications.md) | SMS and WhatsApp messages | Not started |
 | [Support](../modules/support.md) | Complaints | Not started |

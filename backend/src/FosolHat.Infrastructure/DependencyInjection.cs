@@ -1,17 +1,19 @@
 using FosolHat.Application.Catalog.Interfaces;
 using FosolHat.Application.Common;
 using FosolHat.Application.Cycles.Interfaces;
+using FosolHat.Application.Fulfillment.Interfaces;
 using FosolHat.Application.Identity;
 using FosolHat.Application.Identity.Interfaces;
 using FosolHat.Application.Ordering.Interfaces;
-using FosolHat.Application.Supply.Interfaces;
 using FosolHat.Application.Settings.Interfaces;
+using FosolHat.Application.Supply.Interfaces;
 using FosolHat.Infrastructure.Catalog;
 using FosolHat.Infrastructure.Cycles;
+using FosolHat.Infrastructure.Fulfillment;
 using FosolHat.Infrastructure.Identity;
 using FosolHat.Infrastructure.Ordering;
-using FosolHat.Infrastructure.Supply;
 using FosolHat.Infrastructure.Settings;
+using FosolHat.Infrastructure.Supply;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -78,7 +80,7 @@ public static class DependencyInjection
         // How other business areas (Ordering) read organizations.
         services.AddScoped<IOrganizationLookup, OrganizationLookup>();
 
-        // How other business areas (Supply: hub agents) read users.
+        // How other business areas (Supply: hub agents; Fulfillment: drivers) read users.
         services.AddScoped<IUserLookup, UserLookup>();
 
         var identitySection = configuration.GetSection(IdentitySettings.SectionName);
@@ -103,6 +105,9 @@ public static class DependencyInjection
         services.AddScoped<IOrderRepository, OrderRepository>();
         services.AddScoped<IStandingOrderRepository, StandingOrderRepository>();
 
+        // How other business areas (Fulfillment: what to deliver) read orders.
+        services.AddScoped<IOrderLookup, OrderLookup>();
+
         // Locks orders at their cycle's cut-off, every minute.
         services.AddHostedService<OrderJobsBackgroundService>();
 
@@ -115,6 +120,17 @@ public static class DependencyInjection
         services.AddScoped<IHubRepository, HubRepository>();
         services.AddScoped<IFarmerRepository, FarmerRepository>();
         services.AddScoped<IAllocationRepository, AllocationRepository>();
+
+        // How other business areas (Fulfillment: packing hubs) read hubs.
+        services.AddScoped<IHubLookup, HubLookup>();
+
+        // ---------- Fulfillment ----------
+        services.AddDbContext<FulfillmentDbContext>(options => options
+            .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", FulfillmentDbContext.Schema))
+            .UseSnakeCaseNamingConvention());
+
+        services.AddScoped<IFulfillmentUnitOfWork>(provider => provider.GetRequiredService<FulfillmentDbContext>());
+        services.AddScoped<IDeliveryRepository, DeliveryRepository>();
 
         // ---------- Settings ----------
         services.AddDbContext<SettingsDbContext>(options => options
@@ -137,6 +153,7 @@ public static class DependencyInjection
         await scope.ServiceProvider.GetRequiredService<CyclesDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<OrderingDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<SupplyDbContext>().Database.MigrateAsync();
+        await scope.ServiceProvider.GetRequiredService<FulfillmentDbContext>().Database.MigrateAsync();
     }
 
     // Without it, photo URLs would have no host, and the website (on another address) couldn't load them.

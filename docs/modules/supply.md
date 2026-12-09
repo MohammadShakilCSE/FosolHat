@@ -177,6 +177,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Supply/Services/IFieldService.cs`, `FieldService.cs` | Hub agents: their hub, its farmers, allocations and weighings |
 | `FosolHat.Application/Common/IUserLookup.cs` | How Supply reads users (implemented by Identity) |
 | `FosolHat.Application/Common/ICatalogLookup.cs`, `ICycleLookup.cs` | How Supply reads farmer prices and cycles |
+| `FosolHat.Application/Common/IHubLookup.cs`, `FosolHat.Infrastructure/Supply/HubLookup.cs` | How other areas read hubs: Fulfillment chooses packing hubs and finds the agent's hub |
 | `FosolHat.Infrastructure/Supply/SupplyDbContext.cs` | EF Core context for schema `supply`; also the unit of work |
 | `FosolHat.Infrastructure/Supply/HubRepository.cs`, `FarmerRepository.cs`, `AllocationRepository.cs`, `*Configuration.cs` | Queries and tables |
 | `FosolHat.Api/Controllers/Supply/AdminHubsController.cs`, `AdminFarmersController.cs`, `AdminAllocationsController.cs`, `FieldController.cs` | The endpoints above |
