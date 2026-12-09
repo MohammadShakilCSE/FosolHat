@@ -1,0 +1,169 @@
+using FosolHat.Domain.Common;
+
+namespace FosolHat.Domain.Ordering;
+
+/// <summary>
+/// A buyer's order for one cycle (week): which products, how much, at this week's prices.
+/// The buyer changes it freely until the cut-off; then the lock job makes it final (<see cref="Lock"/>).
+/// There is at most one order per buyer and cycle. Payment is collected on delivery (not handled here yet).
+/// </summary>
+public class Order : Entity
+{
+    /// <summary>Largest quantity of one product in one order.</summary>
+    public const decimal MaxQuantity = 10_000m;
+
+    private readonly List<OrderLine> _lines = new();
+
+    // Needed by EF Core to load orders from the database.
+    private Order()
+    {
+    }
+
+    public Order(Guid cycleId, Guid buyerUserId, DateTimeOffset cutoffAt, DateTimeOffset now)
+    {
+        CycleId = cycleId;
+        BuyerUserId = buyerUserId;
+        CutoffAt = cutoffAt;
+        Status = OrderStatus.Draft;
+        CreatedAt = now;
+        UpdatedAt = now;
+    }
+
+    /// <summary>The cycle (week) this order is for. The cycle itself belongs to the Cycles area.</summary>
+    public Guid CycleId { get; private set; }
+
+    /// <summary>The buyer user who owns the order (Identity). Later this moves to the buyer's organization.</summary>
+    public Guid BuyerUserId { get; private set; }
+
+    /// <summary>The cycle's cut-off (UTC), copied in when the order was created: the last moment it can change.</summary>
+    public DateTimeOffset CutoffAt { get; private set; }
+
+    public OrderStatus Status { get; private set; }
+    public DateTimeOffset CreatedAt { get; private set; }
+
+    /// <summary>When the order or one of its lines last changed (UTC).</summary>
+    public DateTimeOffset UpdatedAt { get; private set; }
+
+    /// <summary>When it was locked at the cut-off (UTC), or null.</summary>
+    public DateTimeOffset? LockedAt { get; private set; }
+
+    /// <summary>When it was cancelled (UTC), or null.</summary>
+    public DateTimeOffset? CancelledAt { get; private set; }
+
+    public IReadOnlyList<OrderLine> Lines => _lines;
+
+    /// <summary>What the buyer pays (BDT): the sum of the line totals.</summary>
+    public decimal Total => _lines.Sum(line => line.LineTotal);
+
+    /// <summary>
+    /// Orders this quantity of the product (replacing the old quantity if it is already in the order).
+    /// Setting a line on a cancelled order starts it again as a draft with only this line. Only before the cut-off.
+    /// </summary>
+    public void SetLine(OrderProduct product, decimal quantity, DateTimeOffset now)
+    {
+        EnsureCanBeChanged(now);
+
+        if (quantity <= 0 || quantity > MaxQuantity || decimal.Round(quantity, 3) != quantity)
+        {
+            throw new BusinessRuleException(
+                "order_line.invalid_quantity", $"The quantity must be more than 0 and at most {MaxQuantity}, with at most 3 decimal places.");
+        }
+
+        if (product.WholeUnitsOnly && decimal.Truncate(quantity) != quantity)
+        {
+            throw new BusinessRuleException(
+                "order_line.whole_units_only", "This product is sold by the piece or dozen: order a whole number.");
+        }
+
+        // The buyer changed their mind after cancelling: they start again from an empty order,
+        // so the products they had cancelled don't come back without them noticing.
+        if (Status == OrderStatus.Cancelled)
+        {
+            _lines.Clear();
+            Status = OrderStatus.Draft;
+            CancelledAt = null;
+        }
+
+        var existingLine = _lines.Find(line => line.ProductId == product.ProductId);
+        if (existingLine == null)
+        {
+            _lines.Add(new OrderLine(product, quantity));
+        }
+        else
+        {
+            existingLine.Change(product, quantity);
+        }
+
+        UpdatedAt = now;
+    }
+
+    /// <summary>Takes the product out of the order. Does nothing if it isn't in it. Only before the cut-off.</summary>
+    public void RemoveLine(Guid productId, DateTimeOffset now)
+    {
+        EnsureCanBeChanged(now);
+
+        var existingLine = _lines.Find(line => line.ProductId == productId);
+        if (existingLine != null)
+        {
+            _lines.Remove(existingLine);
+        }
+
+        UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// The buyer doesn't want anything this week. The lines are kept so ops can see what was cancelled;
+    /// setting a line again starts a new, empty draft.
+    /// </summary>
+    public void Cancel(DateTimeOffset now)
+    {
+        EnsureCanBeChanged(now);
+
+        Status = OrderStatus.Cancelled;
+        CancelledAt = now;
+        UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// Makes the order final at the cut-off (called by the lock job). An order with no lines is cancelled instead,
+    /// because there is nothing to deliver.
+    /// </summary>
+    public void Lock(DateTimeOffset now)
+    {
+        if (Status != OrderStatus.Draft)
+        {
+            throw new BusinessRuleException("order.not_draft", "Only a draft order can be locked.");
+        }
+
+        if (now < CutoffAt)
+        {
+            throw new BusinessRuleException("order.before_cutoff", "An order can only be locked after the cycle's cut-off.");
+        }
+
+        if (_lines.Count == 0)
+        {
+            Status = OrderStatus.Cancelled;
+            CancelledAt = now;
+        }
+        else
+        {
+            Status = OrderStatus.Locked;
+            LockedAt = now;
+        }
+
+        UpdatedAt = now;
+    }
+
+    private void EnsureCanBeChanged(DateTimeOffset now)
+    {
+        if (Status == OrderStatus.Locked)
+        {
+            throw new BusinessRuleException("order.locked", "This order is locked; it can no longer change.");
+        }
+
+        if (now >= CutoffAt)
+        {
+            throw new BusinessRuleException("order.cutoff_passed", "The cut-off for this week has passed; the order can no longer change.");
+        }
+    }
+}

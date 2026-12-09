@@ -133,8 +133,7 @@
     "phone": "Mobile number",
     "memberSince": "Member since",
     "lastLogin": "Last login",
-    "logOut": "Log out",
-    "ordersSoon": "Ordering from this website is coming soon. Your orders will appear here."
+    "logOut": "Log out"
   },
   "Errors": {
     "network": "We couldn't reach Fosol Hat. Check your internet connection and try again.",
@@ -153,11 +152,66 @@
     },
     "user": {
       "deactivated": "This account has been deactivated. Contact Fosol Hat support."
+    },
+    "session_expired": "Your login has expired. Log in again.",
+    "not_a_buyer": "Team accounts can't order. Log in with a buyer account.",
+    "cycle": {
+      "not_found": "This ordering window no longer exists. Reload the page."
+    },
+    "order": {
+      "cutoff_passed": "The cut-off has passed: this week's order can no longer change.",
+      "locked": "This order is final and can no longer change.",
+      "not_found": "This order no longer exists. Reload the page.",
+      "not_yours": "This order belongs to another account."
+    },
+    "order_line": {
+      "not_for_sale": "This product isn't for sale this week.",
+      "invalid_quantity": "Enter a quantity above 0, up to 10,000, with at most 3 decimals.",
+      "whole_units_only": "This product is sold by the piece or dozen: enter a whole number."
+    },
+    "request": {
+      "conflict": "Your order changed at the same moment somewhere else. Reload the page and try again."
     }
   },
   "NotFound": {
     "title": "Page not found",
     "text": "This page doesn't exist or has moved.",
     "home": "Go to the home page"
+  },
+  "UnitShort": {
+    "Kg": "kg",
+    "Piece": "pcs",
+    "Dozen": "dozen"
+  },
+  "Order": {
+    "title": "This week's order",
+    "intro": "Choose what you need this week. Every change is saved straight away, and you can change it until the cut-off.",
+    "noCycle": "There is no ordering window open right now. Come back when next week's opens.",
+    "pricesNotYet": "This week's prices aren't published yet. You can order as soon as they are.",
+    "notABuyer": "Team accounts can't order. Log in with a buyer account to order.",
+    "loadError": "We couldn't load this week's products. Please try again in a moment.",
+    "add": "Add",
+    "less": "Less",
+    "more": "More",
+    "quantity": "Quantity",
+    "summaryTitle": "Your order",
+    "empty": "Nothing yet. Add products from the list.",
+    "total": "Total",
+    "payOnDelivery": "You pay when the order is delivered.",
+    "changeUntil": "You can change your order until {cutoff}.",
+    "locked": "The cut-off has passed: your order is final and on its way to the farmers.",
+    "cancelled": "You cancelled this week's order. Add a product to order again.",
+    "cancel": "Cancel order",
+    "cancelConfirm": "Cancel this week's order?",
+    "orderNow": "Order now",
+    "myOrders": "My orders",
+    "noOrders": "You haven't ordered yet.",
+    "orderThisWeek": "Order for this week",
+    "orderFor": "Cut-off {cutoff}",
+    "status": {
+      "Draft": "Open for changes",
+      "Locked": "Final",
+      "Cancelled": "Cancelled"
+    }
   }
 }

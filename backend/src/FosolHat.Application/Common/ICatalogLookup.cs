@@ -1,0 +1,26 @@
+namespace FosolHat.Application.Common;
+
+/// <summary>
+/// Read-only facts about products and their weekly prices, for business areas other than Catalog (Ordering).
+/// Implemented by the Catalog area in Infrastructure, so other areas never use Catalog's code or tables directly.
+/// </summary>
+public interface ICatalogLookup
+{
+    /// <summary>
+    /// The active products on the cycle's published Dhaka price list, with their buyer price.
+    /// Empty when no Dhaka price list is published for the cycle yet.
+    /// </summary>
+    Task<List<ProductPriceInfo>> GetDhakaPricesAsync(Guid cycleId, CancellationToken cancellationToken);
+}
+
+/// <summary>A product with its price for one cycle, as other business areas see it.</summary>
+/// <param name="ProductId">Product id.</param>
+/// <param name="NameBn">Name in Bangla.</param>
+/// <param name="NameEn">Name in English.</param>
+/// <param name="Unit">How it is sold: "Kg", "Piece" or "Dozen".</param>
+/// <param name="BuyerPrice">What the buyer pays per unit this cycle (BDT).</param>
+public record ProductPriceInfo(Guid ProductId, string NameBn, string NameEn, string Unit, decimal BuyerPrice)
+{
+    /// <summary>True when only whole numbers can be ordered (pieces and dozens, not kilograms).</summary>
+    public bool WholeUnitsOnly => Unit != "Kg";
+}

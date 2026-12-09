@@ -11,6 +11,7 @@ export default async function ProducePage({ params }: PageProps<"/[locale]/produ
   setRequestLocale(locale);
   const t = await getTranslations("Home");
   const tHeader = await getTranslations("Header");
+  const tOrder = await getTranslations("Order");
 
   return (
     <Container className="py-12 sm:py-16">
@@ -31,6 +32,13 @@ export default async function ProducePage({ params }: PageProps<"/[locale]/produ
           {t("produceTitle")}
         </h1>
         <p className="mt-3 text-lg text-text-secondary">{t("produceText")}</p>
+        <Link
+          href="/order"
+          className="mt-6 inline-flex items-center gap-2 rounded-full bg-primary-dark px-7 py-3.5 font-semibold text-text-on-primary shadow-sm transition-colors duration-200 hover:bg-primary"
+        >
+          {tOrder("orderNow")}
+          <Icon name="arrowRight" className="size-4" />
+        </Link>
       </div>
 
       {/* The product list comes from the API on every visit, so it streams in. */}

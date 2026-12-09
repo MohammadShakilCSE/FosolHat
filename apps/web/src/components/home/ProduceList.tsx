@@ -5,6 +5,7 @@ import { Icon } from "@/components/icons";
 import { Notice } from "@/components/Notice";
 import { Link } from "@/i18n/navigation";
 import { apiClient } from "@/lib/api";
+import { takaFormat } from "@/lib/money";
 
 type CatalogCategory = Schema<"CatalogCategoryDto">;
 type CatalogProduct = Schema<"CatalogProductDto">;
@@ -230,14 +231,7 @@ async function ProductCard({
         {product.buyerPrice !== null && product.buyerPrice !== undefined ? (
           <p className="mt-1.5 flex items-baseline gap-1.5">
             <span className="font-display text-xl font-bold text-primary-dark">
-              {/* "৳60" in English, "৬০৳" in Bangla; decimals only when the price has them (৳20.50). */}
-              {format.number(product.buyerPrice, {
-                style: "currency",
-                currency: "BDT",
-                currencyDisplay: "narrowSymbol",
-                minimumFractionDigits: Number.isInteger(product.buyerPrice) ? 0 : 2,
-                maximumFractionDigits: 2,
-              })}
+              {format.number(product.buyerPrice, takaFormat(product.buyerPrice))}
             </span>
             <span className="text-sm text-text-secondary">{t(`PerUnit.${product.unit}`)}</span>
           </p>

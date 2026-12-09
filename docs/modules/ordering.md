@@ -1,26 +1,140 @@
 # Ordering module
 
-**Status:** not started; no code yet. When you build it, add a folder for it in each layer (Domain, Application, Infrastructure, Api/Controllers) and replace the "Planned" sections here with real documentation, following [Catalog](catalog.md) as the model.
+## What it does
 
-## Purpose
+What each buyer gets each week. A logged-in **buyer** picks products and quantities for the open cycle (week), from that cycle's **published Dhaka price list**. They can change or cancel the order until the cycle's cut-off. At the cut-off the order is **locked** automatically and becomes final. Ops see every order and how much of each product was ordered.
 
-The heart of the business: **what each buyer gets each week.** Business buyers set a *standing order* that repeats weekly; households subscribe to a *farm box*. Each cycle turns these into orders that buyers can edit or skip until cut-off.
+Payment is **on delivery** for now: locking does not charge anything (Money is not built yet).
 
-## Planned scope
+Built so far: **weekly orders**. Standing orders (a repeating template for businesses) and farm box subscriptions (households) come later. See "What's next".
 
-- **Standing orders:** a template of products and quantities per organization. `GET|PUT /standing-order`.
-- **Weekly orders:** generated as `Draft` when a cycle opens. `GET /orders/current`, `PATCH /orders/{id}/lines`, `POST /orders/{id}/skip`, `GET /orders`, `GET /orders/{id}`.
-- **Farm box subscriptions** for households: `GET|PUT /subscriptions/me`, plus skip and pause.
-- **Order state machine:** `Draft → Locked → Packed → OutForDelivery → Delivered → Closed (→ Invoiced)`, with `Skipped`, `Cancelled` and `OnHold` side paths. **Rules live on the `Order` entity**: no edits after cut-off, price snapshot at lock.
-- **At lock** (`LockOrders` job, Tue 22:00): copy each line's unit price (it never changes afterwards), then publish an event so Money charges the wallet or checks credit.
-- **Prepaid but unpaid:** the order is `OnHold` until Wed 08:00, then cancelled (`ReleaseHeldOrders` job).
-- **Concurrency:** buyers editing at 21:59 and the lock job at 22:00 can collide. Add a row-version (`xmin`) concurrency token to `Order`.
-- **Tables (schema `ordering`):** standing_orders, standing_order_lines, orders, order_lines, subscriptions.
+## Entities and rules
 
-## Depends on
+### Order (`Domain/Ordering/Order.cs`)
 
-- **Cycles** (which cycle, cut-off time), **Catalog** (product ids, prices), **Identity** (organization, current user), and **Money** (charging, via events (outbox, not built yet)).
+| Field | Meaning |
+|---|---|
+| `CycleId` | The cycle (week). Belongs to Cycles, read through `ICycleLookup` |
+| `BuyerUserId` | The buyer **user** who owns the order. It moves to the buyer's organization once organizations exist (Identity) |
+| `CutoffAt` | The cycle's cut-off (UTC), copied in when the order is created |
+| `Status` | `Draft`, `Locked` or `Cancelled` |
+| `CreatedAt`, `UpdatedAt`, `LockedAt`, `CancelledAt` | When things happened (UTC) |
+| `Lines` | The products ordered (`OrderLine`) |
+| `Total` | Sum of the line totals. Computed, not stored |
 
-The backend skill's templates (section 12) already contain an `Order` entity example with cut-off rules and tests.
+Rules:
 
-More detail: [docs/architecture.md](../../../docs/architecture.md), sections 4.3, 4.4 and 5.
+- **One order per buyer and cycle** (unique index). It is created by the buyer's first `SetLine`.
+- `SetLine(product, quantity, now)` adds the product or replaces its quantity:
+  - the quantity must be above 0 and at most 10 000, with at most 3 decimals (`order_line.invalid_quantity`);
+  - products sold by the piece or dozen need a whole number (`order_line.whole_units_only`).
+- `RemoveLine(productId, now)` takes a product out (the API does this for quantity 0).
+- `Cancel(now)`: the buyer doesn't want anything this week. The lines are kept, so ops can see what was cancelled.
+- **Setting a line on a cancelled order starts again:** the old lines are removed, the order is a `Draft` with only the new line. Without this, products the buyer had cancelled would come back without them noticing.
+- **Nothing changes at or after the cut-off** (`order.cutoff_passed`), and nothing changes on a locked order (`order.locked`).
+- `Lock(now)` is called by the lock job, only for a `Draft` past its cut-off. An order **with lines** becomes `Locked`. An **empty** one becomes `Cancelled`, because there is nothing to deliver.
+
+### OrderLine (`Domain/Ordering/OrderLine.cs`)
+
+`ProductId`, `ProductNameBn`, `ProductNameEn`, `Unit` (`"Kg"`, `"Piece"` or `"Dozen"`), `Quantity` and `UnitPrice`. `LineTotal` = quantity × unit price, rounded to 2 decimals; it is computed, not stored.
+
+The product's names, unit and price are **copied into the line** when it is set, so an order reads the same after the catalogue changes. The price comes from the cycle's published price list, which can never change after publishing. So the price copied in is already the final price at lock.
+
+### Which products can be ordered
+
+`OrderService` reads the cycle's prices through `ICatalogLookup.GetDhakaPricesAsync(cycleId)`. This interface lives in `Application/Common` and Catalog implements it in `Infrastructure/Catalog/CatalogLookup.cs`. It returns the **active** products on the cycle's **published Dhaka** price list. Any other product gets `order_line.not_for_sale`.
+
+The cycle must also still accept orders (`CycleInfo.IsAcceptingOrders`: open and before the cut-off). This also covers a cycle that ops locked early.
+
+Every buyer orders at Dhaka prices for now. HubLocal buyers need their organization's address first.
+
+### The lock job
+
+`OrderJobsBackgroundService` runs `IOrderJobService.LockDueOrdersAsync` at startup and then once a minute. It locks every `Draft` order whose `CutoffAt` has passed (empty ones are cancelled). The job is idempotent: locked orders are skipped, so a repeated or delayed run is harmless.
+
+**Two writers:** a buyer's save that started just before the cut-off and the lock job can touch the same order. The `orders` row has a version (PostgreSQL's `xmin`), and only the first save wins:
+
+- if the buyer loses, they get `409 request.conflict`;
+- if the job loses, it logs the error and retries a minute later.
+
+## API
+
+### Buyer (`[Authorize(Roles = Buyer)]`)
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/orders?cycleId=` | The caller's orders, newest first (max 100). With `cycleId`: that cycle's order, a list of zero or one |
+| GET | `/orders/{orderId}` | One of the caller's orders, with lines |
+| PUT | `/orders/cycles/{cycleId}/lines/{productId}` | Body `{ "quantity": 2.5 }`. Sets the quantity (0 = remove). Creates the order on the first call. Returns the whole order |
+| POST | `/orders/{orderId}/cancel` | Cancels the order before the cut-off. Returns the order |
+
+### Admin (`[Authorize(Roles = OpsOrAdmin)]`)
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/admin/orders?cycleId=&status=` | Orders without lines, newest first (max 500), each with the buyer's phone number, line count and total |
+| GET | `/admin/orders/{orderId}` | One order with lines |
+| GET | `/admin/orders/demand?cycleId=` | Per product: total quantity, number of orders and amount, over draft and locked orders (cancelled ones are left out), largest amount first. This is what to buy from farmers |
+
+The buyer's phone number comes from `IUserLookup` (in `Application/Common`), which Identity implements in `Infrastructure/Identity/UserLookup.cs`.
+
+## Error codes
+
+| Code (`title` in the response) | HTTP | Meaning |
+|---|---|---|
+| `cycle.not_found` | 404 | No cycle with this id |
+| `order.not_found` | 404 | No order with this id |
+| `order.not_yours` | 403 | The order belongs to another buyer |
+| `order.cutoff_passed` | 409 | The cut-off has passed, or the cycle no longer accepts orders |
+| `order.locked` | 409 | The order is locked; nothing can change |
+| `order_line.not_for_sale` | 409 | The product isn't on this cycle's published Dhaka price list (or is inactive) |
+| `order_line.invalid_quantity` | 409 | Quantity is 0 or less, above 10 000, or has more than 3 decimals |
+| `order_line.whole_units_only` | 409 | A fraction of a piece or dozen |
+| `order.not_draft`, `order.before_cutoff` | 409 | Only the lock job can hit these (locking twice, or too early) |
+| `request.conflict` | 409 | The order changed at the same moment elsewhere (another tab, or the lock job). Reload and try again |
+| *(validation)* | 400 | Quantity below 0 or above 10 000; unknown status in the admin filter |
+| *(no body)* | 401 / 403 | No valid access token / wrong role (team accounts can't order; buyers can't use `/admin`) |
+
+## Database
+
+Schema **`ordering`**. Migrations are in `FosolHat.Infrastructure/Ordering/Migrations/` (`InitialOrdering`), and the history table is `ordering.__ef_migrations_history`.
+
+| Table | Columns | Keys and indexes |
+|---|---|---|
+| `ordering.orders` | `id`, `cycle_id`, `buyer_user_id`, `cutoff_at`, `status`, `created_at`, `updated_at`, `locked_at`, `cancelled_at` | PK `id`; **unique** (`cycle_id`, `buyer_user_id`); index (`status`, `cutoff_at`) for the lock job; no FK to cycles or users (other areas' schemas); version = `xmin` |
+| `ordering.order_lines` | `id`, `order_id`, `product_id`, `product_name_bn`, `product_name_en`, `unit`, `quantity` numeric(12,3), `unit_price` numeric(12,2) | PK `id`; FK `order_id → orders.id` (cascade); **unique** (`order_id`, `product_id`); no FK to products (Catalog's schema) |
+
+## Files
+
+All paths are under `backend/src/`.
+
+| File | Purpose |
+|---|---|
+| `FosolHat.Domain/Ordering/Order.cs`, `OrderLine.cs`, `OrderStatus.cs`, `OrderProduct.cs` | The business objects and their rules |
+| `FosolHat.Application/Ordering/Dtos/OrderDtos.cs` | Request and response shapes |
+| `FosolHat.Application/Ordering/Interfaces/IOrderRepository.cs`, `IOrderingUnitOfWork.cs` | Interfaces the services use |
+| `FosolHat.Application/Ordering/Services/IOrderService.cs`, `OrderService.cs` | Buyer use cases: own orders, set line, cancel; the cycle, price and ownership checks |
+| `FosolHat.Application/Ordering/Services/IAdminOrderService.cs`, `AdminOrderService.cs` | Ops: order list, one order, demand per product |
+| `FosolHat.Application/Ordering/Services/IOrderJobService.cs`, `OrderJobService.cs` | The lock job |
+| `FosolHat.Application/Common/ICatalogLookup.cs`, `IUserLookup.cs` | How Ordering reads prices and phone numbers (implemented by Catalog and Identity) |
+| `FosolHat.Infrastructure/Ordering/OrderingDbContext.cs` | EF Core context for schema `ordering`; also the unit of work |
+| `FosolHat.Infrastructure/Ordering/OrderRepository.cs`, `OrderConfiguration.cs`, `OrderLineConfiguration.cs` | Queries and tables |
+| `FosolHat.Infrastructure/Ordering/OrderJobsBackgroundService.cs` | Runs the lock job every minute |
+| `FosolHat.Api/Controllers/Ordering/OrdersController.cs`, `AdminOrdersController.cs` | The endpoints above |
+
+Registration: services in `FosolHat.Application/DependencyInjection.cs`; DbContext, unit of work, repository, lookups and the background job in `FosolHat.Infrastructure/DependencyInjection.cs`.
+
+Tests: `backend/tests/FosolHat.Domain.Tests/Ordering/OrderTests.cs` and `backend/tests/FosolHat.Application.Tests/Ordering/` (`OrderServiceTests`, `AdminOrderServiceTests`, `OrderJobServiceTests`).
+
+Frontends:
+- buyer website: `apps/web/src/app/[locale]/order/` and the "My orders" list on `/account`;
+- admin app: `apps/admin/src/pages/orders/`.
+
+## What's next
+
+- **Organizations:** move the owner from the user to the buyer's organization (Identity), and take the market (Dhaka or HubLocal) from its address.
+- **Standing orders** (`GET|PUT /standing-order`) and **farm box subscriptions**: templates that create each week's draft when a cycle opens.
+- **Payment at lock:** publish an event so Money charges the wallet or checks credit. This needs events/outbox, which isn't built yet. Prepaid but unpaid orders go `OnHold`, then are cancelled.
+- **After lock:** `Packed → OutForDelivery → Delivered → Closed (→ Invoiced)`, driven by Fulfillment.
+
+More detail: [docs/architecture.md](../architecture.md), sections 4.3, 4.4 and 5.

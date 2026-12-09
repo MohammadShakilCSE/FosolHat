@@ -6,6 +6,7 @@ import {
   ProfileOutlined,
   ScheduleOutlined,
   SettingOutlined,
+  ShoppingCartOutlined,
   TagsOutlined,
   TeamOutlined,
 } from "@ant-design/icons";
@@ -29,6 +30,9 @@ export function AdminLayout() {
       { key: "/admin/products", icon: <AppstoreOutlined />, label: "Products" },
       { key: "/admin/categories", icon: <TagsOutlined />, label: "Categories" },
       { key: "/admin/price-lists", icon: <ProfileOutlined />, label: "Price lists" },
+    ] },
+    { type: "group", label: "Ordering", children: [
+      { key: "/admin/orders", icon: <ShoppingCartOutlined />, label: "Orders" },
     ] },
     { type: "group", label: "Cycles", children: [
       { key: "/admin/cycles", icon: <CalendarOutlined />, label: "Cycles" },
