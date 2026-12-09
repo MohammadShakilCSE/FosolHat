@@ -168,6 +168,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Ordering/Services/IAdminOrderService.cs`, `AdminOrderService.cs` | Ops: order list, one order, demand per product |
 | `FosolHat.Application/Ordering/Services/IOrderJobService.cs`, `OrderJobService.cs` | The standing-order job and the lock job |
 | `FosolHat.Application/Common/ICycleLookup.cs`, `ICatalogLookup.cs`, `IOrganizationLookup.cs` | How Ordering reads cycles, prices and organizations (implemented by Cycles, Catalog and Identity) |
+| `FosolHat.Application/Common/IOrderLookup.cs`, `FosolHat.Infrastructure/Ordering/OrderLookup.cs` | How other areas read orders: Fulfillment lists a cycle's locked orders with their lines |
 | `FosolHat.Infrastructure/Ordering/OrderingDbContext.cs` | EF Core context for schema `ordering`; also the unit of work |
 | `FosolHat.Infrastructure/Ordering/OrderRepository.cs`, `OrderConfiguration.cs`, `OrderLineConfiguration.cs` | Queries and tables for orders |
 | `FosolHat.Infrastructure/Ordering/StandingOrderRepository.cs`, `StandingOrderConfiguration.cs`, `StandingOrderLineConfiguration.cs` | Queries and tables for standing orders |
@@ -187,6 +188,6 @@ Frontends:
 - **Farm box subscriptions** for households: like a standing order, but the box's contents are chosen by ops each week.
 - **Editing a standing order line by line** (today it is replaced from an order) and an **admin list of standing orders**, if ops need them.
 - **Payment at lock:** publish an event so Money charges the wallet or checks credit. This needs events/outbox, which isn't built yet. Prepaid but unpaid orders go `OnHold`, then are cancelled.
-- **After lock:** `Packed → OutForDelivery → Delivered → Closed (→ Invoiced)`, driven by Fulfillment.
+- **After lock:** Fulfillment now creates a delivery per locked order and tracks it to the door ([fulfillment.md](fulfillment.md)). Still to do: showing that progress on the order (`Packed → OutForDelivery → Delivered → Closed (→ Invoiced)`).
 
 More detail: [docs/architecture.md](../architecture.md), sections 4.3, 4.4 and 5.

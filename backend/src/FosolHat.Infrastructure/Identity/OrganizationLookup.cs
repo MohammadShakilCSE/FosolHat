@@ -18,7 +18,7 @@ public class OrganizationLookup : IOrganizationLookup
         return await _db.Organizations
             .AsNoTracking()
             .Where(o => o.Members.Any(m => m.UserId == userId))
-            .Select(o => new OrganizationInfo(o.Id, o.Name, o.Market))
+            .Select(o => new OrganizationInfo(o.Id, o.Name, o.Market, o.ContactPhone, o.DeliveryAddress, o.Area))
             .FirstOrDefaultAsync(cancellationToken);
     }
 
@@ -32,7 +32,7 @@ public class OrganizationLookup : IOrganizationLookup
         return await _db.Organizations
             .AsNoTracking()
             .Where(o => organizationIds.Contains(o.Id))
-            .Select(o => new OrganizationInfo(o.Id, o.Name, o.Market))
+            .Select(o => new OrganizationInfo(o.Id, o.Name, o.Market, o.ContactPhone, o.DeliveryAddress, o.Area))
             .ToListAsync(cancellationToken);
     }
 }

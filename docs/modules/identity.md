@@ -244,8 +244,8 @@ A change applies to new codes and new checks. A code already sent keeps the life
 ## Used by other business areas
 
 - **`ICurrentUser`** (`FosolHat.Application.Common`, implemented by `HttpCurrentUser` in the Api project): `UserId` and `IsInRole(...)` of the caller. Inject it into a service to check that a record belongs to the caller. Don't use `HttpContext` in services.
-- **`IOrganizationLookup`** (`FosolHat.Application.Common`, implemented by `Infrastructure/Identity/OrganizationLookup.cs`): the organization a user belongs to (id, name, market), and names by id. Ordering uses it to decide whose order it is and at which prices.
-- **`IUserLookup`** (`FosolHat.Application.Common`, implemented by `Infrastructure/Identity/UserLookup.cs`): a user by phone number, and users by id (id, phone, role, active). Supply uses it to add hub agents and show their numbers.
+- **`IOrganizationLookup`** (`FosolHat.Application.Common`, implemented by `Infrastructure/Identity/OrganizationLookup.cs`): the organization a user belongs to (id, name, market, contact phone, delivery address, area), and organizations by id. Ordering uses it to decide whose order it is and at which prices; Fulfillment copies the address into deliveries.
+- **`IUserLookup`** (`FosolHat.Application.Common`, implemented by `Infrastructure/Identity/UserLookup.cs`): a user by phone number, users by id (id, phone, role, active), and the active users with a role. Supply uses it to add hub agents and show their numbers; Fulfillment to list and check drivers.
 - **`Roles`** (`FosolHat.Application.Common`): `Roles.Buyer`, `Roles.HubAgent`, `Roles.Driver`, `Roles.Ops`, `Roles.Admin`, `Roles.OpsOrAdmin`. Use them in `[Authorize(Roles = ...)]`. A test checks they match the `UserRole` enum.
 
 ## Files

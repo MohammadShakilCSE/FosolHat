@@ -1,6 +1,6 @@
 # Admin app
 
-The web app for the Fosol Hat team (**Ops** and **Admin** roles): products and categories, weekly price lists, cycle schedules and cycles, orders, organizations, hubs, farmers and allocations, users and runtime settings. **Hub agents** use the phone-sized `/field` pages of the same app (harvest weighing, their hub's farmers); drivers will get theirs later.
+The web app for the Fosol Hat team (**Ops** and **Admin** roles): products and categories, weekly price lists, cycle schedules and cycles, orders, organizations, hubs, farmers and allocations, users and runtime settings. **Hub agents** and **drivers** use the phone-sized `/field` pages of the same app: agents weigh harvests, pack crates and manage their hub's farmers; drivers pick up and deliver.
 
 Stack: React 19 + TypeScript, [Vite](https://vite.dev), [Ant Design](https://ant.design) for the components, [TanStack Query](https://tanstack.com/query) for loading and caching API data, [React Router](https://reactrouter.com) for pages. API calls go through the typed client in [`packages/api-client`](../../packages/api-client/README.md), generated from the backend's OpenAPI description.
 
@@ -31,17 +31,18 @@ src/
 ├── App.tsx               every URL and its page
 ├── api.ts                the API client: adds the token to every call, refreshes it before it expires
 ├── auth/
-│   ├── session.ts        the logged-in user and tokens (localStorage); useSession(), isAdmin(), isTeamMember(), isHubAgent()
+│   ├── session.ts        the logged-in user and tokens (localStorage); useSession(), isAdmin(), isTeamMember(), isHubAgent(), isDriver(), isFieldUser()
 │   ├── LoginPage.tsx     phone number → SMS code → logged in
 │   ├── RequireTeamMember.tsx   sends anyone who isn't Ops or Admin to /login
-│   └── RequireHubAgent.tsx     the same for the /field pages and the HubAgent role
+│   └── RequireFieldUser.tsx    the same for the /field pages (HubAgent and Driver roles)
 ├── layout/
 │   ├── AdminLayout.tsx   dark green menu on the left, date, user and "Log out" on top
 │   ├── Brand.tsx         the logo: "ফ" badge and "Fosol Hat" name
 │   └── PageHeader.tsx    the top of every page: title, one-line description, main buttons
 ├── common/
 │   ├── errors.ts         getErrorMessage(error): API error → sentence for a message box
-│   └── format.ts         dates and times in Bangladesh time, week days, units, markets, taka amounts
+│   ├── format.ts         dates and times in Bangladesh time, week days, units, markets, taka amounts
+│   └── deliveryStatus.ts delivery status labels and colours (admin and field pages)
 └── pages/                one folder per area; a page lists, a *FormModal creates and edits
     ├── HomePage.tsx      cycles taking orders now, with the time left to the cut-off
     ├── categories/  products/  cycles/  settings/  users/
@@ -54,12 +55,17 @@ src/
     │                     OrganizationFormModal (correct the details)
     ├── hubs/             HubsPage, HubDrawer (details, open/close, add or remove hub agents), HubFormModal
     ├── farmers/          FarmersPage (hub filter in the address ?hubId=, search, show inactive), FarmerFormModal
-    └── allocations/      AllocationsPage (pick cycle + hub: ordered vs planned per product, allocations),
-                          AllocationFormModal (plan or change), supplyRows.ts (puts demand and allocations side by side)
-field/                    the hub agents' pages at /field, made for a phone
-├── FieldLayout.tsx       hub name, Log out, Harvest / Farmers tabs
+    ├── allocations/      AllocationsPage (pick cycle + hub: ordered vs planned per product, allocations),
+    │                     AllocationFormModal (plan or change), supplyRows.ts (puts demand and allocations side by side)
+    └── deliveries/       DeliveriesPage (pick cycle + hub, create deliveries, status counts), DeliveryDetails,
+                          AssignDeliveryModal (packing hub and driver)
+field/                    the hub agents' and drivers' pages at /field, made for a phone
+├── FieldLayout.tsx       who is working, Log out; agents get Harvest / Packing / Farmers tabs
+├── FieldHomePage.tsx     /field: the harvest page for agents, the deliveries page for drivers
 ├── FieldHarvestPage.tsx  this week's allocations per farmer; LogHarvestModal weighs or corrects
-└── FieldFarmersPage.tsx  search, register and edit the hub's farmers (FieldFarmerFormModal)
+├── FieldPackingPage.tsx  one card per buyer: scan crate codes, "Packing done", reopen
+├── FieldFarmersPage.tsx  search, register and edit the hub's farmers (FieldFarmerFormModal)
+└── FieldDeliveriesPage.tsx  the driver's route: pick up, deliver (CompleteDeliveryModal: accepted quantities)
 ```
 
 ## How a page works

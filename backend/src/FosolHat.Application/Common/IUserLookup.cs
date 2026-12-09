@@ -1,7 +1,7 @@
 namespace FosolHat.Application.Common;
 
 /// <summary>
-/// Read-only facts about users, for business areas other than Identity (Supply: which hub agents exist).
+/// Read-only facts about users, for business areas other than Identity (Supply: which hub agents exist; Fulfillment: drivers).
 /// Implemented by the Identity area in Infrastructure.
 /// </summary>
 public interface IUserLookup
@@ -11,6 +11,9 @@ public interface IUserLookup
 
     /// <summary>The users with these ids. Unknown ids are left out.</summary>
     Task<List<UserInfo>> ListByIdsAsync(IReadOnlyCollection<Guid> userIds, CancellationToken cancellationToken);
+
+    /// <summary>The active users with this role (one of the <see cref="Roles"/> constants), ordered by phone number.</summary>
+    Task<List<UserInfo>> ListActiveByRoleAsync(string role, CancellationToken cancellationToken);
 }
 
 /// <summary>A user, as other business areas see it.</summary>

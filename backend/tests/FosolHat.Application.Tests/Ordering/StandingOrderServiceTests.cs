@@ -19,7 +19,7 @@ public class StandingOrderServiceTests
     private readonly StandingOrderService _service;
 
     private readonly Guid _buyerId = Guid.NewGuid();
-    private readonly OrganizationInfo _organization = new(Guid.NewGuid(), "Spice Garden", Market.Dhaka);
+    private readonly OrganizationInfo _organization = new(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5, Road 2", "Dhanmondi");
     private readonly OrderProduct _tomato = new(Guid.NewGuid(), "টমেটো", "Tomato", "Kg", 60, false);
 
     public StandingOrderServiceTests()

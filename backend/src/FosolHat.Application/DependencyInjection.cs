@@ -5,6 +5,7 @@ using FosolHat.Application.Cycles.Services;
 using FosolHat.Application.Identity;
 using FosolHat.Application.Identity.Services;
 using FosolHat.Application.Ordering.Services;
+using FosolHat.Application.Fulfillment.Services;
 using FosolHat.Application.Supply.Services;
 using FosolHat.Application.Settings.Services;
 using Microsoft.Extensions.DependencyInjection;
@@ -48,6 +49,13 @@ public static class DependencyInjection
         services.AddScoped<IAllocationService, AllocationService>();
         // A helper class shared by the two services above, not a boundary: no interface needed.
         services.AddScoped<AllocationDtoBuilder>();
+
+        // Fulfillment
+        services.AddScoped<IDeliveryService, DeliveryService>();
+        services.AddScoped<IPackingService, PackingService>();
+        services.AddScoped<IDriverService, DriverService>();
+        // A helper class shared by the three services above, not a boundary: no interface needed.
+        services.AddScoped<DeliveryDtoBuilder>();
 
         // Settings
         services.AddMemoryCache();

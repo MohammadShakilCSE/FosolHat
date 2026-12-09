@@ -67,7 +67,7 @@ public class AdminOrderServiceTests
         order.SetLine(_tomato, 2, Now);
         _orderRepository.ListAsync(null, null, Arg.Any<CancellationToken>()).Returns([order]);
         _organizationLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns([new OrganizationInfo(organizationId, "Spice Garden", Market.Dhaka)]);
+            .Returns([new OrganizationInfo(organizationId, "Spice Garden", Market.Dhaka, "+8801711111111", "House 5, Road 2", "Dhanmondi")]);
 
         var result = await _service.GetAllAsync(null, null, CancellationToken.None);
 

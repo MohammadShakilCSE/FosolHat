@@ -21,7 +21,7 @@ public class OrderServiceTests
     private readonly OrderService _service;
 
     private readonly Guid _buyerId = Guid.NewGuid();
-    private readonly OrganizationInfo _organization = new(Guid.NewGuid(), "Spice Garden", Market.Dhaka);
+    private readonly OrganizationInfo _organization = new(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5, Road 2", "Dhanmondi");
     private readonly CycleInfo _openCycle;
     private readonly ProductPriceInfo _tomato = new(Guid.NewGuid(), "টমেটো", "Tomato", "Kg", 60, 45, 10);
 

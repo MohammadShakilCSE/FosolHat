@@ -3,7 +3,8 @@ using FosolHat.Domain.Common;
 namespace FosolHat.Application.Common;
 
 /// <summary>
-/// Read-only facts about buyer organizations, for business areas other than Identity (Ordering: whose order, at which prices).
+/// Read-only facts about buyer organizations, for business areas other than Identity
+/// (Ordering: whose order, at which prices; Fulfillment: where to deliver).
 /// Implemented by the Identity area in Infrastructure.
 /// </summary>
 public interface IOrganizationLookup
@@ -19,4 +20,7 @@ public interface IOrganizationLookup
 /// <param name="Id">Organization id.</param>
 /// <param name="Name">Business or household name.</param>
 /// <param name="Market">Whose prices it orders at.</param>
-public record OrganizationInfo(Guid Id, string Name, Market Market);
+/// <param name="ContactPhone">Who to call about orders and deliveries.</param>
+/// <param name="DeliveryAddress">Where orders are delivered.</param>
+/// <param name="Area">The area, e.g. "Dhanmondi".</param>
+public record OrganizationInfo(Guid Id, string Name, Market Market, string ContactPhone, string DeliveryAddress, string Area);

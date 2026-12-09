@@ -1,21 +1,23 @@
 import { LogoutOutlined } from "@ant-design/icons";
 import { Alert, Button, Flex, Layout, Segmented, Spin, Typography } from "antd";
+import type { ReactNode } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { api, fetchClient } from "../api";
-import { saveSession, useSession } from "../auth/session";
+import { isHubAgent, saveSession, useSession } from "../auth/session";
 import { getErrorMessage } from "../common/errors";
 import { Brand } from "../layout/Brand";
 import { colors } from "../theme";
 
 /**
- * The frame around the field pages, made for a phone: the hub's name and Log out on top,
- * then two tabs: Harvest (weighing) and Farmers.
+ * The frame around the field pages, made for a phone: who is working (the hub's name for agents) and Log out on top.
+ * Hub agents get three tabs: Harvest, Packing and Farmers. Drivers have one page: their deliveries.
  */
 export function FieldLayout() {
   const session = useSession();
   const navigate = useNavigate();
   const location = useLocation();
-  const hub = api.useQuery("get", "/field/hub");
+  const agent = isHubAgent(session);
+  const hub = api.useQuery("get", "/field/hub", {}, { enabled: agent });
 
   async function logout() {
     if (session !== null) {
@@ -25,8 +27,10 @@ export function FieldLayout() {
     saveSession(null);
   }
 
-  // A hub agent who isn't added to an open hub can't do anything here yet.
-  const noHub = (hub.error as { title?: string } | null)?.title === "field.no_hub";
+  let subtitle = `Driver · ${session?.user.phoneNumber ?? ""}`;
+  if (agent) {
+    subtitle = hub.data ? `${hub.data.name} · ${hub.data.area}` : (session?.user.phoneNumber ?? "");
+  }
 
   return (
     <Layout style={{ minHeight: "100vh" }}>
@@ -45,7 +49,7 @@ export function FieldLayout() {
           <div>
             <Brand onDark size={24} />
             <Typography.Text style={{ color: "rgba(255, 255, 255, 0.8)", display: "block", marginTop: 4 }}>
-              {hub.data ? `${hub.data.name} · ${hub.data.area}` : session?.user.phoneNumber}
+              {subtitle}
             </Typography.Text>
           </div>
           <Button icon={<LogoutOutlined />} onClick={logout}>
@@ -55,36 +59,47 @@ export function FieldLayout() {
       </Layout.Header>
 
       <Layout.Content style={{ padding: 16 }}>
-        <div style={{ maxWidth: 640, margin: "0 auto" }}>
-          {hub.isLoading && <Spin style={{ display: "block", margin: "48px auto" }} />}
-
-          {noHub && (
-            <Alert
-              type="warning"
-              title="You are not working at a hub yet"
-              description="Ask the Fosol Hat team to add you to your hub, then open this page again."
-            />
-          )}
-          {hub.error && !noHub && <Alert type="error" title={getErrorMessage(hub.error)} />}
-
-          {hub.data && (
-            <>
-              <Segmented
-                block
-                size="large"
-                style={{ marginBottom: 16 }}
-                value={location.pathname === "/field/farmers" ? "/field/farmers" : "/field"}
-                onChange={(value) => navigate(value)}
-                options={[
-                  { value: "/field", label: "Harvest" },
-                  { value: "/field/farmers", label: "Farmers" },
-                ]}
-              />
-              <Outlet />
-            </>
-          )}
-        </div>
+        <div style={{ maxWidth: 640, margin: "0 auto" }}>{agent ? renderAgentPages() : <Outlet />}</div>
       </Layout.Content>
     </Layout>
   );
+
+  // Hub agents need a hub before anything else works.
+  function renderAgentPages(): ReactNode {
+    if (hub.isLoading) {
+      return <Spin style={{ display: "block", margin: "48px auto" }} />;
+    }
+
+    if ((hub.error as { title?: string } | null)?.title === "field.no_hub") {
+      return (
+        <Alert
+          type="warning"
+          title="You are not working at a hub yet"
+          description="Ask the Fosol Hat team to add you to your hub, then open this page again."
+        />
+      );
+    }
+
+    if (hub.error) {
+      return <Alert type="error" title={getErrorMessage(hub.error)} />;
+    }
+
+    return (
+      <>
+        <Segmented
+          block
+          size="large"
+          style={{ marginBottom: 16 }}
+          value={location.pathname}
+          onChange={(value) => navigate(value)}
+          options={[
+            { value: "/field", label: "Harvest" },
+            { value: "/field/packing", label: "Packing" },
+            { value: "/field/farmers", label: "Farmers" },
+          ]}
+        />
+        <Outlet />
+      </>
+    );
+  }
 }
