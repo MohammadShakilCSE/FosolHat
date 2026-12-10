@@ -104,6 +104,13 @@ async function MyInvoices({ locale }: { locale: string }) {
               </p>
             )}
 
+            <Link
+              href={{ pathname: "/invoices/print", query: { id: invoice.id } }}
+              className="mt-4 inline-block text-sm font-semibold text-primary hover:underline"
+            >
+              {t("printLink")}
+            </Link>
+
             {invoice.lines.length > 0 && (
               <details className="mt-4">
                 <summary className="cursor-pointer text-sm font-semibold text-primary">

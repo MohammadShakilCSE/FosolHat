@@ -5372,6 +5372,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/invoices/{invoiceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One invoice with its lines and the buyer's name and address, for the printable invoice page. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    invoiceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["InvoiceDocumentDto"];
+                        "application/json": components["schemas"]["InvoiceDocumentDto"];
+                        "text/json": components["schemas"]["InvoiceDocumentDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `invoice.not_found` (also another buyer's invoice), or `wallet.no_organization`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/wallet": {
         parameters: {
             query?: never;
@@ -11307,6 +11380,19 @@ export interface components {
         };
         /** Format: binary */
         IFormFile: string;
+        /** @description One invoice ready to print: the invoice with its lines, and who it is addressed to. */
+        InvoiceDocumentDto: {
+            /** @description The invoice with its lines. */
+            invoice: components["schemas"]["InvoiceDto"];
+            /** @description The buyer's business or household name. */
+            organizationName: string;
+            /** @description The buyer's address. */
+            deliveryAddress: string;
+            /** @description The buyer's area, e.g. "Gulshan". */
+            area: string;
+            /** @description The buyer's contact phone. */
+            contactPhone: string;
+        };
         /** @description A weekly invoice (statement) for a credit buyer. */
         InvoiceDto: {
             /**
@@ -11498,7 +11584,7 @@ export interface components {
          * @description Which message it is. The text itself is written when the message is queued.
          * @enum {unknown}
          */
-        NotificationTemplate: "DeliveryOnTheWay" | "DeliveryCompleted" | "FarmerAllocation" | "ComplaintResolved" | "OrderOnHold";
+        NotificationTemplate: "DeliveryOnTheWay" | "DeliveryCompleted" | "FarmerAllocation" | "ComplaintResolved" | "OrderOnHold" | "InvoiceIssued" | "InvoiceOverdue";
         /** @description An online top-up. */
         OnlineTopUpDto: {
             /**
@@ -11634,6 +11720,11 @@ export interface components {
              * @description While on hold: when it is cancelled unless the wallet covers it (UTC); otherwise null.
              */
             holdUntil: null | string;
+            /**
+             * Format: double
+             * @description On the buyer's pages, while on hold: what to add to the wallet so it goes ahead (BDT); otherwise null.
+             */
+            amountToPay: null | number;
             delivery: null | components["schemas"]["OrderDeliveryDto"];
         };
         /** @description One product in an order. */

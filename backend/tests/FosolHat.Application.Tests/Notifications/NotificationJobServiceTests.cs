@@ -20,7 +20,7 @@ public class NotificationJobServiceTests
     private readonly IComplaintLookup _complaintLookup = Substitute.For<IComplaintLookup>();
     private readonly IOrganizationLookup _organizationLookup = Substitute.For<IOrganizationLookup>();
     private readonly IOrderLookup _orderLookup = Substitute.For<IOrderLookup>();
-    private readonly IBuyerCreditLookup _buyerCreditLookup = Substitute.For<IBuyerCreditLookup>();
+    private readonly IInvoiceLookup _invoiceLookup = Substitute.For<IInvoiceLookup>();
     private readonly FixedTimeProvider _timeProvider = new();
     private readonly NotificationJobService _service;
 
@@ -28,7 +28,9 @@ public class NotificationJobServiceTests
     {
         _service = new NotificationJobService(
             _notificationRepository, _unitOfWork, _smsSender, _deliveryLookup, _userLookup, _complaintLookup, _organizationLookup, _orderLookup,
-            _buyerCreditLookup, _timeProvider, NullLogger<NotificationJobService>.Instance);
+            _invoiceLookup, _timeProvider, NullLogger<NotificationJobService>.Instance);
+        _invoiceLookup.ListIssuedSinceAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([]);
+        _invoiceLookup.ListOverdueAsync(Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns([]);
         _userLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
         _notificationRepository.ListExistingKeysAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>()).Returns([]);
     }
@@ -38,10 +40,9 @@ public class NotificationJobServiceTests
     {
         var organization = new OrganizationInfo(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5", "Dhanmondi");
         // 22:00 UTC = 04:00 the next morning in Dhaka.
-        var held = new HeldOrderInfo(Guid.NewGuid(), organization.Id, 1200, new DateTimeOffset(2026, 12, 10, 22, 0, 0, TimeSpan.Zero));
+        var held = new HeldOrderInfo(Guid.NewGuid(), organization.Id, 300, new DateTimeOffset(2026, 12, 10, 22, 0, 0, TimeSpan.Zero));
         _orderLookup.ListHeldSinceAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([held]);
         _organizationLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([organization]);
-        _buyerCreditLookup.GetAsync(organization.Id, Arg.Any<CancellationToken>()).Returns(new BuyerCreditInfo(false, 900, 0, false));
 
         var queued = await _service.QueueOrderOnHoldMessagesAsync(CancellationToken.None);
 
@@ -55,13 +56,48 @@ public class NotificationJobServiceTests
     }
 
     [Fact]
+    public async Task Issued_and_overdue_invoices_get_one_message_each()
+    {
+        var organization = new OrganizationInfo(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5", "Dhanmondi");
+        var issued = new InvoiceInfo(Guid.NewGuid(), organization.Id, "INV-20261130-111111", 2350, new DateOnly(2026, 12, 17));
+        var overdue = new InvoiceInfo(Guid.NewGuid(), organization.Id, "INV-20261123-111111", 900, new DateOnly(2026, 11, 30));
+        _invoiceLookup.ListIssuedSinceAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([issued]);
+        _invoiceLookup.ListOverdueAsync(Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns([overdue]);
+        _organizationLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([organization]);
+
+        var queued = await _service.QueueInvoiceMessagesAsync(CancellationToken.None);
+
+        Assert.Equal(2, queued);
+        _notificationRepository.Received(1).Add(Arg.Is<Notification>(n =>
+            n.Template == NotificationTemplate.InvoiceIssued && n.Text.Contains("৳2350") && n.Text.Contains("17/12")
+            && n.DedupeKey == $"invoice-issued:{issued.InvoiceId}"));
+        _notificationRepository.Received(1).Add(Arg.Is<Notification>(n =>
+            n.Template == NotificationTemplate.InvoiceOverdue && n.Text.Contains("৳900")
+            && n.DedupeKey == $"invoice-overdue:{overdue.InvoiceId}"));
+    }
+
+    [Fact]
+    public async Task An_invoice_message_already_queued_is_not_queued_again()
+    {
+        var organization = new OrganizationInfo(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5", "Dhanmondi");
+        var issued = new InvoiceInfo(Guid.NewGuid(), organization.Id, "INV-20261130-111111", 2350, new DateOnly(2026, 12, 17));
+        _invoiceLookup.ListIssuedSinceAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([issued]);
+        _organizationLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([organization]);
+        _notificationRepository.ListExistingKeysAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
+            .Returns([$"invoice-issued:{issued.InvoiceId}"]);
+
+        var queued = await _service.QueueInvoiceMessagesAsync(CancellationToken.None);
+
+        Assert.Equal(0, queued);
+    }
+
+    [Fact]
     public async Task A_held_order_already_paid_gets_no_message()
     {
         var organization = new OrganizationInfo(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5", "Dhanmondi");
-        var held = new HeldOrderInfo(Guid.NewGuid(), organization.Id, 1200, _timeProvider.Now.AddHours(10));
+        var held = new HeldOrderInfo(Guid.NewGuid(), organization.Id, 0, _timeProvider.Now.AddHours(10));
         _orderLookup.ListHeldSinceAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([held]);
         _organizationLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([organization]);
-        _buyerCreditLookup.GetAsync(organization.Id, Arg.Any<CancellationToken>()).Returns(new BuyerCreditInfo(false, 1500, 0, false));
 
         var queued = await _service.QueueOrderOnHoldMessagesAsync(CancellationToken.None);
 

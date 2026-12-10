@@ -17,4 +17,10 @@ public enum NotificationTemplate
 
     /// <summary>To the buyer: their order is on hold until they add money to the wallet.</summary>
     OrderOnHold,
+
+    /// <summary>To a buyer on credit: their weekly invoice, with the amount and the last day to pay.</summary>
+    InvoiceIssued,
+
+    /// <summary>To a buyer on credit: an invoice is past its due date (sent once).</summary>
+    InvoiceOverdue,
 }

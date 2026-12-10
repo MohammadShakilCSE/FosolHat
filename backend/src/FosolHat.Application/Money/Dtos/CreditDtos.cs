@@ -90,3 +90,11 @@ public record AdminInvoiceDto(InvoiceDto Invoice, string? OrganizationName);
 /// <param name="Issued">New invoices.</param>
 /// <param name="PeriodStart">The Monday of the week they cover.</param>
 public record IssueInvoicesResultDto(int Issued, DateOnly PeriodStart);
+
+/// <summary>One invoice ready to print: the invoice with its lines, and who it is addressed to.</summary>
+/// <param name="Invoice">The invoice with its lines.</param>
+/// <param name="OrganizationName">The buyer's business or household name.</param>
+/// <param name="DeliveryAddress">The buyer's address.</param>
+/// <param name="Area">The buyer's area, e.g. "Gulshan".</param>
+/// <param name="ContactPhone">The buyer's contact phone.</param>
+public record InvoiceDocumentDto(InvoiceDto Invoice, string OrganizationName, string DeliveryAddress, string Area, string ContactPhone);

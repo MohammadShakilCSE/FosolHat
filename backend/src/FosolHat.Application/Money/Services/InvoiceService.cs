@@ -23,6 +23,32 @@ public class InvoiceService : IInvoiceService
 
     public async Task<List<InvoiceDto>> GetMyInvoicesAsync(CancellationToken cancellationToken)
     {
+        var organization = await GetMyOrganizationAsync(cancellationToken);
+
+        var today = BangladeshTime.LocalDate(_timeProvider.GetUtcNow());
+        var invoices = await _invoiceRepository.ListForOrganizationAsync(organization.Id, cancellationToken);
+        return invoices.Select(invoice => InvoiceDto.From(invoice, today, withLines: true)).ToList();
+    }
+
+    public async Task<InvoiceDocumentDto> GetMyInvoiceAsync(Guid invoiceId, CancellationToken cancellationToken)
+    {
+        var organization = await GetMyOrganizationAsync(cancellationToken);
+
+        // Another buyer's invoice answers "not found" too, so ids can't be used to find out who has invoices.
+        var invoice = await _invoiceRepository.GetByIdAsync(invoiceId, cancellationToken);
+        if (invoice == null || invoice.OrganizationId != organization.Id)
+        {
+            throw new NotFoundException("invoice.not_found", "There is no invoice with this id.");
+        }
+
+        var today = BangladeshTime.LocalDate(_timeProvider.GetUtcNow());
+        return new InvoiceDocumentDto(
+            InvoiceDto.From(invoice, today, withLines: true),
+            organization.Name, organization.DeliveryAddress, organization.Area, organization.ContactPhone);
+    }
+
+    private async Task<OrganizationInfo> GetMyOrganizationAsync(CancellationToken cancellationToken)
+    {
         if (_currentUser.UserId == null)
         {
             throw new UnauthorizedException("auth.not_logged_in", "Log in first.");
@@ -34,8 +60,6 @@ public class InvoiceService : IInvoiceService
             throw new NotFoundException("wallet.no_organization", "Set up your business or household first: the wallet belongs to it.");
         }
 
-        var today = BangladeshTime.LocalDate(_timeProvider.GetUtcNow());
-        var invoices = await _invoiceRepository.ListForOrganizationAsync(organization.Id, cancellationToken);
-        return invoices.Select(invoice => InvoiceDto.From(invoice, today, withLines: true)).ToList();
+        return organization;
     }
 }

@@ -21,6 +21,7 @@ namespace FosolHat.Application.Ordering.Dtos;
 /// <param name="CancelledAt">When it was cancelled (UTC), or null.</param>
 /// <param name="HeldAt">When it was put on hold (UTC), or null if it never was.</param>
 /// <param name="HoldUntil">While on hold: when it is cancelled unless the wallet covers it (UTC); otherwise null.</param>
+/// <param name="AmountToPay">On the buyer's pages, while on hold: what to add to the wallet so it goes ahead (BDT); otherwise null.</param>
 /// <param name="Delivery">How far the delivery has got, once the locked order has one; otherwise null.</param>
 public record OrderDto(
     Guid Id,
@@ -38,10 +39,14 @@ public record OrderDto(
     DateTimeOffset? CancelledAt,
     DateTimeOffset? HeldAt,
     DateTimeOffset? HoldUntil,
+    decimal? AmountToPay,
     OrderDeliveryDto? Delivery)
 {
-    /// <summary>The order; pass <paramref name="delivery"/> on the buyer's pages, where the delivery status is shown.</summary>
-    public static OrderDto From(Order order, OrderDeliveryDto? delivery = null)
+    /// <summary>
+    /// The order; pass <paramref name="delivery"/> on the buyer's pages, where the delivery status is shown, and
+    /// <paramref name="amountToPay"/> for an order on hold.
+    /// </summary>
+    public static OrderDto From(Order order, OrderDeliveryDto? delivery = null, decimal? amountToPay = null)
     {
         var lines = new List<OrderLineDto>();
         foreach (var line in order.Lines.OrderBy(line => line.ProductNameEn))
@@ -52,7 +57,7 @@ public record OrderDto(
         return new OrderDto(
             order.Id, order.CycleId, order.OrganizationId, order.Market, order.Status, order.FromStandingOrder, order.CutoffAt, order.Total, lines,
             order.CreatedAt, order.UpdatedAt, order.LockedAt, order.CancelledAt, order.HeldAt,
-            order.Status == OrderStatus.OnHold ? order.HoldUntil : null, delivery);
+            order.Status == OrderStatus.OnHold ? order.HoldUntil : null, amountToPay, delivery);
     }
 }
 

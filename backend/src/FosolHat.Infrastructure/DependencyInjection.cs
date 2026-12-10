@@ -188,6 +188,7 @@ public static class DependencyInjection
 
         // How other business areas (Ordering: the credit limit) read a buyer's terms and balance.
         services.AddScoped<IBuyerCreditLookup, BuyerCreditLookup>();
+        services.AddScoped<IInvoiceLookup, InvoiceLookup>();
 
         // Online top-ups: only the providers that aren't "Off" are registered, so buyers see only those.
         services.Configure<OnlinePaymentSettings>(configuration.GetSection(OnlinePaymentSettings.SectionName));

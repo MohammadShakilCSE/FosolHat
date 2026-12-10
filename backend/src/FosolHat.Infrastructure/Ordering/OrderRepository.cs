@@ -66,6 +66,16 @@ public class OrderRepository : IOrderRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<List<Order>> ListLockedForOrganizationAsync(
+        Guid organizationId, DateTimeOffset cutoffSince, CancellationToken cancellationToken)
+    {
+        return await _db.Orders
+            .AsNoTracking()
+            .Include(o => o.Lines)
+            .Where(o => o.OrganizationId == organizationId && o.Status == OrderStatus.Locked && o.CutoffAt >= cutoffSince)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<List<Order>> ListOnHoldAsync(CancellationToken cancellationToken)
     {
         return await _db.Orders

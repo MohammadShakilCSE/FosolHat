@@ -15,6 +15,7 @@ public class OrderJobService : IOrderJobService
     private readonly ICatalogLookup _catalogLookup;
     private readonly IOrganizationLookup _organizationLookup;
     private readonly IBuyerCreditLookup _buyerCreditLookup;
+    private readonly UndeliveredOrders _undeliveredOrders;
     private readonly IAppSettings _appSettings;
     private readonly IOrderingUnitOfWork _unitOfWork;
     private readonly TimeProvider _timeProvider;
@@ -27,6 +28,7 @@ public class OrderJobService : IOrderJobService
         ICatalogLookup catalogLookup,
         IOrganizationLookup organizationLookup,
         IBuyerCreditLookup buyerCreditLookup,
+        UndeliveredOrders undeliveredOrders,
         IAppSettings appSettings,
         IOrderingUnitOfWork unitOfWork,
         TimeProvider timeProvider,
@@ -38,6 +40,7 @@ public class OrderJobService : IOrderJobService
         _catalogLookup = catalogLookup;
         _organizationLookup = organizationLookup;
         _buyerCreditLookup = buyerCreditLookup;
+        _undeliveredOrders = undeliveredOrders;
         _appSettings = appSettings;
         _unitOfWork = unitOfWork;
         _timeProvider = timeProvider;
@@ -118,11 +121,19 @@ public class OrderJobService : IOrderJobService
     }
 
     // Buyers on credit are checked while they order (credit limit), so only prepaid buyers need money in the wallet.
-    // The wallet is charged at delivery, so "covered" means the balance is at least the order total.
+    // The wallet is charged at delivery, so "covered" means the balance pays for this order and for earlier orders
+    // that are final but not delivered yet.
     private async Task<bool> IsPaidForAsync(Order order, CancellationToken cancellationToken)
     {
         var credit = await _buyerCreditLookup.GetAsync(order.OrganizationId, cancellationToken);
-        return credit.IsOnCredit || credit.Balance >= order.Total;
+        if (credit.IsOnCredit)
+        {
+            return true;
+        }
+
+        var missing = await _undeliveredOrders.GetAmountMissingAsync(
+            order.OrganizationId, order.Id, order.Total, credit.Balance, cancellationToken);
+        return missing == 0;
     }
 
     public async Task<int> CreateOrdersFromStandingOrdersAsync(CancellationToken cancellationToken)

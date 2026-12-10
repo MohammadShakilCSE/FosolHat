@@ -22,6 +22,9 @@ public interface IOrderRepository
     /// <summary>Draft orders whose cut-off is at or before <paramref name="now"/>, tracked so that the lock job can save them.</summary>
     Task<List<Order>> ListDraftsPastCutoffAsync(DateTimeOffset now, CancellationToken cancellationToken);
 
+    /// <summary>The organization's locked orders (read-only) whose cut-off is at or after <paramref name="cutoffSince"/>, with their lines.</summary>
+    Task<List<Order>> ListLockedForOrganizationAsync(Guid organizationId, DateTimeOffset cutoffSince, CancellationToken cancellationToken);
+
     /// <summary>Orders on hold (waiting for a prepaid buyer's payment), with their lines, tracked so that the job can save them.</summary>
     Task<List<Order>> ListOnHoldAsync(CancellationToken cancellationToken);
 

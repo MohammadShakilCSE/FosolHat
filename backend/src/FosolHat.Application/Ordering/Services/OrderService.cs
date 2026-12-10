@@ -15,6 +15,7 @@ public class OrderService : IOrderService
     private readonly IDeliveryLookup _deliveryLookup;
     private readonly IUserLookup _userLookup;
     private readonly IBuyerCreditLookup _buyerCreditLookup;
+    private readonly UndeliveredOrders _undeliveredOrders;
     private readonly ICurrentUser _currentUser;
     private readonly IOrderingUnitOfWork _unitOfWork;
     private readonly TimeProvider _timeProvider;
@@ -27,6 +28,7 @@ public class OrderService : IOrderService
         IDeliveryLookup deliveryLookup,
         IUserLookup userLookup,
         IBuyerCreditLookup buyerCreditLookup,
+        UndeliveredOrders undeliveredOrders,
         ICurrentUser currentUser,
         IOrderingUnitOfWork unitOfWork,
         TimeProvider timeProvider)
@@ -38,6 +40,7 @@ public class OrderService : IOrderService
         _deliveryLookup = deliveryLookup;
         _userLookup = userLookup;
         _buyerCreditLookup = buyerCreditLookup;
+        _undeliveredOrders = undeliveredOrders;
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
         _timeProvider = timeProvider;
@@ -70,7 +73,17 @@ public class OrderService : IOrderService
         var order = await LoadMyOrderAsync(orderId, cancellationToken);
         var deliveries = await LoadDeliveriesAsync([order], cancellationToken);
         deliveries.TryGetValue(order.Id, out var delivery);
-        return OrderDto.From(order, delivery);
+
+        decimal? amountToPay = null;
+        if (order.Status == OrderStatus.OnHold)
+        {
+            // The same sum the order job checks, so paying exactly this releases the order.
+            var credit = await _buyerCreditLookup.GetAsync(order.OrganizationId, cancellationToken);
+            amountToPay = await _undeliveredOrders.GetAmountMissingAsync(
+                order.OrganizationId, order.Id, order.Total, credit.Balance, cancellationToken);
+        }
+
+        return OrderDto.From(order, delivery, amountToPay);
     }
 
     // The delivery of each locked order, by order id, with the driver's number while it is on the way.
@@ -152,7 +165,7 @@ public class OrderService : IOrderService
         // Only a bigger order needs credit: taking things out is always allowed.
         if (order.Total > totalBefore)
         {
-            await CheckCreditAsync(organization.Id, order.Total, cancellationToken);
+            await CheckCreditAsync(order, cancellationToken);
         }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
@@ -171,9 +184,9 @@ public class OrderService : IOrderService
 
     // Credit buyers may owe up to their credit limit, and must pay overdue invoices first. Prepaid buyers are not checked
     // here (they pay into their wallet). Orders already locked but not delivered yet are not counted.
-    private async Task CheckCreditAsync(Guid organizationId, decimal orderTotal, CancellationToken cancellationToken)
+    private async Task CheckCreditAsync(Order order, CancellationToken cancellationToken)
     {
-        var credit = await _buyerCreditLookup.GetAsync(organizationId, cancellationToken);
+        var credit = await _buyerCreditLookup.GetAsync(order.OrganizationId, cancellationToken);
         if (!credit.IsOnCredit)
         {
             return;
@@ -185,10 +198,12 @@ public class OrderService : IOrderService
                 "order.invoice_overdue", "An invoice is overdue. Please pay it before adding to your order.");
         }
 
+        // What they owe now, plus earlier orders that are final but not delivered (charged only at delivery).
         var owed = credit.Balance < 0 ? -credit.Balance : 0;
-        if (owed + orderTotal > credit.CreditLimit)
+        var undelivered = await _undeliveredOrders.GetTotalAsync(order.OrganizationId, order.Id, cancellationToken);
+        if (owed + undelivered + order.Total > credit.CreditLimit)
         {
-            var canOrder = Math.Max(0, credit.CreditLimit - owed);
+            var canOrder = Math.Max(0, credit.CreditLimit - owed - undelivered);
             throw new BusinessRuleException(
                 "order.over_credit_limit", $"This order would go over your credit limit. You can order up to {canOrder:0.##} taka now.");
         }

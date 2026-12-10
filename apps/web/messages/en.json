@@ -472,6 +472,23 @@
     "closingBalance": "Balance at the end",
     "amountDue": "Please pay {amount} by {date}.",
     "paidOn": "Paid on {date}. Thank you!",
-    "showLines": "Show {count, plural, one {# line} other {# lines}}"
+    "showLines": "Show {count, plural, one {# line} other {# lines}}",
+    "printLink": "Print or save as PDF",
+    "print": {
+      "button": "Print / Save as PDF",
+      "notFound": "We couldn't find this invoice.",
+      "tagline": "Fresh produce from Bangladeshi farms",
+      "heading": "Invoice",
+      "billTo": "Bill to",
+      "period": "Week",
+      "issued": "Issued",
+      "due": "Pay by",
+      "date": "Date",
+      "description": "Description",
+      "amount": "Amount",
+      "noLines": "No deliveries or payments this week.",
+      "amountDue": "Amount due",
+      "howToPay": "Pay into your Fosol Hat wallet with bKash or Nagad on the website, or pay cash to the driver."
+    }
   }
 }

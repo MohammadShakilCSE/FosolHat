@@ -20,6 +20,7 @@ public class OrderJobServiceTests
     private readonly IOrganizationLookup _organizationLookup = Substitute.For<IOrganizationLookup>();
     private readonly IBuyerCreditLookup _buyerCreditLookup = Substitute.For<IBuyerCreditLookup>();
     private readonly IAppSettings _appSettings = Substitute.For<IAppSettings>();
+    private readonly IDeliveryLookup _deliveryLookup = Substitute.For<IDeliveryLookup>();
     private readonly IOrderingUnitOfWork _unitOfWork = Substitute.For<IOrderingUnitOfWork>();
     private readonly FixedTimeProvider _timeProvider = new();
     private readonly OrderJobService _service;
@@ -46,9 +47,13 @@ public class OrderJobServiceTests
         _appSettings.GetAsync(OrderingRuntimeSettings.PrepaidHoldHours, Arg.Any<CancellationToken>()).Returns(12);
         _orderRepository.ListOnHoldAsync(Arg.Any<CancellationToken>()).Returns([]);
 
+        _orderRepository.ListLockedForOrganizationAsync(Arg.Any<Guid>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([]);
+        _deliveryLookup.ListForOrdersAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
+
+        var undeliveredOrders = new UndeliveredOrders(_orderRepository, _deliveryLookup, _timeProvider);
         _service = new OrderJobService(
-            _orderRepository, _standingOrderRepository, _cycleLookup, _catalogLookup, _organizationLookup, _buyerCreditLookup, _appSettings,
-            _unitOfWork, _timeProvider, NullLogger<OrderJobService>.Instance);
+            _orderRepository, _standingOrderRepository, _cycleLookup, _catalogLookup, _organizationLookup, _buyerCreditLookup,
+            undeliveredOrders, _appSettings, _unitOfWork, _timeProvider, NullLogger<OrderJobService>.Instance);
     }
 
     private static BuyerCreditInfo Prepaid(decimal balance)
@@ -190,6 +195,23 @@ public class OrderJobServiceTests
         await _service.LockDueOrdersAsync(CancellationToken.None);
 
         Assert.Equal(OrderStatus.Locked, order.Status);
+    }
+
+    [Fact]
+    public async Task LockDueOrders_holds_an_order_when_the_balance_is_needed_for_an_undelivered_one()
+    {
+        // 200 in the wallet covers this order (180), but last week's order (180) isn't delivered yet: 200 - 180 < 180.
+        var order = DraftPastCutoff();
+        var lastWeek = DraftPastCutoff();
+        lastWeek.Lock(_timeProvider.Now);
+        _orderRepository.ListDraftsPastCutoffAsync(_timeProvider.Now, Arg.Any<CancellationToken>()).Returns([order]);
+        _orderRepository.ListLockedForOrganizationAsync(order.OrganizationId, Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+            .Returns([lastWeek]);
+        _buyerCreditLookup.GetAsync(order.OrganizationId, Arg.Any<CancellationToken>()).Returns(Prepaid(balance: 200));
+
+        await _service.LockDueOrdersAsync(CancellationToken.None);
+
+        Assert.Equal(OrderStatus.OnHold, order.Status);
     }
 
     [Fact]

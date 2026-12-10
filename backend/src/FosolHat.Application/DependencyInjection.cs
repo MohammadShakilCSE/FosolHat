@@ -44,6 +44,7 @@ public static class DependencyInjection
         services.AddScoped<IOrderService, OrderService>();
         services.AddScoped<IAdminOrderService, AdminOrderService>();
         services.AddScoped<IOrderJobService, OrderJobService>();
+        services.AddScoped<UndeliveredOrders>();
         services.AddScoped<IStandingOrderService, StandingOrderService>();
         AddRuntimeSettings(services, OrderingRuntimeSettings.All);
 

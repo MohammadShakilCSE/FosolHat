@@ -32,4 +32,15 @@ public class InvoicesController : ControllerBase
         var invoices = await _invoiceService.GetMyInvoicesAsync(cancellationToken);
         return Ok(invoices);
     }
+
+    /// <summary>One invoice with its lines and the buyer's name and address, for the printable invoice page.</summary>
+    /// <response code="404">`invoice.not_found` (also another buyer's invoice), or `wallet.no_organization`.</response>
+    [HttpGet("{invoiceId:guid}")]
+    [ProducesResponseType<InvoiceDocumentDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<InvoiceDocumentDto>> GetOne(Guid invoiceId, CancellationToken cancellationToken)
+    {
+        var invoice = await _invoiceService.GetMyInvoiceAsync(invoiceId, cancellationToken);
+        return Ok(invoice);
+    }
 }

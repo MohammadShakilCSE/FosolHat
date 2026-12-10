@@ -40,9 +40,25 @@ public class OrderServiceTests
         _catalogLookup.GetPricesAsync(_openCycle.Id, Market.Dhaka, Arg.Any<CancellationToken>()).Returns([_tomato]);
         _buyerCreditLookup.GetAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new BuyerCreditInfo(false, 0, 0, false));
 
+        _orderRepository.ListLockedForOrganizationAsync(Arg.Any<Guid>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([]);
+        _deliveryLookup.ListForOrdersAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
+
+        var undeliveredOrders = new UndeliveredOrders(_orderRepository, _deliveryLookup, _timeProvider);
         _service = new OrderService(
-            _orderRepository, _cycleLookup, _catalogLookup, _organizationLookup, _deliveryLookup, _userLookup, _buyerCreditLookup, _currentUser,
-            _unitOfWork, _timeProvider);
+            _orderRepository, _cycleLookup, _catalogLookup, _organizationLookup, _deliveryLookup, _userLookup, _buyerCreditLookup,
+            undeliveredOrders, _currentUser, _unitOfWork, _timeProvider);
+    }
+
+    // Last week's order of 2 kg tomatoes (120 taka), locked at its cut-off.
+    private Order LastWeeksLockedOrder()
+    {
+        var cutoff = _timeProvider.Now.AddDays(-6);
+        var order = new Order(Guid.NewGuid(), _organization.Id, _buyerId, Market.Dhaka, cutoff, cutoff.AddDays(-1));
+        order.SetLine(new OrderProduct(_tomato.ProductId, "টমেটো", "Tomato", "Kg", 60, false), 2, cutoff.AddDays(-1));
+        order.Lock(cutoff);
+        _orderRepository.ListLockedForOrganizationAsync(_organization.Id, Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+            .Returns([order]);
+        return order;
     }
 
     private Order ExistingOrder(Guid organizationId, Market market = Market.Dhaka)
@@ -89,6 +105,52 @@ public class OrderServiceTests
         Assert.Equal("order.over_credit_limit", exception.Code);
         Assert.Contains("200", exception.Message);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_credit_buyers_undelivered_orders_count_against_the_limit()
+    {
+        // Owes 300 of a 500 limit, and last week's 120 is not delivered yet: only 80 is left, so 3 kg (180) is refused.
+        _buyerCreditLookup.GetAsync(_organization.Id, Arg.Any<CancellationToken>()).Returns(new BuyerCreditInfo(true, -300, 500, false));
+        LastWeeksLockedOrder();
+
+        var exception = await Assert.ThrowsAsync<BusinessRuleException>(
+            () => _service.SetLineAsync(_openCycle.Id, _tomato.ProductId, new SetOrderLineRequest(3), CancellationToken.None));
+
+        Assert.Equal("order.over_credit_limit", exception.Code);
+        Assert.Contains("80", exception.Message);
+    }
+
+    [Fact]
+    public async Task A_delivered_order_no_longer_counts_against_the_limit()
+    {
+        _buyerCreditLookup.GetAsync(_organization.Id, Arg.Any<CancellationToken>()).Returns(new BuyerCreditInfo(true, -300, 500, false));
+        var lastWeek = LastWeeksLockedOrder();
+        var delivered = new OrderDeliveryInfo(
+            lastWeek.Id, Guid.NewGuid(), DeliveryProgress.Delivered, null, null, _timeProvider.Now.AddDays(-5), 120, null, "Rahim", []);
+        _deliveryLookup.ListForOrdersAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([delivered]);
+
+        var result = await _service.SetLineAsync(_openCycle.Id, _tomato.ProductId, new SetOrderLineRequest(3), CancellationToken.None);
+
+        Assert.Equal(180, result.Total);
+    }
+
+    [Fact]
+    public async Task A_held_order_says_what_to_add_counting_undelivered_orders()
+    {
+        // 3 kg this week (180) + last week's undelivered 120 - 200 in the wallet = 100 to add.
+        var cutoff = _timeProvider.Now.AddHours(-1);
+        var held = new Order(_openCycle.Id, _organization.Id, _buyerId, Market.Dhaka, cutoff, cutoff.AddDays(-1));
+        held.SetLine(new OrderProduct(_tomato.ProductId, "টমেটো", "Tomato", "Kg", 60, false), 3, cutoff.AddDays(-1));
+        held.Hold(cutoff, cutoff.AddHours(12));
+        _orderRepository.GetByIdAsync(held.Id, Arg.Any<CancellationToken>()).Returns(held);
+        LastWeeksLockedOrder();
+        _buyerCreditLookup.GetAsync(_organization.Id, Arg.Any<CancellationToken>()).Returns(new BuyerCreditInfo(false, 200, 0, false));
+
+        var result = await _service.GetMyOrderAsync(held.Id, CancellationToken.None);
+
+        Assert.Equal(OrderStatus.OnHold, result.Status);
+        Assert.Equal(100, result.AmountToPay);
     }
 
     [Fact]
