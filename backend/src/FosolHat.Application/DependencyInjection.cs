@@ -103,6 +103,7 @@ public static class DependencyInjection
         // Support
         services.AddScoped<IComplaintService, ComplaintService>();
         services.AddScoped<IAdminComplaintService, AdminComplaintService>();
+        services.AddScoped<IComplaintReportService, ComplaintReportService>();
         // A helper class shared by the two complaint services, not a boundary: no interface needed.
         services.AddScoped<ComplaintPhotoReader>();
 

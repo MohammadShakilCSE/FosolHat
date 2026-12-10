@@ -82,7 +82,8 @@ src/
     ├── online-top-ups/   OnlineTopUpsPage (bKash/Nagad payments from the website, with status and provider ids)
     ├── payouts/          PayoutsPage (build a farmer payout batch per cycle, bKash CSV, mark paid, delete draft)
     ├── notifications/    NotificationsPage (the SMS outbox: filter by status and kind, send failed messages again)
-    └── complaints/       ComplaintsPage (Open / Credited / Rejected), ComplaintPhotoModal (private photo),
+    └── complaints/       ComplaintsPage (Open / Credited / Rejected, Source per complaint), ComplaintReportPage
+                          (per product, farmer and hub), ComplaintPhotoModal (private photo),
                           ResolveComplaintModal (credit the wallet or reject with a note)
 field/                    the hub agents' and drivers' pages at /field, made for a phone
 ├── FieldLayout.tsx       who is working, Log out; agents get Harvest / Packing / Loading / Farmers tabs

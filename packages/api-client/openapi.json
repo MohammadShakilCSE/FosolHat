@@ -111,6 +111,116 @@
         }
       }
     },
+    "/admin/complaints/report": {
+      "get": {
+        "tags": [
+          "AdminComplaints"
+        ],
+        "summary": "Complaints in a period per product, packing hub and farmer (traced through the week's harvest), to find quality\r\nproblems at the source. Rejected complaints only count in the totals.",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "description": "First day (Bangladesh date, e.g. 2026-11-12). Default: 29 days before to.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "description": "Last day, included. Default: today.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComplaintReportDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComplaintReportDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ComplaintReportDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`report.invalid_period`: the first day is after the last, or more than 366 days.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/complaints/{complaintId}/photo": {
       "get": {
         "tags": [
@@ -21674,6 +21784,264 @@
           "Other"
         ],
         "description": "What was wrong with the product."
+      },
+      "ComplaintReportDto": {
+        "required": [
+          "from",
+          "to",
+          "summary",
+          "products",
+          "hubs",
+          "farmers"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "First day (Bangladesh date), included.",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "description": "Last day (Bangladesh date), included.",
+            "format": "date"
+          },
+          "summary": {
+            "description": "Totals for the period.",
+            "$ref": "#/components/schemas/ComplaintReportSummaryDto"
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComplaintReportProductDto"
+            },
+            "description": "Per product, most complaints first."
+          },
+          "hubs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComplaintReportHubDto"
+            },
+            "description": "Per packing hub, most complaints first."
+          },
+          "farmers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComplaintReportFarmerDto"
+            },
+            "description": "Per farmer the complained products can have come from; farmers who were the only source first."
+          }
+        },
+        "description": "Complaints in a period, grouped to find quality problems at the source: per product, per hub and per farmer.\r\nRejected complaints only appear in ComplaintReportSummaryDto: they were judged unfounded, so they\r\ndon't count against a product, hub or farmer."
+      },
+      "ComplaintReportFarmerDto": {
+        "required": [
+          "farmerId",
+          "farmerName",
+          "village",
+          "farmerPhone",
+          "hubName",
+          "complaints",
+          "onlySource",
+          "products"
+        ],
+        "type": "object",
+        "properties": {
+          "farmerId": {
+            "type": "string",
+            "description": "The farmer.",
+            "format": "uuid"
+          },
+          "farmerName": {
+            "type": "string",
+            "description": "The farmer's name."
+          },
+          "village": {
+            "type": "string",
+            "description": "The farmer's village."
+          },
+          "farmerPhone": {
+            "type": "string",
+            "description": "The farmer's phone number."
+          },
+          "hubName": {
+            "type": "string",
+            "description": "The hub the farmer brought the produce to."
+          },
+          "complaints": {
+            "type": "integer",
+            "description": "Complaints the farmer may be the source of (one of several farmers, or the only one).",
+            "format": "int32"
+          },
+          "onlySource": {
+            "type": "integer",
+            "description": "Of those, complaints where the farmer was the only source of the product: certain.",
+            "format": "int32"
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The complained products (English names), alphabetical."
+          }
+        },
+        "description": "Open and credited complaints about products a farmer supplied that week, at that hub."
+      },
+      "ComplaintReportHubDto": {
+        "required": [
+          "hubId",
+          "hubName",
+          "complaints",
+          "creditedAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "hubId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The hub, or null for deliveries without a hub.",
+            "format": "uuid"
+          },
+          "hubName": {
+            "type": "string",
+            "description": "The hub's name (\"No hub\" when null)."
+          },
+          "complaints": {
+            "type": "integer",
+            "description": "How many complaints.",
+            "format": "int32"
+          },
+          "creditedAmount": {
+            "type": "number",
+            "description": "What was given back (BDT).",
+            "format": "double"
+          }
+        },
+        "description": "Open and credited complaints about deliveries packed at one hub."
+      },
+      "ComplaintReportProductDto": {
+        "required": [
+          "productId",
+          "productNameBn",
+          "productNameEn",
+          "unit",
+          "complaints",
+          "quantity",
+          "creditedAmount",
+          "badQuality",
+          "damaged",
+          "shortWeight",
+          "other"
+        ],
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "description": "The product.",
+            "format": "uuid"
+          },
+          "productNameBn": {
+            "type": "string",
+            "description": "Name in Bangla."
+          },
+          "productNameEn": {
+            "type": "string",
+            "description": "Name in English."
+          },
+          "unit": {
+            "type": "string",
+            "description": "\"Kg\", \"Piece\" or \"Dozen\"."
+          },
+          "complaints": {
+            "type": "integer",
+            "description": "How many complaints.",
+            "format": "int32"
+          },
+          "quantity": {
+            "type": "number",
+            "description": "How much of it the buyers complained about.",
+            "format": "double"
+          },
+          "creditedAmount": {
+            "type": "number",
+            "description": "What was given back for it (BDT).",
+            "format": "double"
+          },
+          "badQuality": {
+            "type": "integer",
+            "description": "Complaints with reason BadQuality.",
+            "format": "int32"
+          },
+          "damaged": {
+            "type": "integer",
+            "description": "Complaints with reason Damaged.",
+            "format": "int32"
+          },
+          "shortWeight": {
+            "type": "integer",
+            "description": "Complaints with reason ShortWeight.",
+            "format": "int32"
+          },
+          "other": {
+            "type": "integer",
+            "description": "Complaints with reason Other.",
+            "format": "int32"
+          }
+        },
+        "description": "Open and credited complaints about one product."
+      },
+      "ComplaintReportSummaryDto": {
+        "required": [
+          "total",
+          "open",
+          "credited",
+          "rejected",
+          "claimedAmount",
+          "creditedAmount",
+          "withoutKnownFarmer"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "description": "Every complaint reported in the period.",
+            "format": "int32"
+          },
+          "open": {
+            "type": "integer",
+            "description": "Not handled yet.",
+            "format": "int32"
+          },
+          "credited": {
+            "type": "integer",
+            "description": "Money given back.",
+            "format": "int32"
+          },
+          "rejected": {
+            "type": "integer",
+            "description": "Judged unfounded.",
+            "format": "int32"
+          },
+          "claimedAmount": {
+            "type": "number",
+            "description": "What the buyers claimed (BDT), all complaints.",
+            "format": "double"
+          },
+          "creditedAmount": {
+            "type": "number",
+            "description": "What was given back (BDT).",
+            "format": "double"
+          },
+          "withoutKnownFarmer": {
+            "type": "integer",
+            "description": "Counted complaints (open or credited) whose product can't be traced to a farmer.",
+            "format": "int32"
+          }
+        },
+        "description": "Totals of a complaint report."
       },
       "ComplaintStatus": {
         "enum": [

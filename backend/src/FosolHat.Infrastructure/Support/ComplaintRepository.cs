@@ -28,6 +28,14 @@ public class ComplaintRepository : IComplaintRepository
             .ToListAsync(cancellationToken);
     }
 
+    public Task<List<Complaint>> ListCreatedBetweenAsync(DateTimeOffset from, DateTimeOffset toExclusive, CancellationToken cancellationToken)
+    {
+        return _db.Complaints
+            .AsNoTracking()
+            .Where(c => c.CreatedAt >= from && c.CreatedAt < toExclusive)
+            .ToListAsync(cancellationToken);
+    }
+
     public Task<List<Complaint>> ListAsync(ComplaintStatus? status, CancellationToken cancellationToken)
     {
         var query = _db.Complaints.AsNoTracking();

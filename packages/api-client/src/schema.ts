@@ -100,6 +100,85 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/complaints/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Complaints in a period per product, packing hub and farmer (traced through the week's harvest), to find quality
+         *     problems at the source. Rejected complaints only count in the totals.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description First day (Bangladesh date, e.g. 2026-11-12). Default: 29 days before to. */
+                    from?: string;
+                    /** @description Last day, included. Default: today. */
+                    to?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ComplaintReportDto"];
+                        "application/json": components["schemas"]["ComplaintReportDto"];
+                        "text/json": components["schemas"]["ComplaintReportDto"];
+                    };
+                };
+                /** @description `report.invalid_period`: the first day is after the last, or more than 366 days. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/complaints/{complaintId}/photo": {
         parameters: {
             query?: never;
@@ -14491,6 +14570,166 @@ export interface components {
          * @enum {unknown}
          */
         ComplaintReason: "BadQuality" | "Damaged" | "ShortWeight" | "Other";
+        /**
+         * @description Complaints in a period, grouped to find quality problems at the source: per product, per hub and per farmer.
+         *     Rejected complaints only appear in ComplaintReportSummaryDto: they were judged unfounded, so they
+         *     don't count against a product, hub or farmer.
+         */
+        ComplaintReportDto: {
+            /**
+             * Format: date
+             * @description First day (Bangladesh date), included.
+             */
+            from: string;
+            /**
+             * Format: date
+             * @description Last day (Bangladesh date), included.
+             */
+            to: string;
+            /** @description Totals for the period. */
+            summary: components["schemas"]["ComplaintReportSummaryDto"];
+            /** @description Per product, most complaints first. */
+            products: components["schemas"]["ComplaintReportProductDto"][];
+            /** @description Per packing hub, most complaints first. */
+            hubs: components["schemas"]["ComplaintReportHubDto"][];
+            /** @description Per farmer the complained products can have come from; farmers who were the only source first. */
+            farmers: components["schemas"]["ComplaintReportFarmerDto"][];
+        };
+        /** @description Open and credited complaints about products a farmer supplied that week, at that hub. */
+        ComplaintReportFarmerDto: {
+            /**
+             * Format: uuid
+             * @description The farmer.
+             */
+            farmerId: string;
+            /** @description The farmer's name. */
+            farmerName: string;
+            /** @description The farmer's village. */
+            village: string;
+            /** @description The farmer's phone number. */
+            farmerPhone: string;
+            /** @description The hub the farmer brought the produce to. */
+            hubName: string;
+            /**
+             * Format: int32
+             * @description Complaints the farmer may be the source of (one of several farmers, or the only one).
+             */
+            complaints: number;
+            /**
+             * Format: int32
+             * @description Of those, complaints where the farmer was the only source of the product: certain.
+             */
+            onlySource: number;
+            /** @description The complained products (English names), alphabetical. */
+            products: string[];
+        };
+        /** @description Open and credited complaints about deliveries packed at one hub. */
+        ComplaintReportHubDto: {
+            /**
+             * Format: uuid
+             * @description The hub, or null for deliveries without a hub.
+             */
+            hubId: null | string;
+            /** @description The hub's name ("No hub" when null). */
+            hubName: string;
+            /**
+             * Format: int32
+             * @description How many complaints.
+             */
+            complaints: number;
+            /**
+             * Format: double
+             * @description What was given back (BDT).
+             */
+            creditedAmount: number;
+        };
+        /** @description Open and credited complaints about one product. */
+        ComplaintReportProductDto: {
+            /**
+             * Format: uuid
+             * @description The product.
+             */
+            productId: string;
+            /** @description Name in Bangla. */
+            productNameBn: string;
+            /** @description Name in English. */
+            productNameEn: string;
+            /** @description "Kg", "Piece" or "Dozen". */
+            unit: string;
+            /**
+             * Format: int32
+             * @description How many complaints.
+             */
+            complaints: number;
+            /**
+             * Format: double
+             * @description How much of it the buyers complained about.
+             */
+            quantity: number;
+            /**
+             * Format: double
+             * @description What was given back for it (BDT).
+             */
+            creditedAmount: number;
+            /**
+             * Format: int32
+             * @description Complaints with reason BadQuality.
+             */
+            badQuality: number;
+            /**
+             * Format: int32
+             * @description Complaints with reason Damaged.
+             */
+            damaged: number;
+            /**
+             * Format: int32
+             * @description Complaints with reason ShortWeight.
+             */
+            shortWeight: number;
+            /**
+             * Format: int32
+             * @description Complaints with reason Other.
+             */
+            other: number;
+        };
+        /** @description Totals of a complaint report. */
+        ComplaintReportSummaryDto: {
+            /**
+             * Format: int32
+             * @description Every complaint reported in the period.
+             */
+            total: number;
+            /**
+             * Format: int32
+             * @description Not handled yet.
+             */
+            open: number;
+            /**
+             * Format: int32
+             * @description Money given back.
+             */
+            credited: number;
+            /**
+             * Format: int32
+             * @description Judged unfounded.
+             */
+            rejected: number;
+            /**
+             * Format: double
+             * @description What the buyers claimed (BDT), all complaints.
+             */
+            claimedAmount: number;
+            /**
+             * Format: double
+             * @description What was given back (BDT).
+             */
+            creditedAmount: number;
+            /**
+             * Format: int32
+             * @description Counted complaints (open or credited) whose product can't be traced to a farmer.
+             */
+            withoutKnownFarmer: number;
+        };
         /**
          * @description Open until ops decide: credited (money back to the wallet) or rejected.
          * @enum {unknown}

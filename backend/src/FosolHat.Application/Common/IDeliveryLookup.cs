@@ -30,6 +30,9 @@ public interface IDeliveryLookup
     /// <summary>A cycle's delivered deliveries with their products (Money: the cycle report).</summary>
     Task<List<DeliveredOrderDetailsInfo>> ListDeliveredForCycleAsync(Guid cycleId, CancellationToken cancellationToken);
 
+    /// <summary>Which week and hub these deliveries belong to (Support: complaint reports). Unknown ids are left out.</summary>
+    Task<List<DeliveryPlaceInfo>> ListPlacesAsync(IReadOnlyCollection<Guid> deliveryIds, CancellationToken cancellationToken);
+
     /// <summary>The deliveries of these orders (orders without a delivery yet are left out).</summary>
     Task<List<OrderDeliveryInfo>> ListForOrdersAsync(IReadOnlyCollection<Guid> orderIds, CancellationToken cancellationToken);
 
@@ -59,6 +62,12 @@ public record DeliveryProgressInfo(
     Guid? DriverUserId,
     DateTimeOffset? DeliveredAt,
     decimal? DeliveredTotal);
+
+/// <summary>Which week a delivery belongs to and which hub packed it.</summary>
+/// <param name="DeliveryId">Delivery id.</param>
+/// <param name="CycleId">The cycle (week).</param>
+/// <param name="HubId">The hub that packed it, or null if none was chosen.</param>
+public record DeliveryPlaceInfo(Guid DeliveryId, Guid CycleId, Guid? HubId);
 
 /// <summary>A delivery on a truck on its way to Dhaka, as other business areas see it.</summary>
 /// <param name="DeliveryId">Delivery id.</param>
