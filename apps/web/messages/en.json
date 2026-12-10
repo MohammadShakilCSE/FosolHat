@@ -213,6 +213,12 @@
     },
     "delivery_line": {
       "not_found": "This product is not in the delivery. Reload the page."
+    },
+    "top_up": {
+      "provider_off": "This payment method isn't available right now. Please choose another one.",
+      "provider_unavailable": "The payment service isn't answering right now. Please try again in a few minutes.",
+      "invalid_amount": "Enter an amount from ৳10 to ৳50,000.",
+      "not_found": "We couldn't find this payment."
     }
   },
   "NotFound": {
@@ -341,6 +347,34 @@
       "FarmerPayout": "Farmer payout",
       "Adjustment": "Correction",
       "ComplaintCredit": "Complaint credit"
+    },
+    "howToPayOnline": "Pay now with bKash or Nagad below, or pay cash to the driver.",
+    "addMoney": {
+      "title": "Add money",
+      "hint": "Pay into your wallet with bKash or Nagad. It shows here as soon as you've paid.",
+      "amount": "Amount",
+      "limits": "Enter an amount from ৳{min} to ৳{max}.",
+      "payWith": {
+        "Bkash": "Pay with bKash",
+        "Nagad": "Pay with Nagad"
+      },
+      "opening": "Opening the payment page…"
+    },
+    "topUp": {
+      "paidTitle": "{amount} added to your wallet",
+      "paidText": "Paid with {provider}. Transaction ID: {transactionId}.",
+      "cancelledTitle": "Payment cancelled",
+      "cancelledText": "No money was taken. You can try again from your wallet.",
+      "failedTitle": "The payment didn't go through",
+      "failedText": "{provider} didn't complete the payment. If money left your account, it is returned by {provider}; you can also call us.",
+      "checkingTitle": "We're checking your payment",
+      "checkingText": "This can take a few minutes. If you paid, the money will show in your wallet soon; you don't need to pay again.",
+      "notFound": "We couldn't find this payment. Open your wallet to see your balance.",
+      "backToWallet": "Back to my wallet",
+      "provider": {
+        "Bkash": "bKash",
+        "Nagad": "Nagad"
+      }
     }
   },
   "Complaints": {

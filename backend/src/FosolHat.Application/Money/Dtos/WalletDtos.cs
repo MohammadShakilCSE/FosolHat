@@ -27,7 +27,7 @@ public record WalletSummaryDto(Guid OrganizationId, string? OrganizationName, st
 
 /// <summary>Money a buyer paid into their wallet, recorded by ops.</summary>
 /// <param name="Amount">BDT, more than 0, at most 2 decimals.</param>
-/// <param name="Method">Cash, Bkash or BankTransfer.</param>
+/// <param name="Method">Cash, Bkash, Nagad or BankTransfer.</param>
 /// <param name="Reference">Optional, e.g. the bKash transaction id.</param>
 public record TopUpRequest(
     [Range(0.01, 10_000_000)] decimal Amount,

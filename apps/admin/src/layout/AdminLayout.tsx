@@ -3,6 +3,7 @@ import {
   BankOutlined,
   CalendarOutlined,
   CarOutlined,
+  CreditCardOutlined,
   CarryOutOutlined,
   CustomerServiceOutlined,
   DollarOutlined,
@@ -54,6 +55,7 @@ export function AdminLayout() {
     ] },
     { type: "group", label: "Money", children: [
       { key: "/admin/wallets", icon: <WalletOutlined />, label: "Wallets" },
+      { key: "/admin/online-top-ups", icon: <CreditCardOutlined />, label: "Online payments" },
       { key: "/admin/payouts", icon: <DollarOutlined />, label: "Farmer payouts" },
     ] },
     { type: "group", label: "Notifications", children: [

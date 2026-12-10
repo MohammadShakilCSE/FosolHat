@@ -9,7 +9,8 @@ namespace FosolHat.Api.Controllers.Money;
 
 /// <summary>
 /// The buyer's wallet: the organization's balance and its movements. Every delivered order is charged to it;
-/// buyers pay in by cash, bKash or bank transfer, which the Fosol Hat team records.
+/// buyers pay in online with bKash or Nagad (WalletTopUpsController), or by cash, bKash, Nagad or bank transfer,
+/// which the Fosol Hat team records.
 /// </summary>
 [ApiController]
 [Route("wallet")]

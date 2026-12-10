@@ -2,7 +2,7 @@ import { App, Form, Input, InputNumber, Modal, Segmented, Select, Typography } f
 import { api, queryClient } from "../../api";
 import { getErrorMessage } from "../../common/errors";
 
-type TopUpMethod = "Cash" | "Bkash" | "BankTransfer";
+type TopUpMethod = "Cash" | "Bkash" | "Nagad" | "BankTransfer";
 
 interface TopUpFormValues {
   organizationId: string;
@@ -85,12 +85,13 @@ export function TopUpModal({ organizationId, organizationName, onClose }: Props)
           <Segmented<TopUpMethod>
             options={[
               { value: "Bkash", label: "bKash" },
+              { value: "Nagad", label: "Nagad" },
               { value: "Cash", label: "Cash" },
               { value: "BankTransfer", label: "Bank transfer" },
             ]}
           />
         </Form.Item>
-        <Form.Item name="reference" label="Reference" extra="Optional, e.g. the bKash transaction id.">
+        <Form.Item name="reference" label="Reference" extra="Optional, e.g. the bKash or Nagad transaction id.">
           <Input maxLength={100} />
         </Form.Item>
       </Form>

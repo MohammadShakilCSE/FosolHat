@@ -7,6 +7,7 @@ import { ACCESS_TOKEN_COOKIE } from "@/auth/cookies";
 import { Link, redirect } from "@/i18n/navigation";
 import { apiClient, bearer } from "@/lib/api";
 import { takaFormat } from "@/lib/money";
+import { AddMoneyForm } from "./AddMoneyForm";
 
 /** The buyer's wallet: what they paid us, what their deliveries cost, and the balance. */
 export default async function WalletPage({ params }: PageProps<"/[locale]/wallet">) {
@@ -66,6 +67,10 @@ async function MyWallet({ locale }: { locale: string }) {
 
   const owes = wallet.balance < 0;
 
+  // Which online payment methods are switched on (none: the "Add money" box is hidden).
+  const { data: topUpOptions } = await apiClient.GET("/wallet/top-ups/options", { headers: bearer(accessToken) });
+  const canPayOnline = topUpOptions !== undefined && topUpOptions.providers.length > 0;
+
   return (
     <div className="mt-8 space-y-6">
       <section className="rounded-lg border border-border bg-surface p-6 shadow-sm">
@@ -73,8 +78,19 @@ async function MyWallet({ locale }: { locale: string }) {
         <p className={`mt-1 text-4xl font-bold ${owes ? "text-danger" : "text-primary-dark"}`}>
           {format.number(Math.abs(wallet.balance), takaFormat(Math.abs(wallet.balance)))}
         </p>
-        <p className="mt-3 text-text-secondary">{owes ? t("howToPay") : t("balanceHint")}</p>
+        <p className="mt-3 text-text-secondary">
+          {owes ? (canPayOnline ? t("howToPayOnline") : t("howToPay")) : t("balanceHint")}
+        </p>
       </section>
+
+      {canPayOnline && (
+        <AddMoneyForm
+          providers={topUpOptions.providers}
+          minAmount={topUpOptions.minAmount}
+          maxAmount={topUpOptions.maxAmount}
+          amountOwed={owes ? -wallet.balance : 0}
+        />
+      )}
 
       <section className="rounded-lg border border-border bg-surface p-6 shadow-sm">
         <h2 className="text-lg font-bold">{t("history")}</h2>
