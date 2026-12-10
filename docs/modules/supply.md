@@ -203,7 +203,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Common/IUserLookup.cs` | How Supply reads users (implemented by Identity) |
 | `FosolHat.Application/Common/ICatalogLookup.cs`, `ICycleLookup.cs` | How Supply reads farmer prices and cycles |
 | `FosolHat.Application/Common/IHubLookup.cs`, `FosolHat.Infrastructure/Supply/HubLookup.cs` | How other areas read hubs: Fulfillment chooses packing hubs and finds the agent's hub |
-| `FosolHat.Application/Common/IFarmerEarningsLookup.cs`, `FosolHat.Infrastructure/Supply/FarmerEarningsLookup.cs` | How Money reads what each farmer earned in a cycle, to build payout batches |
+| `FosolHat.Application/Common/IFarmerEarningsLookup.cs`, `FosolHat.Infrastructure/Supply/FarmerEarningsLookup.cs` | How Money reads what each farmer earned in a cycle, to build payout batches, and what was bought per product (`ListPurchasesByProductAsync`) for the cycle report |
 | `FosolHat.Application/Common/IAllocationLookup.cs`, `FosolHat.Infrastructure/Supply/AllocationLookup.cs` | How Notifications reads each farmer's allocations, for the weekly SMS ("SMS farmers" on the Allocations page) |
 | `FosolHat.Infrastructure/Supply/SupplyDbContext.cs` | EF Core context for schema `supply`; also the unit of work |
 | `FosolHat.Infrastructure/Supply/HubRepository.cs`, `FarmerRepository.cs`, `AllocationRepository.cs`, `*Configuration.cs` | Queries and tables |

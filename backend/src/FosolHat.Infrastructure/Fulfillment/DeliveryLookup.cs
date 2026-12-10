@@ -74,6 +74,17 @@ public class DeliveryLookup : IDeliveryLookup
         return deliveries.Select(ToDetails).ToList();
     }
 
+    public async Task<List<DeliveredOrderDetailsInfo>> ListDeliveredForCycleAsync(Guid cycleId, CancellationToken cancellationToken)
+    {
+        var deliveries = await _db.Deliveries
+            .AsNoTracking()
+            .Include(d => d.Lines)
+            .Where(d => d.CycleId == cycleId && d.Status == DeliveryStatus.Delivered)
+            .ToListAsync(cancellationToken);
+
+        return deliveries.Select(ToDetails).ToList();
+    }
+
     public async Task<DeliveredOrderDetailsInfo?> GetDeliveredAsync(Guid deliveryId, CancellationToken cancellationToken)
     {
         var delivery = await _db.Deliveries

@@ -6825,6 +6825,83 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/reports/cycles/{cycleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One cycle's sales (what buyers accepted at the door), farmer purchases (what farmers earned for the weighed
+         *     harvest) and gross margin, in total and per product, with what was ordered and whether farmers have been paid.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    /** @description The cycle. */
+                    cycleId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CycleReportDto"];
+                        "application/json": components["schemas"]["CycleReportDto"];
+                        "text/json": components["schemas"]["CycleReportDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `cycle.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/wallets": {
         parameters: {
             query?: never;
@@ -14154,6 +14231,113 @@ export interface components {
              * @description Cycles locked because their cut-off passed.
              */
             cyclesLocked: number;
+        };
+        /** @description One cycle (week) in money: what buyers ordered and were sold, what was bought from farmers, and the difference. */
+        CycleReportDto: {
+            /**
+             * Format: uuid
+             * @description The cycle.
+             */
+            cycleId: string;
+            /** @description "Main · opened 7 Dec 2026"-style name: the schedule's name. */
+            cycleName: string;
+            /**
+             * Format: date
+             * @description The day the cycle opened (Bangladesh date).
+             */
+            openDate: string;
+            /** @description The totals. */
+            summary: components["schemas"]["CycleReportSummaryDto"];
+            /** @description One row per product that was ordered, delivered or bought, largest sales first. */
+            products: components["schemas"]["CycleReportProductDto"][];
+        };
+        /** @description One product in a cycle. */
+        CycleReportProductDto: {
+            /**
+             * Format: uuid
+             * @description The product.
+             */
+            productId: string;
+            /** @description Name in English. */
+            nameEn: string;
+            /** @description Name in Bangla. */
+            nameBn: string;
+            /** @description "Kg", "Piece" or "Dozen". */
+            unit: string;
+            /**
+             * Format: double
+             * @description Ordered by buyers (draft, on hold and locked orders).
+             */
+            orderedQuantity: number;
+            /**
+             * Format: double
+             * @description Accepted by buyers at the door.
+             */
+            deliveredQuantity: number;
+            /**
+             * Format: double
+             * @description What buyers pay for it (BDT).
+             */
+            sales: number;
+            /**
+             * Format: double
+             * @description Weighed as grade A or B (what farmers are paid for).
+             */
+            boughtQuantity: number;
+            /**
+             * Format: double
+             * @description Weighed and rejected.
+             */
+            rejectedQuantity: number;
+            /**
+             * Format: double
+             * @description What farmers earned for it (BDT).
+             */
+            farmerPurchases: number;
+            /**
+             * Format: double
+             * @description Sales − farmer purchases (BDT).
+             */
+            grossMargin: number;
+        };
+        /** @description A cycle's totals (BDT). */
+        CycleReportSummaryDto: {
+            /**
+             * Format: int32
+             * @description Deliveries handed over to buyers.
+             */
+            deliveriesDelivered: number;
+            /**
+             * Format: double
+             * @description What buyers pay for what they accepted at the door (the delivered totals).
+             */
+            sales: number;
+            /**
+             * Format: double
+             * @description The part of Sales already charged to the wallets (in the ledger's Sales account).
+             */
+            salesCharged: number;
+            /**
+             * Format: double
+             * @description What farmers earned for the weighed harvest (grade A with premium, grade B).
+             */
+            farmerPurchases: number;
+            payoutStatus: null | components["schemas"]["PayoutBatchStatus"];
+            /**
+             * Format: double
+             * @description What has been paid out to farmers for this cycle (0 until the batch is marked paid).
+             */
+            farmerPayoutsPaid: number;
+            /**
+             * Format: double
+             * @description Sales − farmer purchases. Delivery, packing and other costs are not included.
+             */
+            grossMargin: number;
+            /**
+             * Format: double
+             * @description Gross margin as a percentage of sales, or null when there are no sales.
+             */
+            grossMarginPercent: null | number;
         };
         /** @description A cycle schedule. Days and times are Bangladesh time. */
         CycleScheduleDto: {

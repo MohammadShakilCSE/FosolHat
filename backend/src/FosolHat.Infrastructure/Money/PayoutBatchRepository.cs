@@ -32,6 +32,14 @@ public class PayoutBatchRepository : IPayoutBatchRepository
         return await _db.PayoutBatches.AnyAsync(b => b.CycleId == cycleId, cancellationToken);
     }
 
+    public async Task<PayoutBatch?> FindForCycleAsync(Guid cycleId, CancellationToken cancellationToken)
+    {
+        return await _db.PayoutBatches
+            .AsNoTracking()
+            .Include(b => b.Payouts)
+            .FirstOrDefaultAsync(b => b.CycleId == cycleId, cancellationToken);
+    }
+
     public void Add(PayoutBatch batch)
     {
         _db.PayoutBatches.Add(batch);

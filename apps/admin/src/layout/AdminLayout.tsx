@@ -1,6 +1,7 @@
 import {
   AppstoreOutlined,
   BankOutlined,
+  BarChartOutlined,
   CalendarOutlined,
   CarOutlined,
   TruckOutlined,
@@ -64,6 +65,7 @@ export function AdminLayout() {
       { key: "/admin/online-top-ups", icon: <CreditCardOutlined />, label: "Online payments" },
       { key: "/admin/invoices", icon: <FileTextOutlined />, label: "Invoices" },
       { key: "/admin/aged-debt", icon: <FieldTimeOutlined />, label: "Aged debt" },
+      { key: "/admin/reports", icon: <BarChartOutlined />, label: "Reports" },
       { key: "/admin/payouts", icon: <DollarOutlined />, label: "Farmer payouts" },
     ] },
     { type: "group", label: "Notifications", children: [

@@ -85,6 +85,7 @@ public static class DependencyInjection
         services.AddScoped<IInvoiceService, InvoiceService>();
         services.AddScoped<IAdminInvoiceService, AdminInvoiceService>();
         services.AddScoped<IAgedDebtService, AgedDebtService>();
+        services.AddScoped<ICycleReportService, CycleReportService>();
         services.AddScoped<IInvoiceJobService, InvoiceJobService>();
         // Shared by the buyer's return page and the job: asks bKash/Nagad what happened and books the money.
         services.AddScoped<OnlineTopUpChecker>();

@@ -1,4 +1,5 @@
 using FosolHat.Application.Common;
+using FosolHat.Domain.Supply;
 using Microsoft.EntityFrameworkCore;
 
 namespace FosolHat.Infrastructure.Supply;
@@ -35,5 +36,32 @@ public class FarmerEarningsLookup : IFarmerEarningsLookup
         }
 
         return result.OrderBy(f => f.HubName).ThenBy(f => f.Name).ToList();
+    }
+
+    public async Task<List<ProductPurchaseInfo>> ListPurchasesByProductAsync(Guid cycleId, CancellationToken cancellationToken)
+    {
+        // As above: the amounts and the quantities that count (corrections) are computed in C#.
+        var allocations = await _db.Allocations
+            .AsNoTracking()
+            .Include(a => a.HarvestLogs)
+            .Where(a => a.CycleId == cycleId && a.HarvestLogs.Any())
+            .ToListAsync(cancellationToken);
+
+        var result = new List<ProductPurchaseInfo>();
+        foreach (var product in allocations.GroupBy(a => a.ProductId))
+        {
+            var first = product.First();
+            result.Add(new ProductPurchaseInfo(
+                product.Key,
+                first.ProductNameBn,
+                first.ProductNameEn,
+                first.Unit,
+                product.Sum(a => a.HarvestedQuantity(HarvestGrade.A)),
+                product.Sum(a => a.HarvestedQuantity(HarvestGrade.B)),
+                product.Sum(a => a.HarvestedQuantity(HarvestGrade.Reject)),
+                product.Sum(a => a.FarmerAmount)));
+        }
+
+        return result;
     }
 }
