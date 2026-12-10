@@ -27,6 +27,16 @@ public interface INotificationJobService
     /// </summary>
     Task<int> QueueInvoiceMessagesAsync(CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Queues the order messages to buyers: a reminder before the cut-off for draft orders (how many hours before is
+    /// the runtime setting notifications.cutoff_reminder_hours; 0 = none), "order confirmed" when an order is locked,
+    /// and "cancelled within the hour" for held orders. Each order gets each message once. Returns how many were queued.
+    /// </summary>
+    Task<int> QueueOrderMessagesAsync(CancellationToken cancellationToken);
+
+    /// <summary>Queues "payment received" with the new balance when money is paid into a wallet. Returns how many were queued.</summary>
+    Task<int> QueuePaymentMessagesAsync(CancellationToken cancellationToken);
+
     /// <summary>Sends the pending messages that are due; failures are retried later. Returns how many were sent.</summary>
     Task<int> SendDueMessagesAsync(CancellationToken cancellationToken);
 }

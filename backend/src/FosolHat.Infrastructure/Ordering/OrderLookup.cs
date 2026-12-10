@@ -50,6 +50,59 @@ public class OrderLookup : IOrderLookup
             .Where(o => o.Status == OrderStatus.OnHold && o.HeldAt >= since)
             .ToListAsync(cancellationToken);
 
+        return await ToHeldOrderInfosAsync(orders, cancellationToken);
+    }
+
+    public async Task<List<HeldOrderInfo>> ListHeldEndingBeforeAsync(DateTimeOffset endsBefore, CancellationToken cancellationToken)
+    {
+        var orders = await _db.Orders
+            .AsNoTracking()
+            .Include(o => o.Lines)
+            .Where(o => o.Status == OrderStatus.OnHold && o.HoldUntil <= endsBefore)
+            .ToListAsync(cancellationToken);
+
+        return await ToHeldOrderInfosAsync(orders, cancellationToken);
+    }
+
+    public async Task<List<ConfirmedOrderInfo>> ListLockedSinceAsync(DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        var orders = await _db.Orders
+            .AsNoTracking()
+            .Include(o => o.Lines)
+            .Where(o => o.Status == OrderStatus.Locked && o.LockedAt >= since)
+            .ToListAsync(cancellationToken);
+
+        return orders.Select(o => new ConfirmedOrderInfo(o.Id, o.OrganizationId, o.Total)).ToList();
+    }
+
+    public async Task<List<ClosingOrderInfo>> ListDraftsClosingAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken)
+    {
+        var orders = await _db.Orders
+            .AsNoTracking()
+            .Include(o => o.Lines)
+            .Where(o => o.Status == OrderStatus.Draft && o.CutoffAt > from && o.CutoffAt <= to && o.Lines.Count > 0)
+            .ToListAsync(cancellationToken);
+
+        var result = new List<ClosingOrderInfo>();
+        foreach (var order in orders)
+        {
+            // Prepaid buyers are told what to add now, so the order isn't put on hold at the cut-off.
+            decimal missing = 0;
+            var credit = await _buyerCreditLookup.GetAsync(order.OrganizationId, cancellationToken);
+            if (!credit.IsOnCredit)
+            {
+                missing = await _undeliveredOrders.GetAmountMissingAsync(
+                    order.OrganizationId, order.Id, order.Total, credit.Balance, cancellationToken);
+            }
+
+            result.Add(new ClosingOrderInfo(order.Id, order.OrganizationId, order.Total, order.CutoffAt, missing));
+        }
+
+        return result;
+    }
+
+    private async Task<List<HeldOrderInfo>> ToHeldOrderInfosAsync(List<Order> orders, CancellationToken cancellationToken)
+    {
         var result = new List<HeldOrderInfo>();
         foreach (var order in orders)
         {

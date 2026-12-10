@@ -8,6 +8,7 @@
 - **Buyers** also get an SMS when ops credit or reject their complaint ([Support](support.md)).
 - **Prepaid buyers** get an SMS when their order is put on hold at the cut-off: how much to add to the wallet, and by when ([Ordering](ordering.md)).
 - **Buyers on credit** get an SMS when their weekly invoice is issued (amount and last day to pay), and once when it is overdue ([Money](money.md)).
+- **Buyers** get an order **reminder** a few hours before the cut-off (prepaid buyers short of money are told what to add), an **order confirmed** SMS when the order is locked, a **payment received** SMS with the new balance, and a last call an hour before a held order is cancelled ([Ordering](ordering.md), [Money](money.md)).
 - **Farmers** get an SMS with what to bring to the hub this week. Ops send it from the Allocations page ("SMS farmers").
 
 Messages are not sent straight away. They go into an **outbox** table, and a background job sends them every minute. This way a slow or broken SMS gateway never blocks a delivery or an admin page, and a failed send is **retried** later.
@@ -46,7 +47,7 @@ Login codes (OTP) don't go through the outbox. They are sent immediately by Iden
 
 | Field | Meaning |
 |---|---|
-| `Template` | `DeliveryOnTheWay`, `DeliveryCompleted`, `FarmerAllocation`, `ComplaintResolved`, `OrderOnHold`, `InvoiceIssued`, `InvoiceOverdue` |
+| `Template` | `DeliveryOnTheWay`, `DeliveryCompleted`, `FarmerAllocation`, `ComplaintResolved`, `OrderOnHold`, `InvoiceIssued`, `InvoiceOverdue`, `CutoffReminder`, `OrderConfirmed`, `PaymentReceived`, `HoldEnding` |
 | `RecipientPhone` | The number it goes to, e.g. "+8801712345678" |
 | `Text` | The message, at most 500 characters |
 | `DedupeKey` | Unique per message, so the same message is never queued twice (see below) |
@@ -75,6 +76,10 @@ All texts are in **Bangla**: farmers and most buyers read Bangla, and one short 
 | `OrderOnHold` | ফসল হাট: আপনার অর্ডার অপেক্ষায় আছে। 11/12 10:00-এর মধ্যে ওয়ালেটে ৳300 যোগ করুন, নইলে বাতিল হবে। (date and time in Bangladesh time) |
 | `InvoiceIssued` | ফসল হাট: আপনার সাপ্তাহিক ইনভয়েস ৳2350। 17/12-এর মধ্যে পরিশোধ করুন। |
 | `InvoiceOverdue` | ফসল হাট: ৳2350-এর ইনভয়েসের সময় পার হয়েছে। অর্ডারে কিছু যোগ করার আগে পরিশোধ করুন। |
+| `CutoffReminder` | ফসল হাট: আপনার অর্ডার ৳930, 10/12 22:00-এ চূড়ান্ত হবে। (prepaid and short: + ওয়ালেটে ৳300 যোগ করুন, নইলে অর্ডার আটকে যাবে।) |
+| `OrderConfirmed` | ফসল হাট: আপনার অর্ডার চূড়ান্ত হয়েছে। মোট ৳930। ধন্যবাদ! |
+| `PaymentReceived` | ফসল হাট: ৳500 পেয়েছি, ধন্যবাদ। ওয়ালেটে এখন ৳1200। (still owed: এখনো বাকি ৳300।) |
+| `HoldEnding` | ফসল হাট: আপনার অর্ডার 10/12 22:00-এ বাতিল হবে। এখনই ওয়ালেটে ৳160 যোগ করুন। |
 
 ### The job (`NotificationJobService`, run by `NotificationJobsBackgroundService` every minute)
 
@@ -94,7 +99,13 @@ All texts are in **Bangla**: farmers and most buyers read Bangla, and one short 
 4. **Queue invoice messages.**
    - Reads invoices issued in the last 12 hours that are still open with money due, and open invoices that became overdue in the last 7 days, through `IInvoiceLookup` (Money).
    - `InvoiceIssued` (key `invoice-issued:{invoiceId}`) and `InvoiceOverdue` (key `invoice-overdue:{invoiceId}`), to the organization's contact phone.
-5. **Send due messages.**
+5. **Queue order messages** (`QueueOrderMessagesAsync`, read through `IOrderLookup` from Ordering):
+   - **Cut-off reminder** for draft orders with products whose cut-off is within `notifications.cutoff_reminder_hours` (default 3; 0 = off). For a prepaid buyer it adds what is missing from the wallet (the same sum as the prepaid hold), so the order isn't held. Key `cutoff-reminder:{orderId}`.
+   - **Order confirmed** for orders locked in the last 12 hours, also after release from a hold. Key `order-confirmed:{orderId}`.
+   - **Hold ending** for held orders cancelled within the next hour, if money is still missing. Key `hold-ending:{orderId}`. (With a 1-hour hold the buyer gets "on hold" and "hold ending" together.)
+6. **Queue payment messages:** every top-up (online or recorded by ops) of the last 12 hours, with the balance now, read through `IWalletLookup` from Money. Key `payment-received:{journalId}`.
+   - Steps 5 and 6 share `QueueOnceAsync`: skip keys already in the outbox, look up each organization's contact phone, save once.
+7. **Send due messages.**
    - Sends up to 50 `Pending` messages whose `NextAttemptAt` has passed, through `ISmsSender`.
    - It saves after **every** message, so if the app stops halfway, messages already sent are not sent twice.
 
@@ -151,7 +162,8 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Common/IDeliveryLookup.cs`, `FosolHat.Infrastructure/Fulfillment/DeliveryLookup.cs` | How Notifications reads picked-up deliveries (implemented by Fulfillment) |
 | `FosolHat.Application/Common/IAllocationLookup.cs`, `FosolHat.Infrastructure/Supply/AllocationLookup.cs` | How Notifications reads farmers' allocations (implemented by Supply) |
 | `FosolHat.Application/Common/IComplaintLookup.cs` | How Notifications reads resolved complaints (implemented by Support) |
-| `FosolHat.Application/Common/IOrderLookup.cs`, `IInvoiceLookup.cs` | How Notifications reads held orders (Ordering) and invoices (Money) |
+| `FosolHat.Application/Common/IOrderLookup.cs`, `IInvoiceLookup.cs`, `IWalletLookup.cs` | How Notifications reads orders (Ordering), invoices and payments (Money) |
+| `FosolHat.Application/Notifications/NotificationsRuntimeSettings.cs` | `notifications.cutoff_reminder_hours` |
 | `FosolHat.Infrastructure/Notifications/NotificationsDbContext.cs` | EF Core context for schema `notifications`; also the unit of work |
 | `FosolHat.Infrastructure/Notifications/NotificationRepository.cs`, `NotificationConfiguration.cs` | Queries and the table |
 | `FosolHat.Infrastructure/Notifications/LogSmsSender.cs` | Writes messages to the log when `Sms:Provider` is `Log` |
@@ -175,7 +187,7 @@ Frontend (admin app, `apps/admin/src/`):
 
 - **Delivery reports** from the gateway (delivered to the phone or not), and a low-balance warning for ops.
 - **WhatsApp** for business buyers, through the same outbox with a channel column.
-- **More messages:** cut-off reminders, order confirmations, payment received, and "your hold ends in an hour".
+- **More messages:** a reminder the day before an invoice is due, and the weekly prices to households.
 - **Language preference** per user, for English messages.
 
 More detail: [docs/architecture.md](../architecture.md), sections 1, 5 and 7.

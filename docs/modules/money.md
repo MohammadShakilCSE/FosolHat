@@ -306,6 +306,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Common/IComplaintLookup.cs`, `FosolHat.Infrastructure/Support/ComplaintLookup.cs` | How Money reads credited complaints (implemented by Support) |
 | `FosolHat.Application/Common/IBuyerCreditLookup.cs`, `FosolHat.Infrastructure/Money/BuyerCreditLookup.cs` | How Ordering reads a buyer's credit (implemented here) |
 | `FosolHat.Application/Common/IInvoiceLookup.cs`, `FosolHat.Infrastructure/Money/InvoiceLookup.cs` | How Notifications reads issued and overdue invoices (implemented here) |
+| `FosolHat.Application/Common/IWalletLookup.cs`, `FosolHat.Infrastructure/Money/WalletLookup.cs` | How Notifications reads payments into wallets, with the balance ("payment received" SMS) |
 | `FosolHat.Application/Common/IOrganizationLookup.cs`, `ICycleLookup.cs` | Buyer names and cycle names |
 | `FosolHat.Infrastructure/Money/MoneyDbContext.cs` | EF Core context for schema `money`; also the unit of work |
 | `FosolHat.Infrastructure/Money/LedgerRepository.cs`, `PayoutBatchRepository.cs`, `*Configuration.cs` | Queries and tables |
