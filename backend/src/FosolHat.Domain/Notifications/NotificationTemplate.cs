@@ -21,6 +21,9 @@ public enum NotificationTemplate
     /// <summary>To a buyer on credit: their weekly invoice, with the amount and the last day to pay.</summary>
     InvoiceIssued,
 
+    /// <summary>To a buyer on credit: an invoice is due tomorrow and still not paid (sent once).</summary>
+    InvoiceDueTomorrow,
+
     /// <summary>To a buyer on credit: an invoice is past its due date (sent once).</summary>
     InvoiceOverdue,
 

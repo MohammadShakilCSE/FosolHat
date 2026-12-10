@@ -9087,6 +9087,76 @@
         }
       }
     },
+    "/admin/aged-debt": {
+      "get": {
+        "tags": [
+          "AdminAgedDebt"
+        ],
+        "summary": "Every buyer whose wallet is below zero (prepaid or on credit), largest debt first. The debt is split by how long\r\nago it was charged (0–7, 8–30, 31–60, over 60 days), assuming payments pay off the oldest charges first.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgedDebtReportDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgedDebtReportDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgedDebtReportDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/invoices": {
       "get": {
         "tags": [
@@ -9189,7 +9259,7 @@
         "tags": [
           "AdminInvoices"
         ],
-        "summary": "One invoice with its lines.",
+        "summary": "One invoice with its lines and the buyer's name, phone and address (the admin app prints it).",
         "parameters": [
           {
             "name": "invoiceId",
@@ -9207,17 +9277,17 @@
             "content": {
               "text/plain": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminInvoiceDto"
+                  "$ref": "#/components/schemas/AdminInvoiceDetailDto"
                 }
               },
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminInvoiceDto"
+                  "$ref": "#/components/schemas/AdminInvoiceDetailDto"
                 }
               },
               "text/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/AdminInvoiceDto"
+                  "$ref": "#/components/schemas/AdminInvoiceDetailDto"
                 }
               }
             }
@@ -19853,6 +19923,51 @@
         },
         "description": "A manual correction of a wallet."
       },
+      "AdminInvoiceDetailDto": {
+        "required": [
+          "invoice",
+          "organizationName",
+          "contactPhone",
+          "deliveryAddress",
+          "area"
+        ],
+        "type": "object",
+        "properties": {
+          "invoice": {
+            "description": "The invoice, with its lines.",
+            "$ref": "#/components/schemas/InvoiceDto"
+          },
+          "organizationName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The buyer's name, or null if it no longer exists."
+          },
+          "contactPhone": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The buyer's phone for deliveries, or null."
+          },
+          "deliveryAddress": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The buyer's address, or null."
+          },
+          "area": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The buyer's area, or null."
+          }
+        },
+        "description": "One invoice for ops, with its lines and who it is for (to print it or call about it)."
+      },
       "AdminInvoiceDto": {
         "required": [
           "invoice",
@@ -19997,6 +20112,137 @@
           }
         },
         "description": "One order in the admin list, without its lines."
+      },
+      "AgedDebtAmountsDto": {
+        "required": [
+          "days0To7",
+          "days8To30",
+          "days31To60",
+          "over60Days",
+          "total"
+        ],
+        "type": "object",
+        "properties": {
+          "days0To7": {
+            "type": "number",
+            "description": "Charged in the last 7 days.",
+            "format": "double"
+          },
+          "days8To30": {
+            "type": "number",
+            "description": "8 to 30 days ago.",
+            "format": "double"
+          },
+          "days31To60": {
+            "type": "number",
+            "description": "31 to 60 days ago.",
+            "format": "double"
+          },
+          "over60Days": {
+            "type": "number",
+            "description": "More than 60 days ago.",
+            "format": "double"
+          },
+          "total": {
+            "type": "number",
+            "description": "All of it.",
+            "format": "double"
+          }
+        },
+        "description": "Money owed (BDT) by how long ago it was charged."
+      },
+      "AgedDebtReportDto": {
+        "required": [
+          "asOf",
+          "buyers",
+          "totals"
+        ],
+        "type": "object",
+        "properties": {
+          "asOf": {
+            "type": "string",
+            "description": "Today (Bangladesh date): the ages are counted up to this day.",
+            "format": "date"
+          },
+          "buyers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AgedDebtRowDto"
+            },
+            "description": "One row per buyer who owes money."
+          },
+          "totals": {
+            "description": "The four age groups and the total, over all buyers.",
+            "$ref": "#/components/schemas/AgedDebtAmountsDto"
+          }
+        },
+        "description": "Who owes money, and for how long: one row per buyer whose wallet is below zero, largest debt first."
+      },
+      "AgedDebtRowDto": {
+        "required": [
+          "organizationId",
+          "organizationName",
+          "contactPhone",
+          "terms",
+          "creditLimit",
+          "amounts",
+          "openInvoices",
+          "oldestDueDate",
+          "isOverdue"
+        ],
+        "type": "object",
+        "properties": {
+          "organizationId": {
+            "type": "string",
+            "description": "The buyer organization.",
+            "format": "uuid"
+          },
+          "organizationName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its name, or null if it no longer exists."
+          },
+          "contactPhone": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its phone for deliveries (to call about payment), or null."
+          },
+          "terms": {
+            "description": "Prepaid or Credit.",
+            "$ref": "#/components/schemas/PaymentTerms"
+          },
+          "creditLimit": {
+            "type": "number",
+            "description": "The credit limit (0 for prepaid buyers).",
+            "format": "double"
+          },
+          "amounts": {
+            "description": "What they owe, by how long ago it was charged.",
+            "$ref": "#/components/schemas/AgedDebtAmountsDto"
+          },
+          "openInvoices": {
+            "type": "integer",
+            "description": "How many of their invoices are still open (credit buyers).",
+            "format": "int32"
+          },
+          "oldestDueDate": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The due date of their oldest open invoice, or null.",
+            "format": "date"
+          },
+          "isOverdue": {
+            "type": "boolean",
+            "description": "True when an open invoice is past its due date."
+          }
+        },
+        "description": "One buyer's debt."
       },
       "AllocationDto": {
         "required": [
@@ -22370,6 +22616,7 @@
           "ComplaintResolved",
           "OrderOnHold",
           "InvoiceIssued",
+          "InvoiceDueTomorrow",
           "InvoiceOverdue",
           "CutoffReminder",
           "OrderConfirmed",
@@ -24643,6 +24890,9 @@
     },
     {
       "name": "AdminNotifications"
+    },
+    {
+      "name": "AdminAgedDebt"
     },
     {
       "name": "AdminInvoices"

@@ -1,5 +1,6 @@
 import type { Schema } from "@fosolhat/api-client";
-import { Alert, Descriptions, Drawer, Table, Tag, Typography, type TableColumnsType } from "antd";
+import { PrinterOutlined } from "@ant-design/icons";
+import { Alert, Button, Descriptions, Drawer, Table, Tag, Typography, type TableColumnsType } from "antd";
 import { api } from "../../api";
 import { getErrorMessage } from "../../common/errors";
 import { formatDate, formatDateTime, formatTaka } from "../../common/format";
@@ -35,7 +36,19 @@ export function InvoiceDrawer({ invoiceId, onClose }: Props) {
   ];
 
   return (
-    <Drawer open size="large" title={invoice?.number ?? "Invoice"} onClose={onClose} loading={detail.isLoading}>
+    <Drawer
+      open
+      size="large"
+      title={invoice?.number ?? "Invoice"}
+      onClose={onClose}
+      loading={detail.isLoading}
+      extra={
+        // A new tab, so ops keep this list open while printing.
+        <Button icon={<PrinterOutlined />} href={`/print/invoices/${invoiceId}`} target="_blank">
+          Print
+        </Button>
+      }
+    >
       {detail.error && <Alert type="error" title={getErrorMessage(detail.error)} style={{ marginBottom: 16 }} />}
 
       {invoice !== undefined && (

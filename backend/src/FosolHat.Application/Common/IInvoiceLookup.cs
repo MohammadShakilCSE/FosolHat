@@ -9,6 +9,11 @@ public interface IInvoiceLookup
     /// <summary>Invoices issued since <paramref name="since"/> that are still open with money due.</summary>
     Task<List<InvoiceInfo>> ListIssuedSinceAsync(DateTimeOffset since, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Open invoices with money due whose due date is <paramref name="dueDate"/>, issued before <paramref name="issuedBefore"/>.
+    /// </summary>
+    Task<List<InvoiceInfo>> ListDueOnAsync(DateOnly dueDate, DateTimeOffset issuedBefore, CancellationToken cancellationToken);
+
     /// <summary>Open invoices whose due date is before <paramref name="today"/> but not before <paramref name="dueSince"/>.</summary>
     Task<List<InvoiceInfo>> ListOverdueAsync(DateOnly today, DateOnly dueSince, CancellationToken cancellationToken);
 }

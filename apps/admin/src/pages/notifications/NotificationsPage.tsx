@@ -18,6 +18,7 @@ const templateLabels: Record<NotificationTemplate, string> = {
   ComplaintResolved: "Complaint resolved",
   OrderOnHold: "Order on hold",
   InvoiceIssued: "Invoice issued",
+  InvoiceDueTomorrow: "Invoice due tomorrow",
   InvoiceOverdue: "Invoice overdue",
   CutoffReminder: "Cut-off reminder",
   OrderConfirmed: "Order confirmed",

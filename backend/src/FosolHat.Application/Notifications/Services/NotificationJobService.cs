@@ -12,6 +12,9 @@ public class NotificationJobService : INotificationJobService
     // Messages about older events are not worth sending any more ("your order is on the way" a day later).
     private static readonly TimeSpan LookBack = TimeSpan.FromHours(12);
 
+    // Bangladesh hour from which the "due tomorrow" reminder may be queued.
+    private const int ReminderFromHour = 9;
+
     // At most this many messages per run, so one run stays short; the rest go a minute later.
     private const int SendBatchSize = 50;
 
@@ -208,7 +211,16 @@ public class NotificationJobService : INotificationJobService
         var issued = await _invoiceLookup.ListIssuedSinceAsync(now - LookBack, cancellationToken);
         // A week is enough: an invoice overdue for longer has had its message (or ops are already calling).
         var overdue = await _invoiceLookup.ListOverdueAsync(today, today.AddDays(-7), cancellationToken);
-        if (issued.Count == 0 && overdue.Count == 0)
+
+        // The reminder waits until the morning, so nobody gets a payment SMS just after midnight. An invoice issued
+        // less than a day ago (one payment day) has just had its own SMS, so it gets no reminder too.
+        var dueTomorrow = new List<InvoiceInfo>();
+        if (BangladeshTime.ToLocal(now).Hour >= ReminderFromHour)
+        {
+            dueTomorrow = await _invoiceLookup.ListDueOnAsync(today.AddDays(1), now.AddDays(-1), cancellationToken);
+        }
+
+        if (issued.Count == 0 && overdue.Count == 0 && dueTomorrow.Count == 0)
         {
             return 0;
         }
@@ -216,9 +228,10 @@ public class NotificationJobService : INotificationJobService
         var keys = new List<string>();
         keys.AddRange(issued.Select(i => InvoiceIssuedKey(i.InvoiceId)));
         keys.AddRange(overdue.Select(i => InvoiceOverdueKey(i.InvoiceId)));
+        keys.AddRange(dueTomorrow.Select(i => InvoiceDueTomorrowKey(i.InvoiceId)));
         var existingKeys = await _notificationRepository.ListExistingKeysAsync(keys, cancellationToken);
 
-        var organizationIds = issued.Concat(overdue).Select(i => i.OrganizationId).Distinct().ToList();
+        var organizationIds = issued.Concat(overdue).Concat(dueTomorrow).Select(i => i.OrganizationId).Distinct().ToList();
         var organizations = await _organizationLookup.ListByIdsAsync(organizationIds, cancellationToken);
 
         var queued = 0;
@@ -232,6 +245,19 @@ public class NotificationJobService : INotificationJobService
 
             var text = SmsTexts.InvoiceIssued(invoice.AmountDue, invoice.DueDate);
             Queue(NotificationTemplate.InvoiceIssued, organization.ContactPhone, text, InvoiceIssuedKey(invoice.InvoiceId), now);
+            queued++;
+        }
+
+        foreach (var invoice in dueTomorrow)
+        {
+            var organization = organizations.Find(o => o.Id == invoice.OrganizationId);
+            if (existingKeys.Contains(InvoiceDueTomorrowKey(invoice.InvoiceId)) || organization == null)
+            {
+                continue;
+            }
+
+            var text = SmsTexts.InvoiceDueTomorrow(invoice.AmountDue, invoice.DueDate);
+            Queue(NotificationTemplate.InvoiceDueTomorrow, organization.ContactPhone, text, InvoiceDueTomorrowKey(invoice.InvoiceId), now);
             queued++;
         }
 
@@ -391,6 +417,11 @@ public class NotificationJobService : INotificationJobService
     private static string InvoiceIssuedKey(Guid invoiceId)
     {
         return $"invoice-issued:{invoiceId}";
+    }
+
+    private static string InvoiceDueTomorrowKey(Guid invoiceId)
+    {
+        return $"invoice-due-tomorrow:{invoiceId}";
     }
 
     private static string InvoiceOverdueKey(Guid invoiceId)

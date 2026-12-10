@@ -9,6 +9,7 @@ import {
   CustomerServiceOutlined,
   DollarOutlined,
   EnvironmentOutlined,
+  FieldTimeOutlined,
   FileTextOutlined,
   GiftOutlined,
   HomeOutlined,
@@ -62,6 +63,7 @@ export function AdminLayout() {
       { key: "/admin/wallets", icon: <WalletOutlined />, label: "Wallets" },
       { key: "/admin/online-top-ups", icon: <CreditCardOutlined />, label: "Online payments" },
       { key: "/admin/invoices", icon: <FileTextOutlined />, label: "Invoices" },
+      { key: "/admin/aged-debt", icon: <FieldTimeOutlined />, label: "Aged debt" },
       { key: "/admin/payouts", icon: <DollarOutlined />, label: "Farmer payouts" },
     ] },
     { type: "group", label: "Notifications", children: [

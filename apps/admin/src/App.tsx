@@ -18,6 +18,8 @@ import { FarmersPage } from "./pages/farmers/FarmersPage";
 import { HomePage } from "./pages/HomePage";
 import { HubsPage } from "./pages/hubs/HubsPage";
 import { NotificationsPage } from "./pages/notifications/NotificationsPage";
+import { AgedDebtPage } from "./pages/aged-debt/AgedDebtPage";
+import { InvoicePrintPage } from "./pages/invoices/InvoicePrintPage";
 import { InvoicesPage } from "./pages/invoices/InvoicesPage";
 import { OnlineTopUpsPage } from "./pages/online-top-ups/OnlineTopUpsPage";
 import { OrdersPage } from "./pages/orders/OrdersPage";
@@ -60,6 +62,7 @@ export function AppRoutes() {
           <Route path="payouts" element={<PayoutsPage />} />
           <Route path="online-top-ups" element={<OnlineTopUpsPage />} />
           <Route path="invoices" element={<InvoicesPage />} />
+          <Route path="aged-debt" element={<AgedDebtPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="complaints" element={<ComplaintsPage />} />
           <Route path="cycles" element={<CyclesPage />} />
@@ -67,6 +70,15 @@ export function AppRoutes() {
           <Route path="users" element={<UsersPage />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>
+        {/* Outside AdminLayout: a page with only the invoice, so only the invoice is printed. */}
+        <Route
+          path="/print/invoices/:invoiceId"
+          element={
+            <RequireTeamMember>
+              <InvoicePrintPage />
+            </RequireTeamMember>
+          }
+        />
         <Route
           path="/field"
           element={

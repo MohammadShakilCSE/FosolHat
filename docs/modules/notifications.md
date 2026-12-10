@@ -47,7 +47,7 @@ Login codes (OTP) don't go through the outbox. They are sent immediately by Iden
 
 | Field | Meaning |
 |---|---|
-| `Template` | `DeliveryOnTheWay`, `DeliveryCompleted`, `FarmerAllocation`, `ComplaintResolved`, `OrderOnHold`, `InvoiceIssued`, `InvoiceOverdue`, `CutoffReminder`, `OrderConfirmed`, `PaymentReceived`, `HoldEnding` |
+| `Template` | `DeliveryOnTheWay`, `DeliveryCompleted`, `FarmerAllocation`, `ComplaintResolved`, `OrderOnHold`, `InvoiceIssued`, `InvoiceDueTomorrow`, `InvoiceOverdue`, `CutoffReminder`, `OrderConfirmed`, `PaymentReceived`, `HoldEnding` |
 | `RecipientPhone` | The number it goes to, e.g. "+8801712345678" |
 | `Text` | The message, at most 500 characters |
 | `DedupeKey` | Unique per message, so the same message is never queued twice (see below) |
@@ -75,6 +75,7 @@ All texts are in **Bangla**: farmers and most buyers read Bangla, and one short 
 | `ComplaintResolved` (rejected) | ফসল হাট: টমেটো নিয়ে আপনার অভিযোগটি গ্রহণ করা যায়নি। কারণ ওয়েবসাইটে দেখুন। |
 | `OrderOnHold` | ফসল হাট: আপনার অর্ডার অপেক্ষায় আছে। 11/12 10:00-এর মধ্যে ওয়ালেটে ৳300 যোগ করুন, নইলে বাতিল হবে। (date and time in Bangladesh time) |
 | `InvoiceIssued` | ফসল হাট: আপনার সাপ্তাহিক ইনভয়েস ৳2350। 17/12-এর মধ্যে পরিশোধ করুন। |
+| `InvoiceDueTomorrow` | ফসল হাট: ৳2350-এর ইনভয়েস পরিশোধের শেষ দিন আগামীকাল (17/12)। সময়মতো পরিশোধ করুন। |
 | `InvoiceOverdue` | ফসল হাট: ৳2350-এর ইনভয়েসের সময় পার হয়েছে। অর্ডারে কিছু যোগ করার আগে পরিশোধ করুন। |
 | `CutoffReminder` | ফসল হাট: আপনার অর্ডার ৳930, 10/12 22:00-এ চূড়ান্ত হবে। (prepaid and short: + ওয়ালেটে ৳300 যোগ করুন, নইলে অর্ডার আটকে যাবে।) |
 | `OrderConfirmed` | ফসল হাট: আপনার অর্ডার চূড়ান্ত হয়েছে। মোট ৳930। ধন্যবাদ! |
@@ -99,6 +100,7 @@ All texts are in **Bangla**: farmers and most buyers read Bangla, and one short 
 4. **Queue invoice messages.**
    - Reads invoices issued in the last 12 hours that are still open with money due, and open invoices that became overdue in the last 7 days, through `IInvoiceLookup` (Money).
    - `InvoiceIssued` (key `invoice-issued:{invoiceId}`) and `InvoiceOverdue` (key `invoice-overdue:{invoiceId}`), to the organization's contact phone.
+   - `InvoiceDueTomorrow` (key `invoice-due-tomorrow:{invoiceId}`): an open invoice with money due whose due date is tomorrow (Bangladesh), **from 9:00** Bangladesh time so nobody gets it at night (`IInvoiceLookup.ListDueOnAsync`). An invoice issued less than a day ago (one payment day) is skipped: its "issued" SMS just went out.
 5. **Queue order messages** (`QueueOrderMessagesAsync`, read through `IOrderLookup` from Ordering):
    - **Cut-off reminder** for draft orders with products whose cut-off is within `notifications.cutoff_reminder_hours` (default 3; 0 = off). For a prepaid buyer it adds what is missing from the wallet (the same sum as the prepaid hold), so the order isn't held. Key `cutoff-reminder:{orderId}`.
    - **Order confirmed** for orders locked in the last 12 hours, also after release from a hold. Key `order-confirmed:{orderId}`.

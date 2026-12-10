@@ -1,0 +1,132 @@
+/* The printable invoice: an A4 sheet on screen, just the sheet on paper. */
+.invoice-print {
+  min-height: 100vh;
+  padding: 24px 16px 48px;
+  background: #f4f1e6;
+}
+
+.invoice-print__toolbar {
+  max-width: 794px;
+  margin: 0 auto 16px;
+  display: flex;
+  justify-content: flex-end;
+}
+
+.invoice-print__page {
+  max-width: 794px; /* A4 width at 96 dpi */
+  margin: 0 auto;
+  padding: 48px;
+  background: #ffffff;
+  color: #1d2a21;
+  box-shadow: 0 2px 12px rgba(29, 58, 41, 0.12);
+  font-size: 14px;
+}
+
+.invoice-print__header,
+.invoice-print__parties {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.invoice-print__header {
+  padding-bottom: 20px;
+  border-bottom: 2px solid #1d3a29;
+}
+
+.invoice-print__parties {
+  padding: 24px 0;
+}
+
+.invoice-print__muted {
+  color: #57615a;
+}
+
+.invoice-print__label {
+  color: #57615a;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.invoice-print__facts,
+.invoice-print__totals {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 4px 24px;
+  margin: 0;
+}
+
+.invoice-print__facts dt,
+.invoice-print__totals dt {
+  color: #57615a;
+}
+
+.invoice-print__facts dd,
+.invoice-print__totals dd {
+  margin: 0;
+  text-align: right;
+}
+
+.invoice-print__lines {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.invoice-print__lines th {
+  text-align: left;
+  padding: 8px 0;
+  border-bottom: 1px solid #1d3a29;
+}
+
+.invoice-print__lines td {
+  padding: 8px 0;
+  border-bottom: 1px solid #e4e0d2;
+  vertical-align: top;
+}
+
+.invoice-print__lines td:first-child {
+  white-space: nowrap;
+  padding-right: 16px;
+}
+
+.invoice-print__totals {
+  width: 320px;
+  margin: 24px 0 0 auto;
+}
+
+.invoice-print__due {
+  padding-top: 8px;
+  border-top: 2px solid #1d3a29;
+  font-size: 16px;
+  font-weight: 700;
+  color: #1d2a21 !important;
+}
+
+.invoice-print__footer {
+  margin-top: 40px;
+  padding-top: 16px;
+  border-top: 1px solid #e4e0d2;
+  color: #57615a;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  .invoice-print {
+    padding: 0;
+    background: none;
+  }
+
+  .invoice-print__toolbar {
+    display: none;
+  }
+
+  .invoice-print__page {
+    max-width: none;
+    padding: 0;
+    box-shadow: none;
+  }
+}

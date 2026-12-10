@@ -52,6 +52,13 @@ public static class SmsTexts
         return $"ফসল হাট: আপনার সাপ্তাহিক ইনভয়েস ৳{Amount(amountDue)}। {due}-এর মধ্যে পরিশোধ করুন।";
     }
 
+    /// <summary>"ফসল হাট: ৳2350-এর ইনভয়েস পরিশোধের শেষ দিন আগামীকাল (17/12)। সময়মতো পরিশোধ করুন।"</summary>
+    public static string InvoiceDueTomorrow(decimal amountDue, DateOnly dueDate)
+    {
+        var due = dueDate.ToString("dd/MM", CultureInfo.InvariantCulture);
+        return $"ফসল হাট: ৳{Amount(amountDue)}-এর ইনভয়েস পরিশোধের শেষ দিন আগামীকাল ({due})। সময়মতো পরিশোধ করুন।";
+    }
+
     /// <summary>"ফসল হাট: ৳2350-এর ইনভয়েসের সময় পার হয়েছে। অর্ডারে কিছু যোগ করার আগে পরিশোধ করুন।"</summary>
     public static string InvoiceOverdue(decimal amountDue)
     {

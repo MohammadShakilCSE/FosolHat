@@ -22,8 +22,9 @@ public interface INotificationJobService
     Task<int> QueueOrderOnHoldMessagesAsync(CancellationToken cancellationToken);
 
     /// <summary>
-    /// Queues an SMS to a buyer on credit when their weekly invoice is issued with money due, and once when an invoice
-    /// becomes overdue (up to 7 days after its due date). Returns how many were queued.
+    /// Queues an SMS to a buyer on credit when their weekly invoice is issued with money due, a reminder the day before
+    /// an unpaid invoice is due (from 9:00 Bangladesh time), and once when an invoice becomes overdue (up to 7 days after
+    /// its due date). Returns how many were queued.
     /// </summary>
     Task<int> QueueInvoiceMessagesAsync(CancellationToken cancellationToken);
 
