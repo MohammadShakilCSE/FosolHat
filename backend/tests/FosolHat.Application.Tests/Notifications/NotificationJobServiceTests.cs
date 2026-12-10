@@ -1,4 +1,6 @@
 using FosolHat.Application.Common;
+using FosolHat.Application.Common.Settings;
+using FosolHat.Application.Notifications;
 using FosolHat.Application.Notifications.Interfaces;
 using FosolHat.Application.Notifications.Services;
 using FosolHat.Domain.Common;
@@ -21,6 +23,10 @@ public class NotificationJobServiceTests
     private readonly IOrganizationLookup _organizationLookup = Substitute.For<IOrganizationLookup>();
     private readonly IOrderLookup _orderLookup = Substitute.For<IOrderLookup>();
     private readonly IInvoiceLookup _invoiceLookup = Substitute.For<IInvoiceLookup>();
+    private readonly IWalletLookup _walletLookup = Substitute.For<IWalletLookup>();
+    private readonly IAppSettings _appSettings = Substitute.For<IAppSettings>();
+    private readonly OrganizationInfo _spiceGarden =
+        new(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5", "Dhanmondi");
     private readonly FixedTimeProvider _timeProvider = new();
     private readonly NotificationJobService _service;
 
@@ -28,7 +34,12 @@ public class NotificationJobServiceTests
     {
         _service = new NotificationJobService(
             _notificationRepository, _unitOfWork, _smsSender, _deliveryLookup, _userLookup, _complaintLookup, _organizationLookup, _orderLookup,
-            _invoiceLookup, _timeProvider, NullLogger<NotificationJobService>.Instance);
+            _invoiceLookup, _walletLookup, _appSettings, _timeProvider, NullLogger<NotificationJobService>.Instance);
+        _appSettings.GetAsync(NotificationsRuntimeSettings.CutoffReminderHours, Arg.Any<CancellationToken>()).Returns(3);
+        _orderLookup.ListDraftsClosingAsync(Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([]);
+        _orderLookup.ListLockedSinceAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([]);
+        _orderLookup.ListHeldEndingBeforeAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([]);
+        _walletLookup.ListPaymentsSinceAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([]);
         _invoiceLookup.ListIssuedSinceAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([]);
         _invoiceLookup.ListOverdueAsync(Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns([]);
         _userLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
@@ -53,6 +64,84 @@ public class NotificationJobServiceTests
             && n.Text.Contains("৳300")
             && n.Text.Contains("11/12 04:00")
             && n.DedupeKey == $"order-on-hold:{held.OrderId}"));
+    }
+
+    [Fact]
+    public async Task A_draft_order_closing_soon_gets_a_reminder_with_what_to_add()
+    {
+        _organizationLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([_spiceGarden]);
+        // 16:00 UTC = 22:00 in Dhaka.
+        var closing = new ClosingOrderInfo(Guid.NewGuid(), _spiceGarden.Id, 930, new DateTimeOffset(2026, 12, 1, 16, 0, 0, TimeSpan.Zero), 300);
+        _orderLookup.ListDraftsClosingAsync(_timeProvider.Now, _timeProvider.Now.AddHours(3), Arg.Any<CancellationToken>()).Returns([closing]);
+
+        var queued = await _service.QueueOrderMessagesAsync(CancellationToken.None);
+
+        Assert.Equal(1, queued);
+        _notificationRepository.Received(1).Add(Arg.Is<Notification>(n =>
+            n.Template == NotificationTemplate.CutoffReminder && n.Text.Contains("৳930") && n.Text.Contains("01/12 22:00")
+            && n.Text.Contains("৳300") && n.DedupeKey == $"cutoff-reminder:{closing.OrderId}"));
+    }
+
+    [Fact]
+    public async Task No_reminders_when_the_setting_is_0()
+    {
+        _appSettings.GetAsync(NotificationsRuntimeSettings.CutoffReminderHours, Arg.Any<CancellationToken>()).Returns(0);
+
+        await _service.QueueOrderMessagesAsync(CancellationToken.None);
+
+        await _orderLookup.DidNotReceive().ListDraftsClosingAsync(
+            Arg.Any<DateTimeOffset>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_locked_order_is_confirmed_and_an_unpaid_hold_ending_gets_a_last_call()
+    {
+        _organizationLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([_spiceGarden]);
+        var locked = new ConfirmedOrderInfo(Guid.NewGuid(), _spiceGarden.Id, 930);
+        var ending = new HeldOrderInfo(Guid.NewGuid(), _spiceGarden.Id, 160, _timeProvider.Now.AddMinutes(40));
+        var endingButPaid = new HeldOrderInfo(Guid.NewGuid(), _spiceGarden.Id, 0, _timeProvider.Now.AddMinutes(40));
+        _orderLookup.ListLockedSinceAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([locked]);
+        _orderLookup.ListHeldEndingBeforeAsync(_timeProvider.Now.AddHours(1), Arg.Any<CancellationToken>()).Returns([ending, endingButPaid]);
+
+        var queued = await _service.QueueOrderMessagesAsync(CancellationToken.None);
+
+        Assert.Equal(2, queued);
+        _notificationRepository.Received(1).Add(Arg.Is<Notification>(n =>
+            n.Template == NotificationTemplate.OrderConfirmed && n.Text.Contains("৳930") && n.DedupeKey == $"order-confirmed:{locked.OrderId}"));
+        _notificationRepository.Received(1).Add(Arg.Is<Notification>(n =>
+            n.Template == NotificationTemplate.HoldEnding && n.Text.Contains("৳160") && n.DedupeKey == $"hold-ending:{ending.OrderId}"));
+    }
+
+    [Theory]
+    [InlineData(1200, "ওয়ালেটে এখন ৳1200")]
+    [InlineData(-300, "এখনো বাকি ৳300")]
+    public async Task A_payment_gets_a_thank_you_with_the_balance(decimal balanceNow, string expected)
+    {
+        _organizationLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([_spiceGarden]);
+        var payment = new PaymentReceivedInfo(Guid.NewGuid(), _spiceGarden.Id, 500, balanceNow);
+        _walletLookup.ListPaymentsSinceAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([payment]);
+
+        var queued = await _service.QueuePaymentMessagesAsync(CancellationToken.None);
+
+        Assert.Equal(1, queued);
+        _notificationRepository.Received(1).Add(Arg.Is<Notification>(n =>
+            n.Template == NotificationTemplate.PaymentReceived && n.Text.Contains("৳500 পেয়েছি") && n.Text.Contains(expected)
+            && n.DedupeKey == $"payment-received:{payment.JournalId}"));
+    }
+
+    [Fact]
+    public async Task A_message_already_in_the_outbox_is_not_queued_again()
+    {
+        _organizationLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([_spiceGarden]);
+        var payment = new PaymentReceivedInfo(Guid.NewGuid(), _spiceGarden.Id, 500, 500);
+        _walletLookup.ListPaymentsSinceAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([payment]);
+        _notificationRepository.ListExistingKeysAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
+            .Returns([$"payment-received:{payment.JournalId}"]);
+
+        var queued = await _service.QueuePaymentMessagesAsync(CancellationToken.None);
+
+        Assert.Equal(0, queued);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]

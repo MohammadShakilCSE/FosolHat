@@ -5,6 +5,7 @@ using FosolHat.Application.Cycles.Services;
 using FosolHat.Application.Identity;
 using FosolHat.Application.Identity.Services;
 using FosolHat.Application.Money.Services;
+using FosolHat.Application.Notifications;
 using FosolHat.Application.Notifications.Services;
 using FosolHat.Application.Support.Services;
 using FosolHat.Application.Ordering;
@@ -83,6 +84,7 @@ public static class DependencyInjection
         // Notifications
         services.AddScoped<INotificationJobService, NotificationJobService>();
         services.AddScoped<IAdminNotificationService, AdminNotificationService>();
+        AddRuntimeSettings(services, NotificationsRuntimeSettings.All);
 
         // Support
         services.AddScoped<IComplaintService, ComplaintService>();

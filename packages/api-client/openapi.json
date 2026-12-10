@@ -17444,7 +17444,11 @@
           "ComplaintResolved",
           "OrderOnHold",
           "InvoiceIssued",
-          "InvoiceOverdue"
+          "InvoiceOverdue",
+          "CutoffReminder",
+          "OrderConfirmed",
+          "PaymentReceived",
+          "HoldEnding"
         ],
         "description": "Which message it is. The text itself is written when the message is queued."
       },

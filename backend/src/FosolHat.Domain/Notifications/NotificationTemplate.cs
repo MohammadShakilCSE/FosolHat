@@ -23,4 +23,16 @@ public enum NotificationTemplate
 
     /// <summary>To a buyer on credit: an invoice is past its due date (sent once).</summary>
     InvoiceOverdue,
+
+    /// <summary>To the buyer: their draft order becomes final soon (and, for prepaid buyers, what to add to the wallet).</summary>
+    CutoffReminder,
+
+    /// <summary>To the buyer: their order is final (locked), with the total.</summary>
+    OrderConfirmed,
+
+    /// <summary>To the buyer: money came into their wallet, with the new balance.</summary>
+    PaymentReceived,
+
+    /// <summary>To the buyer: their held order is cancelled within the hour unless they pay.</summary>
+    HoldEnding,
 }

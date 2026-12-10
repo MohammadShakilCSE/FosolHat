@@ -19,6 +19,10 @@ const templateLabels: Record<NotificationTemplate, string> = {
   OrderOnHold: "Order on hold",
   InvoiceIssued: "Invoice issued",
   InvoiceOverdue: "Invoice overdue",
+  CutoffReminder: "Cut-off reminder",
+  OrderConfirmed: "Order confirmed",
+  PaymentReceived: "Payment received",
+  HoldEnding: "Hold ending",
 };
 
 const statusColors: Record<NotificationStatus, string> = {

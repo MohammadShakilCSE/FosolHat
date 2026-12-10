@@ -1,4 +1,5 @@
 using FosolHat.Application.Common;
+using FosolHat.Application.Common.Settings;
 using FosolHat.Application.Notifications.Interfaces;
 using FosolHat.Domain.Common;
 using FosolHat.Domain.Notifications;
@@ -14,6 +15,9 @@ public class NotificationJobService : INotificationJobService
     // At most this many messages per run, so one run stays short; the rest go a minute later.
     private const int SendBatchSize = 50;
 
+    // A held order gets its last call this long before it is cancelled.
+    private static readonly TimeSpan HoldEndingWarning = TimeSpan.FromHours(1);
+
     private readonly INotificationRepository _notificationRepository;
     private readonly INotificationsUnitOfWork _unitOfWork;
     private readonly ISmsSender _smsSender;
@@ -23,6 +27,8 @@ public class NotificationJobService : INotificationJobService
     private readonly IOrganizationLookup _organizationLookup;
     private readonly IOrderLookup _orderLookup;
     private readonly IInvoiceLookup _invoiceLookup;
+    private readonly IWalletLookup _walletLookup;
+    private readonly IAppSettings _appSettings;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<NotificationJobService> _logger;
 
@@ -36,6 +42,8 @@ public class NotificationJobService : INotificationJobService
         IOrganizationLookup organizationLookup,
         IOrderLookup orderLookup,
         IInvoiceLookup invoiceLookup,
+        IWalletLookup walletLookup,
+        IAppSettings appSettings,
         TimeProvider timeProvider,
         ILogger<NotificationJobService> logger)
     {
@@ -48,6 +56,8 @@ public class NotificationJobService : INotificationJobService
         _organizationLookup = organizationLookup;
         _orderLookup = orderLookup;
         _invoiceLookup = invoiceLookup;
+        _walletLookup = walletLookup;
+        _appSettings = appSettings;
         _timeProvider = timeProvider;
         _logger = logger;
     }
@@ -242,6 +252,99 @@ public class NotificationJobService : INotificationJobService
         {
             await _unitOfWork.SaveChangesAsync(cancellationToken);
             _logger.LogInformation("Queued {Count} invoice messages", queued);
+        }
+
+        return queued;
+    }
+
+    public async Task<int> QueueOrderMessagesAsync(CancellationToken cancellationToken)
+    {
+        var now = _timeProvider.GetUtcNow();
+        var messages = new List<PlannedMessage>();
+
+        var reminderHours = await _appSettings.GetAsync(NotificationsRuntimeSettings.CutoffReminderHours, cancellationToken);
+        if (reminderHours > 0)
+        {
+            var closing = await _orderLookup.ListDraftsClosingAsync(now, now.AddHours(reminderHours), cancellationToken);
+            foreach (var order in closing)
+            {
+                var text = SmsTexts.CutoffReminder(order.Total, order.CutoffAt, order.AmountMissing);
+                messages.Add(new PlannedMessage(order.OrganizationId, NotificationTemplate.CutoffReminder, $"cutoff-reminder:{order.OrderId}", text));
+            }
+        }
+
+        var confirmed = await _orderLookup.ListLockedSinceAsync(now - LookBack, cancellationToken);
+        foreach (var order in confirmed)
+        {
+            var text = SmsTexts.OrderConfirmed(order.Total);
+            messages.Add(new PlannedMessage(order.OrganizationId, NotificationTemplate.OrderConfirmed, $"order-confirmed:{order.OrderId}", text));
+        }
+
+        var holdsEnding = await _orderLookup.ListHeldEndingBeforeAsync(now + HoldEndingWarning, cancellationToken);
+        foreach (var order in holdsEnding)
+        {
+            if (order.AmountMissing <= 0)
+            {
+                // Paid in the meantime: the order job releases it within a minute.
+                continue;
+            }
+
+            var text = SmsTexts.HoldEnding(order.AmountMissing, order.HoldUntil);
+            messages.Add(new PlannedMessage(order.OrganizationId, NotificationTemplate.HoldEnding, $"hold-ending:{order.OrderId}", text));
+        }
+
+        return await QueueOnceAsync(messages, now, cancellationToken);
+    }
+
+    public async Task<int> QueuePaymentMessagesAsync(CancellationToken cancellationToken)
+    {
+        var now = _timeProvider.GetUtcNow();
+        var payments = await _walletLookup.ListPaymentsSinceAsync(now - LookBack, cancellationToken);
+
+        var messages = new List<PlannedMessage>();
+        foreach (var payment in payments)
+        {
+            var text = SmsTexts.PaymentReceived(payment.Amount, payment.BalanceNow);
+            messages.Add(new PlannedMessage(payment.OrganizationId, NotificationTemplate.PaymentReceived, $"payment-received:{payment.JournalId}", text));
+        }
+
+        return await QueueOnceAsync(messages, now, cancellationToken);
+    }
+
+    // One message to an organization's contact phone, before we know whether it was already queued.
+    private record PlannedMessage(Guid OrganizationId, NotificationTemplate Template, string DedupeKey, string Text);
+
+    // Queues the messages whose key isn't in the outbox yet, to each organization's contact phone, and saves once.
+    private async Task<int> QueueOnceAsync(List<PlannedMessage> messages, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        if (messages.Count == 0)
+        {
+            return 0;
+        }
+
+        var keys = messages.Select(m => m.DedupeKey).ToList();
+        var existingKeys = await _notificationRepository.ListExistingKeysAsync(keys, cancellationToken);
+
+        var organizationIds = messages.Select(m => m.OrganizationId).Distinct().ToList();
+        var organizations = await _organizationLookup.ListByIdsAsync(organizationIds, cancellationToken);
+
+        var queued = 0;
+        foreach (var message in messages)
+        {
+            var organization = organizations.Find(o => o.Id == message.OrganizationId);
+            if (existingKeys.Contains(message.DedupeKey) || organization == null)
+            {
+                continue;
+            }
+
+            Queue(message.Template, organization.ContactPhone, message.Text, message.DedupeKey, now);
+            queued++;
+        }
+
+        if (queued > 0)
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            _logger.LogInformation("Queued {Count} buyer messages", queued);
         }
 
         return queued;

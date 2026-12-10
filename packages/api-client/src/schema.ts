@@ -11584,7 +11584,7 @@ export interface components {
          * @description Which message it is. The text itself is written when the message is queued.
          * @enum {unknown}
          */
-        NotificationTemplate: "DeliveryOnTheWay" | "DeliveryCompleted" | "FarmerAllocation" | "ComplaintResolved" | "OrderOnHold" | "InvoiceIssued" | "InvoiceOverdue";
+        NotificationTemplate: "DeliveryOnTheWay" | "DeliveryCompleted" | "FarmerAllocation" | "ComplaintResolved" | "OrderOnHold" | "InvoiceIssued" | "InvoiceOverdue" | "CutoffReminder" | "OrderConfirmed" | "PaymentReceived" | "HoldEnding";
         /** @description An online top-up. */
         OnlineTopUpDto: {
             /**
