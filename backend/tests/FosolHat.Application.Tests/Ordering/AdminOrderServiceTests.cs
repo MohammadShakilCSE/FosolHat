@@ -32,7 +32,7 @@ public class AdminOrderServiceTests
     // An order whose cut-off was an hour ago, put on hold until tomorrow.
     private Order HeldOrder()
     {
-        var order = new Order(_cycleId, Guid.NewGuid(), Guid.NewGuid(), Market.Dhaka, Now.AddHours(-1), Now.AddDays(-1));
+        var order = new Order(_cycleId, Guid.NewGuid(), Guid.NewGuid(), Market.Dhaka, DeliverySlot.Morning, Now.AddHours(-1), Now.AddDays(-1));
         order.SetLine(_tomato, 2, Now.AddDays(-1));
         order.Hold(Now.AddHours(-1), Now.AddDays(1));
         _orderRepository.GetByIdAsync(order.Id, Arg.Any<CancellationToken>()).Returns(order);
@@ -82,7 +82,7 @@ public class AdminOrderServiceTests
 
     private Order NewOrder(Guid organizationId)
     {
-        return new Order(_cycleId, organizationId, Guid.NewGuid(), Market.Dhaka, Now.AddDays(1), Now);
+        return new Order(_cycleId, organizationId, Guid.NewGuid(), Market.Dhaka, DeliverySlot.Morning, Now.AddDays(1), Now);
     }
 
     [Fact]
@@ -122,7 +122,7 @@ public class AdminOrderServiceTests
         order.SetLine(_tomato, 2, Now);
         _orderRepository.ListAsync(null, null, Arg.Any<CancellationToken>()).Returns([order]);
         _organizationLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
-            .Returns([new OrganizationInfo(organizationId, "Spice Garden", Market.Dhaka, "+8801711111111", "House 5, Road 2", "Dhanmondi")]);
+            .Returns([new OrganizationInfo(organizationId, "Spice Garden", Market.Dhaka, "+8801711111111", "House 5, Road 2", "Dhanmondi", DeliverySlot.Morning)]);
 
         var result = await _service.GetAllAsync(null, null, CancellationToken.None);
 

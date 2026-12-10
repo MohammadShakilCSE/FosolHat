@@ -10,6 +10,7 @@ namespace FosolHat.Application.Ordering.Dtos;
 /// <param name="CycleId">The cycle (week) it is for.</param>
 /// <param name="OrganizationId">The buyer organization that owns it.</param>
 /// <param name="Market">Whose prices it uses: Dhaka or HubLocal.</param>
+/// <param name="DeliverySlot">When on delivery day it arrives: Morning (6–10 am) or Afternoon (2–8 pm).</param>
 /// <param name="Status">Draft (can still change), OnHold (waiting for payment), Locked (final) or Cancelled.</param>
 /// <param name="FromStandingOrder">True when it was filled in automatically from the organization's standing order.</param>
 /// <param name="CutoffAt">Last moment the order can change (UTC).</param>
@@ -28,6 +29,7 @@ public record OrderDto(
     Guid CycleId,
     Guid OrganizationId,
     Market Market,
+    DeliverySlot DeliverySlot,
     OrderStatus Status,
     bool FromStandingOrder,
     DateTimeOffset CutoffAt,
@@ -55,7 +57,7 @@ public record OrderDto(
         }
 
         return new OrderDto(
-            order.Id, order.CycleId, order.OrganizationId, order.Market, order.Status, order.FromStandingOrder, order.CutoffAt, order.Total, lines,
+            order.Id, order.CycleId, order.OrganizationId, order.Market, order.DeliverySlot, order.Status, order.FromStandingOrder, order.CutoffAt, order.Total, lines,
             order.CreatedAt, order.UpdatedAt, order.LockedAt, order.CancelledAt, order.HeldAt,
             order.Status == OrderStatus.OnHold ? order.HoldUntil : null, amountToPay, delivery);
     }
@@ -82,6 +84,10 @@ public record OrderLineDto(
 /// <summary>How much of a product the buyer wants. 0 takes the product out of the order.</summary>
 /// <param name="Quantity">Units to order: 0 to 10 000, up to 3 decimals for Kg, whole numbers for pieces and dozens.</param>
 public record SetOrderLineRequest([Range(0, 10_000)] decimal Quantity);
+
+/// <summary>When on delivery day the order should arrive.</summary>
+/// <param name="DeliverySlot">Morning (6–10 am) or Afternoon (2–8 pm).</param>
+public record ChangeDeliverySlotRequest([Required, EnumDataType(typeof(DeliverySlot))] DeliverySlot DeliverySlot);
 
 /// <summary>One order in the admin list, without its lines.</summary>
 /// <param name="Id">Order id.</param>

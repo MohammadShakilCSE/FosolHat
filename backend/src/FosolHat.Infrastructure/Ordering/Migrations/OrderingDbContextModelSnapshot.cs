@@ -49,6 +49,12 @@ namespace FosolHat.Infrastructure.Ordering.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("cycle_id");
 
+                    b.Property<string>("DeliverySlot")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("delivery_slot");
+
                     b.Property<bool>("FromStandingOrder")
                         .HasColumnType("boolean")
                         .HasColumnName("from_standing_order");

@@ -26,7 +26,7 @@ public class NotificationJobServiceTests
     private readonly IWalletLookup _walletLookup = Substitute.For<IWalletLookup>();
     private readonly IAppSettings _appSettings = Substitute.For<IAppSettings>();
     private readonly OrganizationInfo _spiceGarden =
-        new(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5", "Dhanmondi");
+        new(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5", "Dhanmondi", DeliverySlot.Morning);
     private readonly FixedTimeProvider _timeProvider = new();
     private readonly NotificationJobService _service;
 
@@ -49,7 +49,7 @@ public class NotificationJobServiceTests
     [Fact]
     public async Task A_held_order_gets_one_message_with_what_is_missing_and_the_deadline()
     {
-        var organization = new OrganizationInfo(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5", "Dhanmondi");
+        var organization = new OrganizationInfo(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5", "Dhanmondi", DeliverySlot.Morning);
         // 22:00 UTC = 04:00 the next morning in Dhaka.
         var held = new HeldOrderInfo(Guid.NewGuid(), organization.Id, 300, new DateTimeOffset(2026, 12, 10, 22, 0, 0, TimeSpan.Zero));
         _orderLookup.ListHeldSinceAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([held]);
@@ -147,7 +147,7 @@ public class NotificationJobServiceTests
     [Fact]
     public async Task Issued_and_overdue_invoices_get_one_message_each()
     {
-        var organization = new OrganizationInfo(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5", "Dhanmondi");
+        var organization = new OrganizationInfo(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5", "Dhanmondi", DeliverySlot.Morning);
         var issued = new InvoiceInfo(Guid.NewGuid(), organization.Id, "INV-20261130-111111", 2350, new DateOnly(2026, 12, 17));
         var overdue = new InvoiceInfo(Guid.NewGuid(), organization.Id, "INV-20261123-111111", 900, new DateOnly(2026, 11, 30));
         _invoiceLookup.ListIssuedSinceAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([issued]);
@@ -168,7 +168,7 @@ public class NotificationJobServiceTests
     [Fact]
     public async Task An_invoice_message_already_queued_is_not_queued_again()
     {
-        var organization = new OrganizationInfo(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5", "Dhanmondi");
+        var organization = new OrganizationInfo(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5", "Dhanmondi", DeliverySlot.Morning);
         var issued = new InvoiceInfo(Guid.NewGuid(), organization.Id, "INV-20261130-111111", 2350, new DateOnly(2026, 12, 17));
         _invoiceLookup.ListIssuedSinceAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([issued]);
         _organizationLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([organization]);
@@ -183,7 +183,7 @@ public class NotificationJobServiceTests
     [Fact]
     public async Task A_held_order_already_paid_gets_no_message()
     {
-        var organization = new OrganizationInfo(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5", "Dhanmondi");
+        var organization = new OrganizationInfo(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5", "Dhanmondi", DeliverySlot.Morning);
         var held = new HeldOrderInfo(Guid.NewGuid(), organization.Id, 0, _timeProvider.Now.AddHours(10));
         _orderLookup.ListHeldSinceAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([held]);
         _organizationLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([organization]);
@@ -245,7 +245,7 @@ public class NotificationJobServiceTests
     [Fact]
     public async Task A_resolved_complaint_gets_one_message_to_the_buyer()
     {
-        var organization = new OrganizationInfo(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5", "Dhanmondi");
+        var organization = new OrganizationInfo(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5", "Dhanmondi", DeliverySlot.Morning);
         var credited = new ResolvedComplaintInfo(Guid.NewGuid(), organization.Id, true, 60, "টমেটো", "Tomato", _timeProvider.Now);
         var rejected = new ResolvedComplaintInfo(Guid.NewGuid(), organization.Id, false, null, "আলু", "Potato", _timeProvider.Now);
         _complaintLookup.ListResolvedAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([credited, rejected]);

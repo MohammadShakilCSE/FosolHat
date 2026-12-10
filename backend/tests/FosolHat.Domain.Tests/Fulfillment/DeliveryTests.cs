@@ -16,7 +16,7 @@ public class DeliveryTests
 
     private Delivery CreateDelivery()
     {
-        return new Delivery(Guid.NewGuid(), Guid.NewGuid(), _buyer, [_tomato, _cabbage], Now);
+        return new Delivery(Guid.NewGuid(), Guid.NewGuid(), _buyer, [_tomato, _cabbage], DeliverySlot.Morning, Now);
     }
 
     private Delivery CreatePickedUpDelivery()
@@ -48,7 +48,7 @@ public class DeliveryTests
     [Fact]
     public void A_delivery_without_lines_is_refused()
     {
-        var exception = Assert.Throws<BusinessRuleException>(() => new Delivery(Guid.NewGuid(), Guid.NewGuid(), _buyer, [], Now));
+        var exception = Assert.Throws<BusinessRuleException>(() => new Delivery(Guid.NewGuid(), Guid.NewGuid(), _buyer, [], DeliverySlot.Morning, Now));
         Assert.Equal("delivery.no_lines", exception.Code);
     }
 

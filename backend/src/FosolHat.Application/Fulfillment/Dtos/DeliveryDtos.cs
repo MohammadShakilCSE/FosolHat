@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using FosolHat.Domain.Fulfillment;
+using FosolHat.Domain.Common;
 
 namespace FosolHat.Application.Fulfillment.Dtos;
 
@@ -12,6 +13,7 @@ namespace FosolHat.Application.Fulfillment.Dtos;
 /// <param name="ContactPhone">Who to call on arrival.</param>
 /// <param name="DeliveryAddress">Where to deliver.</param>
 /// <param name="Area">The buyer's area.</param>
+/// <param name="DeliverySlot">Morning (6–10 am) or Afternoon (2–8 pm).</param>
 /// <param name="HubId">The hub that packs it, or null if not chosen yet.</param>
 /// <param name="HubName">The hub's name, or null.</param>
 /// <param name="DriverUserId">The driver, or null if not chosen yet.</param>
@@ -42,6 +44,7 @@ public record DeliveryDto(
     string ContactPhone,
     string DeliveryAddress,
     string Area,
+    DeliverySlot DeliverySlot,
     Guid? HubId,
     string? HubName,
     Guid? DriverUserId,
@@ -80,7 +83,7 @@ public record DeliveryDto(
 
         return new DeliveryDto(
             delivery.Id, delivery.CycleId, delivery.OrderId, delivery.OrganizationId, delivery.OrganizationName, delivery.ContactPhone,
-            delivery.DeliveryAddress, delivery.Area, delivery.HubId, hubName, delivery.DriverUserId, driverPhoneNumber,
+            delivery.DeliveryAddress, delivery.Area, delivery.DeliverySlot, delivery.HubId, hubName, delivery.DriverUserId, driverPhoneNumber,
             delivery.ShipmentId, shipmentStatus, delivery.Status,
             delivery.OrderedTotal, delivery.DeliveredTotal, delivery.ReceiverName, delivery.Note, lines, crates,
             delivery.ProofPhotoFileName != null, delivery.DeliveredLatitude, delivery.DeliveredLongitude,

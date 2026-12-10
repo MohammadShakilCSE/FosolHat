@@ -42,7 +42,7 @@ public class DriverServiceTests
     private Delivery PackedDeliveryFor(Guid driverId)
     {
         var buyer = new DeliveryBuyer(Guid.NewGuid(), "Spice Garden", "+8801711111111", "House 5", "Dhanmondi");
-        var delivery = new Delivery(Guid.NewGuid(), Guid.NewGuid(), buyer, [_tomato], _timeProvider.Now);
+        var delivery = new Delivery(Guid.NewGuid(), Guid.NewGuid(), buyer, [_tomato], DeliverySlot.Morning, _timeProvider.Now);
         delivery.Assign(Guid.NewGuid(), driverId, _timeProvider.Now);
         delivery.AddCrate("FH-001", Guid.NewGuid(), _timeProvider.Now);
         delivery.MarkPacked(_timeProvider.Now);

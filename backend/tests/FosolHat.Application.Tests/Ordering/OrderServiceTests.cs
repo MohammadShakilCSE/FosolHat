@@ -24,7 +24,7 @@ public class OrderServiceTests
     private readonly OrderService _service;
 
     private readonly Guid _buyerId = Guid.NewGuid();
-    private readonly OrganizationInfo _organization = new(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5, Road 2", "Dhanmondi");
+    private readonly OrganizationInfo _organization = new(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5, Road 2", "Dhanmondi", DeliverySlot.Afternoon);
     private readonly CycleInfo _openCycle;
     private readonly ProductPriceInfo _tomato = new(Guid.NewGuid(), "টমেটো", "Tomato", "Kg", 60, 45, 10);
 
@@ -53,7 +53,7 @@ public class OrderServiceTests
     private Order LastWeeksLockedOrder()
     {
         var cutoff = _timeProvider.Now.AddDays(-6);
-        var order = new Order(Guid.NewGuid(), _organization.Id, _buyerId, Market.Dhaka, cutoff, cutoff.AddDays(-1));
+        var order = new Order(Guid.NewGuid(), _organization.Id, _buyerId, Market.Dhaka, DeliverySlot.Morning, cutoff, cutoff.AddDays(-1));
         order.SetLine(new OrderProduct(_tomato.ProductId, "টমেটো", "Tomato", "Kg", 60, false), 2, cutoff.AddDays(-1));
         order.Lock(cutoff);
         _orderRepository.ListLockedForOrganizationAsync(_organization.Id, Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
@@ -63,7 +63,7 @@ public class OrderServiceTests
 
     private Order ExistingOrder(Guid organizationId, Market market = Market.Dhaka)
     {
-        var order = new Order(_openCycle.Id, organizationId, _buyerId, market, _openCycle.CutoffAt, _timeProvider.Now);
+        var order = new Order(_openCycle.Id, organizationId, _buyerId, market, DeliverySlot.Morning, _openCycle.CutoffAt, _timeProvider.Now);
         _orderRepository.GetByIdAsync(order.Id, Arg.Any<CancellationToken>()).Returns(order);
         _orderRepository.GetForOrganizationAsync(_openCycle.Id, organizationId, Arg.Any<CancellationToken>()).Returns(order);
         return order;
@@ -79,7 +79,20 @@ public class OrderServiceTests
         Assert.Equal(60, line.UnitPrice);
         Assert.Equal(120, result.Total);
         _orderRepository.Received(1).Add(Arg.Is<Order>(o =>
-            o.OrganizationId == _organization.Id && o.CreatedByUserId == _buyerId && o.CycleId == _openCycle.Id && o.Market == Market.Dhaka));
+            o.OrganizationId == _organization.Id && o.CreatedByUserId == _buyerId && o.CycleId == _openCycle.Id && o.Market == Market.Dhaka
+            && o.DeliverySlot == DeliverySlot.Afternoon));
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task The_delivery_slot_of_my_order_can_change()
+    {
+        var order = new Order(_openCycle.Id, _organization.Id, _buyerId, Market.Dhaka, DeliverySlot.Afternoon, _openCycle.CutoffAt, _timeProvider.Now);
+        _orderRepository.GetByIdAsync(order.Id, Arg.Any<CancellationToken>()).Returns(order);
+
+        var result = await _service.ChangeDeliverySlotAsync(order.Id, new ChangeDeliverySlotRequest(DeliverySlot.Morning), CancellationToken.None);
+
+        Assert.Equal(DeliverySlot.Morning, result.DeliverySlot);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
@@ -140,7 +153,7 @@ public class OrderServiceTests
     {
         // 3 kg this week (180) + last week's undelivered 120 - 200 in the wallet = 100 to add.
         var cutoff = _timeProvider.Now.AddHours(-1);
-        var held = new Order(_openCycle.Id, _organization.Id, _buyerId, Market.Dhaka, cutoff, cutoff.AddDays(-1));
+        var held = new Order(_openCycle.Id, _organization.Id, _buyerId, Market.Dhaka, DeliverySlot.Morning, cutoff, cutoff.AddDays(-1));
         held.SetLine(new OrderProduct(_tomato.ProductId, "টমেটো", "Tomato", "Kg", 60, false), 3, cutoff.AddDays(-1));
         held.Hold(cutoff, cutoff.AddHours(12));
         _orderRepository.GetByIdAsync(held.Id, Arg.Any<CancellationToken>()).Returns(held);
@@ -253,7 +266,7 @@ public class OrderServiceTests
 
     private Order LockedOrder()
     {
-        var order = new Order(_openCycle.Id, _organization.Id, _buyerId, Market.Dhaka, _openCycle.CutoffAt, _timeProvider.Now);
+        var order = new Order(_openCycle.Id, _organization.Id, _buyerId, Market.Dhaka, DeliverySlot.Morning, _openCycle.CutoffAt, _timeProvider.Now);
         order.SetLine(new OrderProduct(_tomato.ProductId, "টমেটো", "Tomato", "Kg", 60, false), 2, _timeProvider.Now);
         order.Lock(_openCycle.CutoffAt.AddMinutes(1));
         _orderRepository.ListForOrganizationAsync(_organization.Id, null, Arg.Any<CancellationToken>()).Returns([order]);
@@ -298,7 +311,7 @@ public class OrderServiceTests
     [Fact]
     public async Task GetMyOrders_does_not_look_for_deliveries_of_draft_orders()
     {
-        var draft = new Order(_openCycle.Id, _organization.Id, _buyerId, Market.Dhaka, _openCycle.CutoffAt, _timeProvider.Now);
+        var draft = new Order(_openCycle.Id, _organization.Id, _buyerId, Market.Dhaka, DeliverySlot.Morning, _openCycle.CutoffAt, _timeProvider.Now);
         _orderRepository.ListForOrganizationAsync(_organization.Id, null, Arg.Any<CancellationToken>()).Returns([draft]);
 
         var result = await _service.GetMyOrdersAsync(null, CancellationToken.None);

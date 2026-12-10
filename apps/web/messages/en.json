@@ -272,7 +272,14 @@
     "savedAsStandingOrder": "Saved: we'll fill in this order for you every week.",
     "manageStandingOrder": "See standing order",
     "onHold": "Your wallet doesn't cover this order, so it is waiting for payment. Add money by {until}, or it will be cancelled.",
-    "addMoney": "Add money"
+    "addMoney": "Add money",
+    "deliverySlot": {
+      "title": "Delivery time",
+      "Morning": "Morning",
+      "MorningTime": "6–10 am",
+      "Afternoon": "Afternoon",
+      "AfternoonTime": "2–8 pm"
+    }
   },
   "Organization": {
     "title": "My business",

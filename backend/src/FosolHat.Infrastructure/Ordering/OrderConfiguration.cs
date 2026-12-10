@@ -13,6 +13,8 @@ public class OrderConfiguration : IEntityTypeConfiguration<Order>
 
         builder.Property(o => o.Status).HasConversion<string>().HasMaxLength(20);
         builder.Property(o => o.Market).HasConversion<string>().HasMaxLength(20);
+        // Rows from before delivery slots get Morning (see the AddDeliverySlot migration).
+        builder.Property(o => o.DeliverySlot).HasConversion<string>().HasMaxLength(20);
 
         // One order per organization and cycle. No foreign keys to cycles, organizations or users:
         // they belong to other areas (other schemas).

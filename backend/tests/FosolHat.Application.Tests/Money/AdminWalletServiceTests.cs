@@ -18,8 +18,8 @@ public class AdminWalletServiceTests
     private readonly FixedTimeProvider _timeProvider = new();
     private readonly AdminWalletService _service;
 
-    private readonly OrganizationInfo _spiceGarden = new(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5", "Dhanmondi");
-    private readonly OrganizationInfo _greenShop = new(Guid.NewGuid(), "Green Shop", Market.Dhaka, "+8801722222222", "Shop 3", "Banani");
+    private readonly OrganizationInfo _spiceGarden = new(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5", "Dhanmondi", DeliverySlot.Morning);
+    private readonly OrganizationInfo _greenShop = new(Guid.NewGuid(), "Green Shop", Market.Dhaka, "+8801722222222", "Shop 3", "Banani", DeliverySlot.Morning);
 
     public AdminWalletServiceTests()
     {

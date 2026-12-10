@@ -17,6 +17,7 @@ Built so far: **weekly orders** and **standing orders** (an organization's usual
 | `CycleId` | The cycle (week). Belongs to Cycles, read through `ICycleLookup` |
 | `OrganizationId` | The buyer organization that owns the order (Identity, read through `IOrganizationLookup`) |
 | `CreatedByUserId` | The member who started it |
+| `DeliverySlot` | `Morning` (6–10 am) or `Afternoon` (2–8 pm) on delivery day. Starts as the organization's default (households Afternoon, restaurants and shops Morning, see `Organization.DefaultDeliverySlotFor`); the buyer can change it until the cut-off. Copied to the delivery |
 | `Market` | `Dhaka` or `HubLocal`: copied from the organization when the order is created. If ops change the organization's market mid-week, this order keeps its market, so its prices stay consistent |
 | `CutoffAt` | The cycle's cut-off (UTC), copied in when the order is created |
 | `FromStandingOrder` | True when the standing-order job created it (see below). Members can still change it like any order |
@@ -125,6 +126,7 @@ What is missing is `UndeliveredOrders.GetAmountMissingAsync`: this order + undel
 | GET | `/orders?cycleId=` | The caller's organization's orders, newest first (max 100). With `cycleId`: that cycle's order, a list of zero or one. Empty without an organization |
 | GET | `/orders/{orderId}` | One of the organization's orders, with lines |
 | PUT | `/orders/cycles/{cycleId}/lines/{productId}` | Body `{ "quantity": 2.5 }`. Sets the quantity (0 = remove). Creates the order on the first call. Returns the whole order |
+| PUT | `/orders/{orderId}/delivery-slot` | Body `{ "deliverySlot": "Morning" }`. Changes the slot before the cut-off (`order.cutoff_passed`, `order.locked`). Returns the order |
 | POST | `/orders/{orderId}/cancel` | Cancels the order before the cut-off. Returns the order |
 
 **Delivery progress on the buyer's orders.** Both GETs fill `delivery` on every **locked** order that has a delivery (otherwise `null`). `OrderService` reads it through `IDeliveryLookup.ListForOrdersAsync` (Fulfillment, in `Application/Common`), in one call for the whole list:
@@ -187,11 +189,11 @@ The organization (whose order, its name and market) comes from `IOrganizationLoo
 
 ## Database
 
-Schema **`ordering`**. Migrations are in `FosolHat.Infrastructure/Ordering/Migrations/` (`InitialOrdering`, `OrdersBelongToOrganizations`, `AddStandingOrders`, `AddOrderHold`), and the history table is `ordering.__ef_migrations_history`. `OrdersBelongToOrganizations` deletes the orders made before organizations existed: they belonged to a user, and there was no real data yet.
+Schema **`ordering`**. Migrations are in `FosolHat.Infrastructure/Ordering/Migrations/` (`InitialOrdering`, `OrdersBelongToOrganizations`, `AddStandingOrders`, `AddOrderHold`, `AddDeliverySlot`), and the history table is `ordering.__ef_migrations_history`. `OrdersBelongToOrganizations` deletes the orders made before organizations existed: they belonged to a user, and there was no real data yet.
 
 | Table | Columns | Keys and indexes |
 |---|---|---|
-| `ordering.orders` | `id`, `cycle_id`, `organization_id`, `created_by_user_id`, `market`, `from_standing_order`, `cutoff_at`, `status`, `created_at`, `updated_at`, `locked_at`, `cancelled_at`, `held_at`, `hold_until` (nullable) | PK `id`; **unique** (`cycle_id`, `organization_id`); index (`status`, `cutoff_at`) for the lock job; no FK to cycles, organizations or users (other areas' schemas); version = `xmin` |
+| `ordering.orders` | `id`, `cycle_id`, `organization_id`, `created_by_user_id`, `market`, `delivery_slot` (text; rows from before slots got `Morning`), `from_standing_order`, `cutoff_at`, `status`, `created_at`, `updated_at`, `locked_at`, `cancelled_at`, `held_at`, `hold_until` (nullable) | PK `id`; **unique** (`cycle_id`, `organization_id`); index (`status`, `cutoff_at`) for the lock job; no FK to cycles, organizations or users (other areas' schemas); version = `xmin` |
 | `ordering.order_lines` | `id`, `order_id`, `product_id`, `product_name_bn`, `product_name_en`, `unit`, `quantity` numeric(12,3), `unit_price` numeric(12,2) | PK `id`; FK `order_id → orders.id` (cascade); **unique** (`order_id`, `product_id`); no FK to products (Catalog's schema) |
 | `ordering.standing_orders` | `id`, `organization_id`, `is_paused`, `updated_by_user_id`, `created_at`, `updated_at` | PK `id`; **unique** `organization_id`; no FK to organizations (Identity's schema); version = `xmin` (two members changing it at once) |
 | `ordering.standing_order_lines` | `id`, `standing_order_id`, `product_id`, `product_name_bn`, `product_name_en`, `unit`, `quantity` numeric(12,3) | PK `id`; FK `standing_order_id → standing_orders.id` (cascade); **unique** (`standing_order_id`, `product_id`) |
@@ -232,6 +234,6 @@ Frontends:
 
 - **Farm box subscriptions** for households: like a standing order, but the box's contents are chosen by ops each week.
 - **Editing a standing order line by line** (today it is replaced from an order) and an **admin list of standing orders**, if ops need them.
-- **Prepaid hold, part 2:** remind the buyer an hour before the hold ends.
+- **A preferred slot on the standing order** (today every order starts at the organization's default, and a buyer who always wants the other slot changes it each week).
 
 More detail: [docs/architecture.md](../architecture.md), sections 4.3, 4.4 and 5.

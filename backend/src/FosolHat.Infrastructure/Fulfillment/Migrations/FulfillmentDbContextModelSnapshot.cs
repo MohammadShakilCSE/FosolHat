@@ -110,6 +110,12 @@ namespace FosolHat.Infrastructure.Fulfillment.Migrations
                         .HasColumnType("character varying(500)")
                         .HasColumnName("delivery_address");
 
+                    b.Property<string>("DeliverySlot")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("delivery_slot");
+
                     b.Property<Guid?>("DriverUserId")
                         .HasColumnType("uuid")
                         .HasColumnName("driver_user_id");

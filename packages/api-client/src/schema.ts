@@ -3446,6 +3446,107 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/orders/{orderId}/delivery-slot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Changes when on delivery day the order arrives: Morning (6–10 am) or Afternoon (2–8 pm). Until the cut-off. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orderId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChangeDeliverySlotRequest"];
+                    "text/json": components["schemas"]["ChangeDeliverySlotRequest"];
+                    "application/*+json": components["schemas"]["ChangeDeliverySlotRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrderDto"];
+                        "application/json": components["schemas"]["OrderDto"];
+                        "text/json": components["schemas"]["OrderDto"];
+                    };
+                };
+                /** @description Not a known slot. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `order.not_yours`. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `order.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `order.cutoff_passed`, `order.locked` or `request.conflict`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orders/{orderId}/cancel": {
         parameters: {
             query?: never;
@@ -11721,6 +11822,11 @@ export interface components {
              */
             quantity: number;
         };
+        /** @description When on delivery day the order should arrive. */
+        ChangeDeliverySlotRequest: {
+            /** @description Morning (6–10 am) or Afternoon (2–8 pm). */
+            deliverySlot: components["schemas"]["DeliverySlot"];
+        };
         /** @description Body for changing an organization's market. */
         ChangeMarketRequest: {
             /** @description Dhaka or HubLocal. */
@@ -12119,6 +12225,8 @@ export interface components {
             deliveryAddress: string;
             /** @description The buyer's area. */
             area: string;
+            /** @description Morning (6–10 am) or Afternoon (2–8 pm). */
+            deliverySlot: components["schemas"]["DeliverySlot"];
             /**
              * Format: uuid
              * @description The hub that packs it, or null if not chosen yet.
@@ -12241,6 +12349,12 @@ export interface components {
          * @enum {unknown}
          */
         DeliveryProgress: "Packing" | "Packed" | "OutForDelivery" | "Delivered";
+        /**
+         * @description When on delivery day an order reaches the buyer (Bangladesh time). Chosen on the order (Ordering) and copied to the
+         *     delivery (Fulfillment), so it lives in Common.
+         * @enum {unknown}
+         */
+        DeliverySlot: "Morning" | "Afternoon";
         /**
          * @description Where a delivery is, from packing at the hub to the buyer's door.
          * @enum {unknown}
@@ -12705,6 +12819,8 @@ export interface components {
             organizationId: string;
             /** @description Whose prices it uses: Dhaka or HubLocal. */
             market: components["schemas"]["Market"];
+            /** @description When on delivery day it arrives: Morning (6–10 am) or Afternoon (2–8 pm). */
+            deliverySlot: components["schemas"]["DeliverySlot"];
             /** @description Draft (can still change), OnHold (waiting for payment), Locked (final) or Cancelled. */
             status: components["schemas"]["OrderStatus"];
             /** @description True when it was filled in automatically from the organization's standing order. */

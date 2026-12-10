@@ -5156,6 +5156,167 @@
         }
       }
     },
+    "/orders/{orderId}/delivery-slot": {
+      "put": {
+        "tags": [
+          "Orders"
+        ],
+        "summary": "Changes when on delivery day the order arrives: Morning (6–10 am) or Afternoon (2–8 pm). Until the cut-off.",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeDeliverySlotRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeDeliverySlotRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeDeliverySlotRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a known slot.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`order.not_yours`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`order.not_found`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`order.cutoff_passed`, `order.locked` or `request.conflict`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/orders/{orderId}/cancel": {
       "post": {
         "tags": [
@@ -17404,6 +17565,19 @@
         },
         "description": "Body for changing how much a farmer supplies."
       },
+      "ChangeDeliverySlotRequest": {
+        "required": [
+          "deliverySlot"
+        ],
+        "type": "object",
+        "properties": {
+          "deliverySlot": {
+            "description": "Morning (6–10 am) or Afternoon (2–8 pm).",
+            "$ref": "#/components/schemas/DeliverySlot"
+          }
+        },
+        "description": "When on delivery day the order should arrive."
+      },
       "ChangeMarketRequest": {
         "required": [
           "market"
@@ -18085,6 +18259,7 @@
           "contactPhone",
           "deliveryAddress",
           "area",
+          "deliverySlot",
           "hubId",
           "hubName",
           "driverUserId",
@@ -18144,6 +18319,10 @@
           "area": {
             "type": "string",
             "description": "The buyer's area."
+          },
+          "deliverySlot": {
+            "description": "Morning (6–10 am) or Afternoon (2–8 pm).",
+            "$ref": "#/components/schemas/DeliverySlot"
           },
           "hubId": {
             "type": [
@@ -18369,6 +18548,13 @@
           "Delivered"
         ],
         "description": "Where a delivery is, as other business areas see it."
+      },
+      "DeliverySlot": {
+        "enum": [
+          "Morning",
+          "Afternoon"
+        ],
+        "description": "When on delivery day an order reaches the buyer (Bangladesh time). Chosen on the order (Ordering) and copied to the\r\ndelivery (Fulfillment), so it lives in Common."
       },
       "DeliveryStatus": {
         "enum": [
@@ -19209,6 +19395,7 @@
           "cycleId",
           "organizationId",
           "market",
+          "deliverySlot",
           "status",
           "fromStandingOrder",
           "cutoffAt",
@@ -19243,6 +19430,10 @@
           "market": {
             "description": "Whose prices it uses: Dhaka or HubLocal.",
             "$ref": "#/components/schemas/Market"
+          },
+          "deliverySlot": {
+            "description": "When on delivery day it arrives: Morning (6–10 am) or Afternoon (2–8 pm).",
+            "$ref": "#/components/schemas/DeliverySlot"
           },
           "status": {
             "description": "Draft (can still change), OnHold (waiting for payment), Locked (final) or Cancelled.",

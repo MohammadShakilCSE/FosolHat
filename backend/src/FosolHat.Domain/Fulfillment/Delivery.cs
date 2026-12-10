@@ -28,9 +28,12 @@ public class Delivery : Entity
     /// <param name="orderId">The locked order (Ordering).</param>
     /// <param name="buyer">The buyer organization's name and where to deliver, copied in.</param>
     /// <param name="lines">The order's lines.</param>
+    /// <param name="deliverySlot">When on delivery day the buyer wants it, copied from the order.</param>
     /// <param name="now">The current time (UTC).</param>
-    public Delivery(Guid cycleId, Guid orderId, DeliveryBuyer buyer, IEnumerable<DeliveryOrderLine> lines, DateTimeOffset now)
+    public Delivery(
+        Guid cycleId, Guid orderId, DeliveryBuyer buyer, IEnumerable<DeliveryOrderLine> lines, DeliverySlot deliverySlot, DateTimeOffset now)
     {
+        DeliverySlot = deliverySlot;
         CycleId = cycleId;
         OrderId = orderId;
         OrganizationId = buyer.OrganizationId;
@@ -73,6 +76,9 @@ public class Delivery : Entity
 
     /// <summary>The buyer's area, e.g. "Dhanmondi", for planning the route.</summary>
     public string Area { get; private set; }
+
+    /// <summary>When on delivery day it should arrive: Morning (6–10 am) or Afternoon (2–8 pm). Copied from the order.</summary>
+    public DeliverySlot DeliverySlot { get; private set; }
 
     /// <summary>The hub that packs it (Supply), or null until ops choose one.</summary>
     public Guid? HubId { get; private set; }

@@ -72,6 +72,23 @@ public class OrdersController : ControllerBase
         return Ok(order);
     }
 
+    /// <summary>Changes when on delivery day the order arrives: Morning (6–10 am) or Afternoon (2–8 pm). Until the cut-off.</summary>
+    /// <response code="400">Not a known slot.</response>
+    /// <response code="403">`order.not_yours`.</response>
+    /// <response code="404">`order.not_found`.</response>
+    /// <response code="409">`order.cutoff_passed`, `order.locked` or `request.conflict`.</response>
+    [HttpPut("{orderId:guid}/delivery-slot")]
+    [ProducesResponseType<OrderDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<OrderDto>> ChangeDeliverySlot(
+        Guid orderId, ChangeDeliverySlotRequest request, CancellationToken cancellationToken)
+    {
+        var order = await _orderService.ChangeDeliverySlotAsync(orderId, request, cancellationToken);
+        return Ok(order);
+    }
+
     /// <summary>Cancels one of the caller's organization's orders. Setting a line again before the cut-off starts a new, empty draft.</summary>
     /// <response code="403">`order.not_yours`.</response>
     /// <response code="404">`order.not_found`.</response>

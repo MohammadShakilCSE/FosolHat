@@ -26,7 +26,7 @@ public class UndeliveredOrdersTests
     private Order LockedOrder(decimal kilos)
     {
         var cutoff = _timeProvider.Now.AddDays(-2);
-        var order = new Order(Guid.NewGuid(), _organizationId, Guid.NewGuid(), Market.Dhaka, cutoff, cutoff.AddDays(-1));
+        var order = new Order(Guid.NewGuid(), _organizationId, Guid.NewGuid(), Market.Dhaka, DeliverySlot.Morning, cutoff, cutoff.AddDays(-1));
         order.SetLine(new OrderProduct(Guid.NewGuid(), "আলু", "Potato", "Kg", 50, false), kilos, cutoff.AddDays(-1));
         order.Lock(cutoff);
         return order;

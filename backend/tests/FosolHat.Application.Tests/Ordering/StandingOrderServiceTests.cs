@@ -19,7 +19,7 @@ public class StandingOrderServiceTests
     private readonly StandingOrderService _service;
 
     private readonly Guid _buyerId = Guid.NewGuid();
-    private readonly OrganizationInfo _organization = new(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5, Road 2", "Dhanmondi");
+    private readonly OrganizationInfo _organization = new(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5, Road 2", "Dhanmondi", DeliverySlot.Morning);
     private readonly OrderProduct _tomato = new(Guid.NewGuid(), "টমেটো", "Tomato", "Kg", 60, false);
 
     public StandingOrderServiceTests()
@@ -33,7 +33,7 @@ public class StandingOrderServiceTests
 
     private Order ExistingOrder(Guid organizationId, decimal tomatoKg)
     {
-        var order = new Order(Guid.NewGuid(), organizationId, _buyerId, Market.Dhaka, _timeProvider.Now.AddDays(1), _timeProvider.Now);
+        var order = new Order(Guid.NewGuid(), organizationId, _buyerId, Market.Dhaka, DeliverySlot.Morning, _timeProvider.Now.AddDays(1), _timeProvider.Now);
         order.SetLine(_tomato, tomatoKg, _timeProvider.Now);
         _orderRepository.GetByIdAsync(order.Id, Arg.Any<CancellationToken>()).Returns(order);
         return order;

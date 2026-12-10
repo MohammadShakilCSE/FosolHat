@@ -21,6 +21,12 @@ public interface IOrderService
     /// </summary>
     Task<OrderDto> SetLineAsync(Guid cycleId, Guid productId, SetOrderLineRequest request, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Changes when on delivery day one of the caller's organization's orders arrives, before the cut-off.
+    /// Throws BusinessRuleException (order.cutoff_passed, order.locked).
+    /// </summary>
+    Task<OrderDto> ChangeDeliverySlotAsync(Guid orderId, ChangeDeliverySlotRequest request, CancellationToken cancellationToken);
+
     /// <summary>Cancels one of the caller's organization's orders, before the cut-off.</summary>
     Task<OrderDto> CancelAsync(Guid orderId, CancellationToken cancellationToken);
 }

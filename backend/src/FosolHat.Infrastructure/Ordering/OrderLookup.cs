@@ -36,7 +36,7 @@ public class OrderLookup : IOrderLookup
                 lines.Add(new OrderLineInfo(line.ProductId, line.ProductNameBn, line.ProductNameEn, line.Unit, line.Quantity, line.UnitPrice));
             }
 
-            result.Add(new LockedOrderInfo(order.Id, order.OrganizationId, lines));
+            result.Add(new LockedOrderInfo(order.Id, order.OrganizationId, order.DeliverySlot, lines));
         }
 
         return result;

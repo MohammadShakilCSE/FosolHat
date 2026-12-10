@@ -15,7 +15,7 @@ public class StandingOrderTests
 
     private Order CreateOrder(Guid organizationId, params (OrderProduct Product, decimal Quantity)[] lines)
     {
-        var order = new Order(Guid.NewGuid(), organizationId, _userId, Market.Dhaka, Now.AddDays(1), Now);
+        var order = new Order(Guid.NewGuid(), organizationId, _userId, Market.Dhaka, DeliverySlot.Morning, Now.AddDays(1), Now);
         foreach (var line in lines)
         {
             order.SetLine(line.Product, line.Quantity, Now);

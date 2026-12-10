@@ -80,7 +80,7 @@ public class DeliveryService : IDeliveryService
                 lines.Add(new DeliveryOrderLine(line.ProductId, line.NameBn, line.NameEn, line.Unit, line.Quantity, line.UnitPrice));
             }
 
-            _deliveryRepository.Add(new Delivery(request.CycleId, order.Id, buyer, lines, now));
+            _deliveryRepository.Add(new Delivery(request.CycleId, order.Id, buyer, lines, order.DeliverySlot, now));
         }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);

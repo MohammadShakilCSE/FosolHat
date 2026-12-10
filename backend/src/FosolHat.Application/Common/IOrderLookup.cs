@@ -1,3 +1,5 @@
+using FosolHat.Domain.Common;
+
 namespace FosolHat.Application.Common;
 
 /// <summary>
@@ -49,8 +51,9 @@ public record HeldOrderInfo(Guid OrderId, Guid OrganizationId, decimal AmountMis
 /// <summary>A locked order, as other business areas see it.</summary>
 /// <param name="Id">Order id.</param>
 /// <param name="OrganizationId">The buyer organization.</param>
+/// <param name="DeliverySlot">When on delivery day the buyer wants it.</param>
 /// <param name="Lines">What was ordered.</param>
-public record LockedOrderInfo(Guid Id, Guid OrganizationId, List<OrderLineInfo> Lines);
+public record LockedOrderInfo(Guid Id, Guid OrganizationId, DeliverySlot DeliverySlot, List<OrderLineInfo> Lines);
 
 /// <summary>One product in a locked order.</summary>
 /// <param name="ProductId">Product id.</param>

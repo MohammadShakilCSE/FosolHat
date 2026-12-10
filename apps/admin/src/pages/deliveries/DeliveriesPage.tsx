@@ -4,6 +4,7 @@ import { Alert, App, Button, Card, Flex, Select, Space, Table, Tag, Typography, 
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { api, queryClient } from "../../api";
+import { deliverySlotColors, deliverySlotLabels } from "../../common/deliverySlot";
 import { deliveryStatusColors, deliveryStatusLabels, deliveryStatuses } from "../../common/deliveryStatus";
 import { getErrorMessage } from "../../common/errors";
 import { formatDateTime, formatTaka } from "../../common/format";
@@ -82,6 +83,10 @@ export function DeliveriesPage() {
           <Typography.Text type="secondary">{row.area}</Typography.Text>
         </div>
       ),
+    },
+    {
+      title: "Slot",
+      render: (_, row) => <Tag color={deliverySlotColors[row.deliverySlot]}>{deliverySlotLabels[row.deliverySlot]}</Tag>,
     },
     {
       title: "Hub",
