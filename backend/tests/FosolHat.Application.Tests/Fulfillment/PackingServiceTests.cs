@@ -36,7 +36,7 @@ public class PackingServiceTests
     private Delivery DeliveryAt(Guid hubId)
     {
         var buyer = new DeliveryBuyer(Guid.NewGuid(), "Spice Garden", "+8801711111111", "House 5", "Dhanmondi");
-        var delivery = new Delivery(Guid.NewGuid(), Guid.NewGuid(), buyer, [new DeliveryOrderLine(Guid.NewGuid(), "টমেটো", "Tomato", "Kg", 10, 60)], _timeProvider.Now);
+        var delivery = new Delivery(Guid.NewGuid(), Guid.NewGuid(), buyer, [new DeliveryOrderLine(Guid.NewGuid(), "টমেটো", "Tomato", "Kg", 10, 60)], DeliverySlot.Morning, _timeProvider.Now);
         delivery.Assign(hubId, null, _timeProvider.Now);
         _deliveryRepository.GetByIdAsync(delivery.Id, Arg.Any<CancellationToken>()).Returns(delivery);
         return delivery;

@@ -92,4 +92,13 @@ public class OrganizationTests
 
         Assert.Equal(Market.HubLocal, organization.Market);
     }
+
+    [Theory]
+    [InlineData(OrganizationType.Restaurant, DeliverySlot.Morning)]
+    [InlineData(OrganizationType.Shop, DeliverySlot.Morning)]
+    [InlineData(OrganizationType.Household, DeliverySlot.Afternoon)]
+    public void Households_get_afternoon_deliveries_and_businesses_morning(OrganizationType type, DeliverySlot expected)
+    {
+        Assert.Equal(expected, Organization.DefaultDeliverySlotFor(type));
+    }
 }

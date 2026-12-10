@@ -23,4 +23,6 @@ public interface IOrganizationLookup
 /// <param name="ContactPhone">Who to call about orders and deliveries.</param>
 /// <param name="DeliveryAddress">Where orders are delivered.</param>
 /// <param name="Area">The area, e.g. "Dhanmondi".</param>
-public record OrganizationInfo(Guid Id, string Name, Market Market, string ContactPhone, string DeliveryAddress, string Area);
+/// <param name="DefaultDeliverySlot">The slot its new orders start with (households Afternoon, businesses Morning).</param>
+public record OrganizationInfo(
+    Guid Id, string Name, Market Market, string ContactPhone, string DeliveryAddress, string Area, DeliverySlot DefaultDeliverySlot);

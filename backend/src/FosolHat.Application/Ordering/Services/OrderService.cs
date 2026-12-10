@@ -146,7 +146,8 @@ public class OrderService : IOrderService
         if (order == null)
         {
             // The unique index (cycle, organization) stops a second order if two members start one at the same moment.
-            order = new Order(cycleId, organization.Id, buyerId, organization.Market, cycle.CutoffAt, now);
+            order = new Order(
+                cycleId, organization.Id, buyerId, organization.Market, organization.DefaultDeliverySlot, cycle.CutoffAt, now);
             _orderRepository.Add(order);
         }
 
@@ -169,6 +170,16 @@ public class OrderService : IOrderService
         }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+        return OrderDto.From(order);
+    }
+
+    public async Task<OrderDto> ChangeDeliverySlotAsync(Guid orderId, ChangeDeliverySlotRequest request, CancellationToken cancellationToken)
+    {
+        var order = await LoadMyOrderAsync(orderId, cancellationToken);
+
+        order.ChangeDeliverySlot(request.DeliverySlot, _timeProvider.GetUtcNow());
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
         return OrderDto.From(order);
     }
 

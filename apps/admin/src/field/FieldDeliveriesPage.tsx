@@ -3,6 +3,7 @@ import type { Schema } from "@fosolhat/api-client";
 import { Alert, App, Button, Card, Empty, Flex, Space, Spin, Tag, Typography } from "antd";
 import { useState } from "react";
 import { api, queryClient } from "../api";
+import { deliverySlotColors, deliverySlotLabels } from "../common/deliverySlot";
 import { deliveryStatusColors, deliveryStatusLabels } from "../common/deliveryStatus";
 import { getErrorMessage } from "../common/errors";
 import { formatDateTime, formatTaka } from "../common/format";
@@ -53,7 +54,13 @@ export function FieldDeliveriesPage() {
           <Card
             key={delivery.id}
             title={delivery.organizationName}
-            extra={<Tag color={deliveryStatusColors[delivery.status]}>{deliveryStatusLabels[delivery.status]}</Tag>}
+            extra={
+              <Space size={4} wrap>
+                {/* The route is sorted morning first; the slot tells the driver when the buyer expects them. */}
+                <Tag color={deliverySlotColors[delivery.deliverySlot]}>{deliverySlotLabels[delivery.deliverySlot]}</Tag>
+                <Tag color={deliveryStatusColors[delivery.status]}>{deliveryStatusLabels[delivery.status]}</Tag>
+              </Space>
+            }
             style={{ opacity: delivery.status === "Delivered" ? 0.7 : 1 }}
           >
             <Typography.Paragraph style={{ marginBottom: 4 }}>

@@ -1,4 +1,5 @@
 using FosolHat.Application.Common;
+using FosolHat.Domain.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace FosolHat.Infrastructure.Identity;
@@ -18,7 +19,9 @@ public class OrganizationLookup : IOrganizationLookup
         return await _db.Organizations
             .AsNoTracking()
             .Where(o => o.Members.Any(m => m.UserId == userId))
-            .Select(o => new OrganizationInfo(o.Id, o.Name, o.Market, o.ContactPhone, o.DeliveryAddress, o.Area))
+            // DefaultDeliverySlotFor runs in C# on the loaded row (EF Core allows that in the last Select).
+            .Select(o => new OrganizationInfo(
+                o.Id, o.Name, o.Market, o.ContactPhone, o.DeliveryAddress, o.Area, Organization.DefaultDeliverySlotFor(o.Type)))
             .FirstOrDefaultAsync(cancellationToken);
     }
 
@@ -32,7 +35,9 @@ public class OrganizationLookup : IOrganizationLookup
         return await _db.Organizations
             .AsNoTracking()
             .Where(o => organizationIds.Contains(o.Id))
-            .Select(o => new OrganizationInfo(o.Id, o.Name, o.Market, o.ContactPhone, o.DeliveryAddress, o.Area))
+            // DefaultDeliverySlotFor runs in C# on the loaded row (EF Core allows that in the last Select).
+            .Select(o => new OrganizationInfo(
+                o.Id, o.Name, o.Market, o.ContactPhone, o.DeliveryAddress, o.Area, Organization.DefaultDeliverySlotFor(o.Type)))
             .ToListAsync(cancellationToken);
     }
 }

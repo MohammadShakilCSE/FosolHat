@@ -22,7 +22,7 @@ public class DeliveryServiceTests
     private readonly DeliveryService _service;
 
     private readonly CycleInfo _cycle;
-    private readonly OrganizationInfo _spiceGarden = new(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5, Road 2", "Dhanmondi");
+    private readonly OrganizationInfo _spiceGarden = new(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5, Road 2", "Dhanmondi", DeliverySlot.Morning);
     private readonly HubInfo _openHub = new(Guid.NewGuid(), "Savar hub", IsActive: true);
     private readonly HubInfo _closedHub = new(Guid.NewGuid(), "Old hub", IsActive: false);
     private readonly UserInfo _driver = new(Guid.NewGuid(), "+8801733333333", Roles.Driver, IsActive: true);
@@ -46,13 +46,13 @@ public class DeliveryServiceTests
 
     private LockedOrderInfo LockedOrder()
     {
-        return new LockedOrderInfo(Guid.NewGuid(), _spiceGarden.Id, [new OrderLineInfo(Guid.NewGuid(), "টমেটো", "Tomato", "Kg", 10, 60)]);
+        return new LockedOrderInfo(Guid.NewGuid(), _spiceGarden.Id, DeliverySlot.Afternoon, [new OrderLineInfo(Guid.NewGuid(), "টমেটো", "Tomato", "Kg", 10, 60)]);
     }
 
     private Delivery ExistingDelivery()
     {
         var buyer = new DeliveryBuyer(_spiceGarden.Id, "Spice Garden", "+8801711111111", "House 5", "Dhanmondi");
-        var delivery = new Delivery(_cycle.Id, Guid.NewGuid(), buyer, [new DeliveryOrderLine(Guid.NewGuid(), "টমেটো", "Tomato", "Kg", 10, 60)], _timeProvider.Now);
+        var delivery = new Delivery(_cycle.Id, Guid.NewGuid(), buyer, [new DeliveryOrderLine(Guid.NewGuid(), "টমেটো", "Tomato", "Kg", 10, 60)], DeliverySlot.Morning, _timeProvider.Now);
         _deliveryRepository.GetByIdAsync(delivery.Id, Arg.Any<CancellationToken>()).Returns(delivery);
         return delivery;
     }
@@ -69,7 +69,8 @@ public class DeliveryServiceTests
 
         Assert.Equal(1, result.Created);
         _deliveryRepository.Received(1).Add(Arg.Is<Delivery>(d =>
-            d.OrderId == newOrder.Id && d.OrganizationName == "Spice Garden" && d.DeliveryAddress == "House 5, Road 2" && d.Lines.Count == 1));
+            d.OrderId == newOrder.Id && d.OrganizationName == "Spice Garden" && d.DeliveryAddress == "House 5, Road 2" && d.Lines.Count == 1
+            && d.DeliverySlot == DeliverySlot.Afternoon));
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 

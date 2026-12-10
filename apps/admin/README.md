@@ -42,6 +42,7 @@ src/
 ├── common/
 │   ├── errors.ts         getErrorMessage(error): API error → sentence for a message box
 │   ├── format.ts         dates and times in Bangladesh time, week days, units, markets, taka amounts
+│   ├── deliverySlot.ts   delivery slot labels and colours (deliveries table, driver stops)
 │   ├── deliveryStatus.ts delivery status labels and colours (admin and field pages)
 │   └── shipmentStatus.ts truck status labels and colours
 └── pages/                one folder per area; a page lists, a *FormModal creates and edits

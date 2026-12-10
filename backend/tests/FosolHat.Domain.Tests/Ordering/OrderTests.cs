@@ -15,7 +15,7 @@ public class OrderTests
     private static Order CreateDraft()
     {
         return new Order(
-            cycleId: Guid.NewGuid(), organizationId: Guid.NewGuid(), createdByUserId: Guid.NewGuid(), Market.Dhaka, Cutoff, Now);
+            cycleId: Guid.NewGuid(), organizationId: Guid.NewGuid(), createdByUserId: Guid.NewGuid(), Market.Dhaka, DeliverySlot.Morning, Cutoff, Now);
     }
 
     [Fact]
@@ -229,5 +229,17 @@ public class OrderTests
 
         Assert.Equal("order.not_on_hold", Assert.Throws<BusinessRuleException>(() => order.Release(Cutoff)).Code);
         Assert.Equal("order.not_on_hold", Assert.Throws<BusinessRuleException>(() => order.CancelHold(Cutoff)).Code);
+    }
+
+    [Fact]
+    public void The_delivery_slot_can_change_until_the_cutoff()
+    {
+        var order = CreateDraft();
+
+        order.ChangeDeliverySlot(DeliverySlot.Afternoon, Now);
+        Assert.Equal(DeliverySlot.Afternoon, order.DeliverySlot);
+
+        var exception = Assert.Throws<BusinessRuleException>(() => order.ChangeDeliverySlot(DeliverySlot.Morning, Cutoff));
+        Assert.Equal("order.cutoff_passed", exception.Code);
     }
 }

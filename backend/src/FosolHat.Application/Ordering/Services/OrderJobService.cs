@@ -213,7 +213,8 @@ public class OrderJobService : IOrderJobService
         StandingOrder standingOrder, OrganizationInfo organization, CycleInfo cycle, List<ProductPriceInfo> prices, DateTimeOffset now)
     {
         var order = new Order(
-            cycle.Id, organization.Id, standingOrder.UpdatedByUserId, organization.Market, cycle.CutoffAt, now, fromStandingOrder: true);
+            cycle.Id, organization.Id, standingOrder.UpdatedByUserId, organization.Market, organization.DefaultDeliverySlot, cycle.CutoffAt,
+            now, fromStandingOrder: true);
 
         foreach (var line in standingOrder.Lines)
         {

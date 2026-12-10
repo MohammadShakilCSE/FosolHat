@@ -22,6 +22,7 @@ Status: `Pending` (packing) → `Packed` → `OutForDelivery` → `Delivered`.
 |---|---|
 | `CycleId`, `OrderId` | The cycle and the locked order (Ordering). **One delivery per order** (unique `order_id`) |
 | `OrganizationId`, `OrganizationName`, `ContactPhone`, `DeliveryAddress`, `Area` | The buyer, **copied in** from Identity when the delivery is created |
+| `DeliverySlot` | `Morning` (6–10 am) or `Afternoon` (2–8 pm), copied from the order. Lists and the driver's route show morning deliveries first, then by area |
 | `HubId` | The hub that packs it (Supply), or null until ops choose one |
 | `DriverUserId` | The driver (Identity user with the Driver role), or null |
 | `ShipmentId` | The truck run it travels on to Dhaka, or null (picked up at the hub) |
@@ -175,11 +176,11 @@ POST /field/deliveries/01a2.../complete
 
 ## Database
 
-Schema **`fulfillment`**. Migrations are in `FosolHat.Infrastructure/Fulfillment/Migrations/` (`InitialFulfillment`, `AddProofOfDelivery`, `AddShipments`), and the history table is `fulfillment.__ef_migrations_history`.
+Schema **`fulfillment`**. Migrations are in `FosolHat.Infrastructure/Fulfillment/Migrations/` (`InitialFulfillment`, `AddProofOfDelivery`, `AddShipments`, `AddDeliverySlot`), and the history table is `fulfillment.__ef_migrations_history`.
 
 | Table | Columns | Keys and indexes |
 |---|---|---|
-| `fulfillment.deliveries` | `id`, `cycle_id`, `order_id`, `organization_id`, `organization_name`, `contact_phone`, `delivery_address`, `area`, `hub_id`, `driver_user_id`, `shipment_id` (nullable), `status` (text), `receiver_name`, `note`, `proof_photo_file_name` (nullable), `delivered_latitude`, `delivered_longitude` (9,6, nullable), `packed_at`, `picked_up_at`, `delivered_at` (nullable), `created_at`, `updated_at`, `xmin` (row version) | PK `id`; **unique** `order_id`; index (`cycle_id`, `hub_id`); index `driver_user_id`; no foreign keys to other schemas |
+| `fulfillment.deliveries` | `id`, `cycle_id`, `order_id`, `organization_id`, `organization_name`, `contact_phone`, `delivery_address`, `area`, `delivery_slot` (text), `hub_id`, `driver_user_id`, `shipment_id` (nullable), `status` (text), `receiver_name`, `note`, `proof_photo_file_name` (nullable), `delivered_latitude`, `delivered_longitude` (9,6, nullable), `packed_at`, `picked_up_at`, `delivered_at` (nullable), `created_at`, `updated_at`, `xmin` (row version) | PK `id`; **unique** `order_id`; index (`cycle_id`, `hub_id`); index `driver_user_id`; no foreign keys to other schemas |
 | `fulfillment.shipments` | `id`, `cycle_id`, `hub_id`, `vehicle_number`, `truck_driver_name`, `truck_driver_phone`, `status` (text), `dispatched_at`, `arrived_at` (nullable), `created_at`, `updated_at`, `xmin` (row version) | PK `id`; index (`cycle_id`, `hub_id`); FK `deliveries.shipment_id → shipments.id` (restrict) |
 | `fulfillment.delivery_lines` | `id`, `delivery_id`, `product_id`, `product_name_bn`, `product_name_en`, `unit`, `ordered_quantity` (12,3), `unit_price` (12,2), `accepted_quantity` (12,3, nullable) | PK `id`; FK `delivery_id → deliveries.id` (cascade) |
 | `fulfillment.crates` | `id`, `delivery_id`, `cycle_id`, `qr_code`, `packed_by_user_id`, `packed_at` | PK `id`; FK `delivery_id → deliveries.id` (cascade); **unique** (`cycle_id`, `qr_code`) |
@@ -223,7 +224,6 @@ Frontend (admin app, `apps/admin/src/`):
 
 - **Proof of delivery, more:** the buyer's signature, and camera QR scanning in the browser for packing. Clean up photos after some months.
 - **Shipments, more:** hub agents loading the truck by scanning crates in the field app; an SMS to buyers when the truck leaves; a printable loading list.
-- **Delivery slots:** B2B 6–10 am, homes 2–8 pm.
 - Linking crates to the **harvest logs** they came from (traceability).
 
 More detail: [docs/architecture.md](../architecture.md), sections 4.3, 4.4 and 5.

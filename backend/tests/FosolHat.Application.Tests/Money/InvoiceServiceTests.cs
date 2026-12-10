@@ -18,7 +18,7 @@ public class InvoiceServiceTests
 
     private readonly Guid _buyerId = Guid.NewGuid();
     private readonly OrganizationInfo _organization =
-        new(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5, Road 2", "Dhanmondi");
+        new(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5, Road 2", "Dhanmondi", DeliverySlot.Morning);
 
     public InvoiceServiceTests()
     {

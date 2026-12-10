@@ -17,6 +17,7 @@ public class DeliveryConfiguration : IEntityTypeConfiguration<Delivery>
         builder.Property(d => d.DeliveryAddress).HasMaxLength(500);
         builder.Property(d => d.Area).HasMaxLength(100);
         builder.Property(d => d.Status).HasConversion<string>().HasMaxLength(20);
+        builder.Property(d => d.DeliverySlot).HasConversion<string>().HasMaxLength(20);
         builder.Property(d => d.ReceiverName).HasMaxLength(100);
         builder.Property(d => d.Note).HasMaxLength(300);
         builder.Property(d => d.ProofPhotoFileName).HasMaxLength(100);

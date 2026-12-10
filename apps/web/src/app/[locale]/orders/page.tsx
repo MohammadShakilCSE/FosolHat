@@ -82,6 +82,10 @@ async function OrderDetails({
           {t("OrderDetails.title", { cutoff: format.dateTime(new Date(order.cutoffAt), date) })}
         </h1>
         <p className="mt-2 text-lg text-text-secondary">{statusLine(order, t)}</p>
+        <p className="mt-1 text-text-secondary">
+          {t("Order.deliverySlot.title")}: {t(`Order.deliverySlot.${order.deliverySlot}`)}{" "}
+          {t(`Order.deliverySlot.${order.deliverySlot}Time`)}
+        </p>
       </div>
 
       {order.status === "OnHold" && order.holdUntil && (

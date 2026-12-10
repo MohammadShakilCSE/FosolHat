@@ -25,7 +25,7 @@ public class OrderJobServiceTests
     private readonly FixedTimeProvider _timeProvider = new();
     private readonly OrderJobService _service;
 
-    private readonly OrganizationInfo _organization = new(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5, Road 2", "Dhanmondi");
+    private readonly OrganizationInfo _organization = new(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5, Road 2", "Dhanmondi", DeliverySlot.Morning);
     private readonly CycleInfo _openCycle;
     private readonly ProductPriceInfo _tomato = new(Guid.NewGuid(), "টমেটো", "Tomato", "Kg", 60, 45, 10);
     private readonly ProductPriceInfo _cabbage = new(Guid.NewGuid(), "বাঁধাকপি", "Cabbage", "Piece", 35, 25, 10);
@@ -65,7 +65,7 @@ public class OrderJobServiceTests
     private Order DraftPastCutoff()
     {
         var cutoff = _timeProvider.Now.AddHours(-1);
-        var order = new Order(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Market.Dhaka, cutoff, cutoff.AddDays(-1));
+        var order = new Order(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Market.Dhaka, DeliverySlot.Morning, cutoff, cutoff.AddDays(-1));
         order.SetLine(new OrderProduct(Guid.NewGuid(), "আলু", "Potato", "Kg", 36, false), 5, cutoff.AddDays(-1));
         return order;
     }
@@ -82,7 +82,7 @@ public class OrderJobServiceTests
     private StandingOrder ActiveStandingOrder(params (ProductPriceInfo Product, decimal Quantity)[] lines)
     {
         var lastWeek = _timeProvider.Now.AddDays(-7);
-        var lastWeeksOrder = new Order(Guid.NewGuid(), _organization.Id, Guid.NewGuid(), Market.Dhaka, lastWeek.AddDays(1), lastWeek);
+        var lastWeeksOrder = new Order(Guid.NewGuid(), _organization.Id, Guid.NewGuid(), Market.Dhaka, DeliverySlot.Morning, lastWeek.AddDays(1), lastWeek);
         foreach (var line in lines)
         {
             var product = new OrderProduct(
@@ -158,9 +158,9 @@ public class OrderJobServiceTests
     public async Task LockDueOrders_locks_full_orders_and_cancels_empty_ones()
     {
         var cutoff = _timeProvider.Now.AddHours(-1);
-        var full = new Order(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Market.Dhaka, cutoff, cutoff.AddDays(-1));
+        var full = new Order(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Market.Dhaka, DeliverySlot.Morning, cutoff, cutoff.AddDays(-1));
         full.SetLine(new OrderProduct(Guid.NewGuid(), "আলু", "Potato", "Kg", 36, false), 5, cutoff.AddDays(-1));
-        var empty = new Order(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Market.Dhaka, cutoff, cutoff.AddDays(-1));
+        var empty = new Order(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Market.Dhaka, DeliverySlot.Morning, cutoff, cutoff.AddDays(-1));
         _orderRepository.ListDraftsPastCutoffAsync(_timeProvider.Now, Arg.Any<CancellationToken>()).Returns([full, empty]);
 
         var count = await _service.LockDueOrdersAsync(CancellationToken.None);

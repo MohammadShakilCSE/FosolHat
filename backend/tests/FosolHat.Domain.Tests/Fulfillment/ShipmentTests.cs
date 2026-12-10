@@ -20,7 +20,7 @@ public class ShipmentTests
 
     private Delivery PackedDelivery(Guid? hubId = null, Guid? cycleId = null)
     {
-        var delivery = new Delivery(cycleId ?? _cycleId, Guid.NewGuid(), _buyer, [_tomato], Now);
+        var delivery = new Delivery(cycleId ?? _cycleId, Guid.NewGuid(), _buyer, [_tomato], DeliverySlot.Morning, Now);
         delivery.Assign(hubId ?? _hubId, null, Now);
         delivery.AddCrate("FH-001", Guid.NewGuid(), Now);
         delivery.MarkPacked(Now);
@@ -70,7 +70,7 @@ public class ShipmentTests
         var otherWeek = Assert.Throws<BusinessRuleException>(() => shipment.Load(PackedDelivery(cycleId: Guid.NewGuid()), Now));
         Assert.Equal("shipment.wrong_cycle", otherWeek.Code);
 
-        var packing = new Delivery(_cycleId, Guid.NewGuid(), _buyer, [_tomato], Now);
+        var packing = new Delivery(_cycleId, Guid.NewGuid(), _buyer, [_tomato], DeliverySlot.Morning, Now);
         packing.Assign(_hubId, null, Now);
         var notPacked = Assert.Throws<BusinessRuleException>(() => shipment.Load(packing, Now));
         Assert.Equal("delivery.not_packed", notPacked.Code);

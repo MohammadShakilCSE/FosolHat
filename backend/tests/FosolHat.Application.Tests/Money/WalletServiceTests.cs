@@ -16,7 +16,7 @@ public class WalletServiceTests
     private readonly WalletService _service;
 
     private readonly Guid _buyerId = Guid.NewGuid();
-    private readonly OrganizationInfo _spiceGarden = new(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5", "Dhanmondi");
+    private readonly OrganizationInfo _spiceGarden = new(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5", "Dhanmondi", DeliverySlot.Morning);
 
     public WalletServiceTests()
     {

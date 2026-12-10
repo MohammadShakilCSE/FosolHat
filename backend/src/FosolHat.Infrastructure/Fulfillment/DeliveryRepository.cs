@@ -1,3 +1,4 @@
+using FosolHat.Domain.Common;
 using FosolHat.Application.Fulfillment.Interfaces;
 using FosolHat.Domain.Fulfillment;
 using Microsoft.EntityFrameworkCore;
@@ -34,7 +35,12 @@ public class DeliveryRepository : IDeliveryRepository
             query = query.Where(d => d.HubId == hubId);
         }
 
-        return await query.OrderBy(d => d.Area).ThenBy(d => d.OrganizationName).ToListAsync(cancellationToken);
+        // Slots are stored as text, so sorting on the column would put "Afternoon" first: sort Morning first explicitly.
+        return await query
+            .OrderBy(d => d.DeliverySlot == DeliverySlot.Morning ? 0 : 1)
+            .ThenBy(d => d.Area)
+            .ThenBy(d => d.OrganizationName)
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<List<Delivery>> ListForDriverAsync(Guid driverUserId, DateTimeOffset deliveredSince, CancellationToken cancellationToken)
@@ -45,7 +51,9 @@ public class DeliveryRepository : IDeliveryRepository
             .Include(d => d.Crates)
             .Where(d => d.DriverUserId == driverUserId)
             .Where(d => d.Status != DeliveryStatus.Delivered || d.DeliveredAt >= deliveredSince)
-            .OrderBy(d => d.Area)
+            // Morning stops first: the route follows the day (sorted explicitly, the column is text).
+            .OrderBy(d => d.DeliverySlot == DeliverySlot.Morning ? 0 : 1)
+            .ThenBy(d => d.Area)
             .ThenBy(d => d.OrganizationName)
             .ToListAsync(cancellationToken);
     }

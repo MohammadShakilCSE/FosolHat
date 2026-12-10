@@ -4,13 +4,17 @@ import type { Schema } from "@fosolhat/api-client/fetch";
 import { useFormatter, useLocale, useTranslations } from "next-intl";
 import { useState, useTransition } from "react";
 import { Link } from "@/i18n/navigation";
-import { cancelOrder, setOrderLine, type OrderResult } from "@/orders/actions";
+import { cancelOrder, changeDeliverySlot, setOrderLine, type OrderResult } from "@/orders/actions";
 import { saveStandingOrderFromOrder } from "@/standing-orders/actions";
 import { takaFormat } from "@/lib/money";
 import { QuantityControl } from "./QuantityControl";
 
 type Order = Schema<"OrderDto">;
 type CatalogCategory = Schema<"CatalogCategoryDto">;
+type DeliverySlot = Schema<"DeliverySlot">;
+
+// In delivery-day order. Must match the backend (Domain/Common/DeliverySlot.cs).
+const deliverySlots: DeliverySlot[] = ["Morning", "Afternoon"];
 
 interface OrderFormProps {
   /** Whose order it is: every member of the organization sees and changes the same order. */
@@ -79,6 +83,13 @@ export function OrderForm({ organizationName, cycleId, cutoffAt, categories, ini
       setErrorCode(result.errorCode);
       setSavedAsStandingOrder(result.errorCode === null);
     });
+  }
+
+  function chooseSlot(deliverySlot: DeliverySlot) {
+    if (order !== null && order.deliverySlot !== deliverySlot) {
+      const orderId = order.id;
+      save(() => changeDeliverySlot(orderId, deliverySlot));
+    }
   }
 
   function cancel() {
@@ -177,6 +188,33 @@ export function OrderForm({ organizationName, cycleId, cutoffAt, categories, ini
             {format.number(total, takaFormat(total))}
           </span>
         </div>
+
+        {/* When on delivery day: starts as the organization's default (households afternoon, businesses morning). */}
+        {order !== null && !isCancelled && order.lines.length > 0 && (
+          <fieldset className="space-y-2">
+            <legend className="mb-1 font-semibold">{t("Order.deliverySlot.title")}</legend>
+            {deliverySlots.map((slot) => (
+              <label
+                key={slot}
+                className="flex cursor-pointer items-center gap-3 rounded-md border border-border px-3 py-2 text-sm has-[:checked]:border-primary has-[:checked]:bg-primary-light has-[:disabled]:cursor-default"
+              >
+                <input
+                  type="radio"
+                  name="deliverySlot"
+                  value={slot}
+                  checked={order.deliverySlot === slot}
+                  disabled={isSaving || isFinal}
+                  onChange={() => chooseSlot(slot)}
+                  className="accent-primary"
+                />
+                <span>
+                  <span className="font-medium">{t(`Order.deliverySlot.${slot}`)}</span>{" "}
+                  <span className="text-text-secondary">{t(`Order.deliverySlot.${slot}Time`)}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
+        )}
 
         <p className="text-sm text-text-secondary">{t("Order.payOnDelivery")}</p>
         {!isFinal && <p className="text-sm text-text-secondary">{t("Order.changeUntil", { cutoff: cutoffText })}</p>}

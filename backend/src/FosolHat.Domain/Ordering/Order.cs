@@ -23,13 +23,15 @@ public class Order : Entity
     /// <param name="organizationId">The buyer organization that owns the order.</param>
     /// <param name="createdByUserId">The member who started it.</param>
     /// <param name="market">The organization's market: the order uses this market's prices.</param>
+    /// <param name="deliverySlot">When on delivery day it should arrive (the organization's default; buyers can change it).</param>
     /// <param name="cutoffAt">The cycle's cut-off (UTC).</param>
     /// <param name="now">The current time (UTC).</param>
     /// <param name="fromStandingOrder">True when the standing-order job created it from the organization's <see cref="StandingOrder"/>.</param>
     public Order(
-        Guid cycleId, Guid organizationId, Guid createdByUserId, Market market, DateTimeOffset cutoffAt, DateTimeOffset now,
-        bool fromStandingOrder = false)
+        Guid cycleId, Guid organizationId, Guid createdByUserId, Market market, DeliverySlot deliverySlot, DateTimeOffset cutoffAt,
+        DateTimeOffset now, bool fromStandingOrder = false)
     {
+        DeliverySlot = deliverySlot;
         CycleId = cycleId;
         OrganizationId = organizationId;
         CreatedByUserId = createdByUserId;
@@ -40,6 +42,9 @@ public class Order : Entity
         CreatedAt = now;
         UpdatedAt = now;
     }
+
+    /// <summary>When on delivery day the buyer wants it: Morning (6–10 am) or Afternoon (2–8 pm).</summary>
+    public DeliverySlot DeliverySlot { get; private set; }
 
     /// <summary>The cycle (week) this order is for. The cycle itself belongs to the Cycles area.</summary>
     public Guid CycleId { get; private set; }
@@ -145,6 +150,15 @@ public class Order : Entity
     /// The buyer doesn't want anything this week. The lines are kept so ops can see what was cancelled;
     /// setting a line again starts a new, empty draft.
     /// </summary>
+    /// <summary>Changes when on delivery day the order should arrive. Like the lines, only until the cut-off.</summary>
+    public void ChangeDeliverySlot(DeliverySlot deliverySlot, DateTimeOffset now)
+    {
+        EnsureCanBeChanged(now);
+
+        DeliverySlot = deliverySlot;
+        UpdatedAt = now;
+    }
+
     public void Cancel(DateTimeOffset now)
     {
         EnsureCanBeChanged(now);

@@ -42,6 +42,30 @@ export async function setOrderLine(cycleId: string, productId: string, quantity:
 }
 
 /** Cancels the buyer's order. Adding a product again before the cut-off starts a new, empty order. */
+/** Changes when on delivery day the order arrives ("Morning" 6–10 am, "Afternoon" 2–8 pm), until the cut-off. */
+export async function changeDeliverySlot(orderId: string, deliverySlot: Schema<"DeliverySlot">): Promise<OrderResult> {
+  const accessToken = (await cookies()).get(ACCESS_TOKEN_COOKIE)?.value;
+  if (accessToken === undefined) {
+    return { order: null, errorCode: "session_expired" };
+  }
+
+  try {
+    const { data, error, response } = await apiClient.PUT("/orders/{orderId}/delivery-slot", {
+      params: { path: { orderId } },
+      body: { deliverySlot },
+      headers: bearer(accessToken),
+    });
+
+    if (error) {
+      return { order: null, errorCode: getErrorCode(response.status, error) };
+    }
+
+    return { order: data, errorCode: null };
+  } catch {
+    return { order: null, errorCode: "network" };
+  }
+}
+
 export async function cancelOrder(orderId: string): Promise<OrderResult> {
   const accessToken = (await cookies()).get(ACCESS_TOKEN_COOKIE)?.value;
   if (accessToken === undefined) {

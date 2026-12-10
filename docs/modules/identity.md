@@ -120,6 +120,7 @@ Rules:
 - **A user belongs to at most one organization**: enforced by a unique index on `organization_members.user_id`. Creating a second one gives `organization.already_member`; adding someone who is in another organization gives `organization.user_in_other_organization`.
 - The creator is the **owner**. Only the owner edits the details and adds or removes staff (`organization.not_owner`). The owner can't be removed (`organization.cannot_remove_owner`).
 - **Adding staff by phone:** if nobody has logged in with the number yet, a `Buyer` user is created for it, so the person can log in and order straight away. Numbers of the Fosol Hat team are refused (`organization.member_not_buyer`): users with another role, and the `AdminPhoneNumbers` from the settings (they would otherwise become a buyer before their first login made them Admin).
+- **Default delivery slot:** households get `Afternoon` (2–8 pm), restaurants and shops `Morning` (6–10 am) (`Organization.DefaultDeliverySlotFor`). New orders start with it; buyers change it per order. `IOrganizationLookup` gives it to Ordering as `DefaultDeliverySlot`.
 - **Market changes** apply to orders started afterwards. An order already started this week keeps the market it began with (see [Ordering](ordering.md)).
 - The `organizations` row has a version (`xmin`). If the owner and an admin save at the same moment, the second save gets `request.conflict`.
 

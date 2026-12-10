@@ -43,7 +43,7 @@ src/
 │       ├── page.tsx        the landing page: puts the sections from components/home/ in order
 │       ├── login/          phone → SMS code → logged in
 │       ├── account/        the logged-in buyer's details, wallet balance, latest orders, "Log out"
-│       ├── order/          this week's order: OrderForm (products + summary), QuantityControl (Add, −, +)
+│       ├── order/          this week's order: OrderForm (products + summary + delivery time), QuantityControl (Add, −, +)
 │       ├── organization/   the buyer's business: OrganizationManager, OrganizationForm (set up / edit), StaffList
 │       ├── standing-order/ the order repeated every week: StandingOrderManager (pause, resume, delete)
 │       ├── orders/         one order: delivery steps, ordered vs accepted quantities, total, or "waiting for payment" when

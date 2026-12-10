@@ -53,6 +53,20 @@ public class Organization : Entity
     /// <summary>The neighbourhood, e.g. "Gulshan".</summary>
     public string Area { get; private set; }
 
+    /// <summary>
+    /// The delivery slot new orders start with: households in the afternoon (someone is home), businesses in the
+    /// morning (before they open). Buyers can change it on each order.
+    /// </summary>
+    public static DeliverySlot DefaultDeliverySlotFor(OrganizationType type)
+    {
+        if (type == OrganizationType.Household)
+        {
+            return DeliverySlot.Afternoon;
+        }
+
+        return DeliverySlot.Morning;
+    }
+
     /// <summary>Which market's prices the organization orders at. Set by ops; Dhaka for new organizations.</summary>
     public Market Market { get; private set; }
 

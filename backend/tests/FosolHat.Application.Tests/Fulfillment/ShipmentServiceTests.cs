@@ -44,7 +44,7 @@ public class ShipmentServiceTests
     private Delivery PackedDelivery()
     {
         var buyer = new DeliveryBuyer(Guid.NewGuid(), "Spice Garden", "+8801711111111", "House 5", "Dhanmondi");
-        var delivery = new Delivery(_cycleId, Guid.NewGuid(), buyer, [_tomato], _timeProvider.Now);
+        var delivery = new Delivery(_cycleId, Guid.NewGuid(), buyer, [_tomato], DeliverySlot.Morning, _timeProvider.Now);
         delivery.Assign(_hub.Id, null, _timeProvider.Now);
         delivery.AddCrate("FH-001", Guid.NewGuid(), _timeProvider.Now);
         delivery.MarkPacked(_timeProvider.Now);
