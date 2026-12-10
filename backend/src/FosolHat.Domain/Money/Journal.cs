@@ -80,6 +80,16 @@ public class Journal : Entity
         return journal;
     }
 
+    /// <summary>Money back to the buyer's wallet for a credited complaint.</summary>
+    public static Journal ComplaintCredit(Guid organizationId, Guid complaintId, decimal amount, string description, DateTimeOffset now)
+    {
+        CheckAmount(amount);
+
+        var journal = new Journal(JournalType.ComplaintCredit, complaintId, description, null, now);
+        journal.Move(LedgerAccount.Refunds, null, LedgerAccount.BuyerWallet, organizationId, amount);
+        return journal;
+    }
+
     /// <summary>A farmer was paid for a week's harvest.</summary>
     public static Journal FarmerPayout(Guid farmerId, Guid payoutId, decimal amount, string description, Guid userId, DateTimeOffset now)
     {

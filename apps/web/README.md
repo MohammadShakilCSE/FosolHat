@@ -1,6 +1,6 @@
 # Buyer website
 
-The public Fosol Hat website for buyers, in **English** (`/`) and **Bangla** (`/bn`). The home page is a landing page: our purpose, what we do for farmers, businesses and families, how a week works, our promises, this week's ordering windows (cycles) with a countdown to the cut-off, and the list of produce with this week's prices. Buyers can log in with their phone number, order for this week on `/order` (until the cut-off), and see their latest orders on their account page. A **standing order** (`/standing-order`) repeats an order every week. The **wallet** (`/wallet`, also shown on the account page) shows the balance and every payment and delivery charge.
+The public Fosol Hat website for buyers, in **English** (`/`) and **Bangla** (`/bn`). The home page is a landing page: our purpose, what we do for farmers, businesses and families, how a week works, our promises, this week's ordering windows (cycles) with a countdown to the cut-off, and the list of produce with this week's prices. Buyers can log in with their phone number, order for this week on `/order` (until the cut-off), and see their latest orders on their account page. A **standing order** (`/standing-order`) repeats an order every week. The **wallet** (`/wallet`, also shown on the account page) shows the balance and every payment and delivery charge. **Report a problem** (`/complaints`) lets buyers complain about a delivered product within 24 hours, with a photo; credits go back to the wallet.
 
 Stack: [Next.js 16](https://nextjs.org) (App Router, Cache Components), [next-intl](https://next-intl.dev) for the two languages, [Tailwind CSS 4](https://tailwindcss.com) for styling. API calls go through the typed client in [`packages/api-client`](../../packages/api-client/README.md).
 
@@ -47,6 +47,7 @@ src/
 │       ├── organization/   the buyer's business: OrganizationManager, OrganizationForm (set up / edit), StaffList
 │       ├── standing-order/ the order repeated every week: StandingOrderManager (pause, resume, delete)
 │       ├── wallet/         the buyer's wallet: balance (or what they owe) and history
+│       ├── complaints/     report a problem with a recent delivery (ReportProblemForm) and see the outcome
 │       ├── produce/        every product with this week's price, grouped by category (the home page shows the first 8)
 │       ├── not-found.tsx   404 page
 │       └── [...rest]/      sends unknown addresses to the 404 page
@@ -57,6 +58,8 @@ src/
 │   └── actions.ts          server actions: setOrderLine, cancelOrder
 ├── standing-orders/
 │   └── actions.ts          server actions: saveStandingOrderFromOrder, pauseStandingOrder, resumeStandingOrder, deleteStandingOrder
+├── complaints/
+│   └── actions.ts          server action: createComplaint (sends the form and photo as multipart/form-data)
 ├── organizations/
 │   ├── actions.ts          server actions: createOrganization, updateOrganization, addStaff, removeStaff
 │   └── load.ts             loadMyOrganization(token): found / none / logged out / team account

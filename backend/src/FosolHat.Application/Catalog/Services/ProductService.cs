@@ -1,7 +1,7 @@
 using FosolHat.Application.Catalog.Dtos;
-using FosolHat.Domain.Catalog;
 using FosolHat.Application.Catalog.Interfaces;
 using FosolHat.Application.Common;
+using FosolHat.Domain.Catalog;
 using FosolHat.Domain.Common;
 
 namespace FosolHat.Application.Catalog.Services;
@@ -81,7 +81,7 @@ public class ProductService : IProductService
         var product = await LoadProductAsync(productId, cancellationToken);
 
         var content = await ReadImageAsync(image, cancellationToken);
-        var extension = ProductImageFormat.DetectExtension(content);
+        var extension = ImageFormat.DetectExtension(content);
         if (extension == null)
         {
             throw new BadRequestException("product.image_invalid", "The photo must be a JPEG, PNG or WebP image.");
@@ -135,7 +135,7 @@ public class ProductService : IProductService
         using var memory = new MemoryStream();
         await image.CopyToAsync(memory, cancellationToken);
 
-        if (memory.Length > ProductImageFormat.MaxSizeInBytes)
+        if (memory.Length > ImageFormat.MaxSizeInBytes)
         {
             throw new BadRequestException("product.image_too_large", "The photo must be 5 MB or smaller.");
         }

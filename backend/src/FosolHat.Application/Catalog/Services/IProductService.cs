@@ -1,4 +1,5 @@
 using FosolHat.Application.Catalog.Dtos;
+using FosolHat.Application.Common;
 
 namespace FosolHat.Application.Catalog.Services;
 
@@ -28,7 +29,7 @@ public interface IProductService
 
     /// <summary>
     /// Stores a new product photo and removes the old one. Accepts JPEG, PNG or WebP up to
-    /// <see cref="ProductImageFormat.MaxSizeInBytes"/>; otherwise throws
+    /// <see cref="ImageFormat.MaxSizeInBytes"/>; otherwise throws
     /// <see cref="FosolHat.Application.Common.BadRequestException"/> (<c>product.image_invalid</c> or <c>product.image_too_large</c>).
     /// </summary>
     Task<ProductDto> SetImageAsync(Guid productId, Stream image, CancellationToken cancellationToken);

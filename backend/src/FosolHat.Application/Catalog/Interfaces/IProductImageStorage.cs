@@ -1,3 +1,5 @@
+using FosolHat.Application.Common;
+
 namespace FosolHat.Application.Catalog.Interfaces;
 
 /// <summary>
@@ -12,7 +14,7 @@ public interface IProductImageStorage
     /// cached photo after it was replaced.
     /// </summary>
     /// <param name="productId">The product the photo belongs to (part of the file name, for people looking at the folder).</param>
-    /// <param name="content">The image bytes, already checked by <see cref="Services.ProductImageFormat"/>.</param>
+    /// <param name="content">The image bytes, already checked by <see cref="ImageFormat"/>.</param>
     /// <param name="extension">".jpg", ".png" or ".webp".</param>
     /// <param name="cancellationToken">Cancelled when the caller disconnects.</param>
     Task<string> SaveAsync(Guid productId, byte[] content, string extension, CancellationToken cancellationToken);

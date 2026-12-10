@@ -10,6 +10,7 @@ import { AdminLayout } from "./layout/AdminLayout";
 import { AllocationsPage } from "./pages/allocations/AllocationsPage";
 import { CategoriesPage } from "./pages/categories/CategoriesPage";
 import { CycleSchedulesPage } from "./pages/cycles/CycleSchedulesPage";
+import { ComplaintsPage } from "./pages/complaints/ComplaintsPage";
 import { CyclesPage } from "./pages/cycles/CyclesPage";
 import { DeliveriesPage } from "./pages/deliveries/DeliveriesPage";
 import { FarmersPage } from "./pages/farmers/FarmersPage";
@@ -52,6 +53,7 @@ export function AppRoutes() {
           <Route path="wallets" element={<WalletsPage />} />
           <Route path="payouts" element={<PayoutsPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="complaints" element={<ComplaintsPage />} />
           <Route path="cycles" element={<CyclesPage />} />
           <Route path="cycle-schedules" element={<CycleSchedulesPage />} />
           <Route path="users" element={<UsersPage />} />

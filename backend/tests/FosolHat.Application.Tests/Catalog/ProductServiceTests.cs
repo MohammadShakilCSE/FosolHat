@@ -1,8 +1,8 @@
 using FosolHat.Application.Catalog.Dtos;
-using FosolHat.Domain.Catalog;
 using FosolHat.Application.Catalog.Interfaces;
 using FosolHat.Application.Catalog.Services;
 using FosolHat.Application.Common;
+using FosolHat.Domain.Catalog;
 using FosolHat.Domain.Common;
 using NSubstitute;
 using Xunit;
@@ -77,7 +77,7 @@ public class ProductServiceTests
     public async Task SetImage_rejects_a_photo_over_5_MB()
     {
         var product = AddExistingProduct();
-        var bigPhoto = new byte[ProductImageFormat.MaxSizeInBytes + 1];
+        var bigPhoto = new byte[ImageFormat.MaxSizeInBytes + 1];
         PngStart.CopyTo(bigPhoto, 0);
 
         var error = await Assert.ThrowsAsync<BadRequestException>(
@@ -114,7 +114,7 @@ public class ProductServiceTests
     {
         var webpStart = "RIFF\0\0\0\0WEBPVP8 "u8.ToArray();
 
-        Assert.Equal(".webp", ProductImageFormat.DetectExtension(webpStart));
+        Assert.Equal(".webp", ImageFormat.DetectExtension(webpStart));
     }
 
     [Fact]

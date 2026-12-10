@@ -72,7 +72,7 @@ It also keeps the **weekly prices**. Products carry no price themselves: every c
 
 ### Product photos
 
-- One optional photo per product. **JPEG, PNG or WebP, at most 5 MB** (`ProductImageFormat`). Square photos look best: the website crops them to fill the card.
+- One optional photo per product. **JPEG, PNG or WebP, at most 5 MB** (`ImageFormat` in `Application/Common`, shared with Support's complaint photos). Square photos look best: the website crops them to fill the card.
 - The type is checked from the **file's first bytes**, not its name or the content type the browser sends, so a renamed file is rejected (`product.image_invalid`). The stored file gets the matching extension.
 - Every upload gets a **new file name** (`<productId>-<random>.jpg`), so the files never change and are served with a one-year cache. The old photo is deleted after the database points to the new one.
 - Storage is behind `IProductImageStorage`. Today it is `LocalProductImageStorage`: files in `uploads/products/` next to the API, served at `/uploads/products/...` by `Program.cs` (with `X-Content-Type-Options: nosniff`). The folder is in `.gitignore`.
@@ -208,7 +208,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Catalog/Interfaces/ICategoryRepository.cs`, `IProductRepository.cs`, `ICatalogUnitOfWork.cs` | Interfaces the services use |
 | `FosolHat.Application/Catalog/Services/ICategoryService.cs`, `CategoryService.cs` | Category use cases; the unique-name check |
 | `FosolHat.Application/Catalog/Services/IProductService.cs`, `ProductService.cs` | Product use cases; the category-exists check; uploading and removing photos |
-| `FosolHat.Application/Catalog/Services/ProductImageFormat.cs` | Which photos are accepted (type from the first bytes, 5 MB limit) |
+| `FosolHat.Application/Common/ImageFormat.cs` | Which photos are accepted (type from the first bytes, 5 MB limit); shared with Support |
 | `FosolHat.Application/Catalog/Interfaces/IProductImageStorage.cs` | Where photos are kept (interface) |
 | `FosolHat.Infrastructure/Catalog/LocalProductImageStorage.cs`, `ProductImageSettings.cs` | Photos as files in a folder; the `ProductImages` settings |
 | `FosolHat.Application/Catalog/Services/ICatalogService.cs`, `CatalogService.cs` | The public list: active products grouped by category |

@@ -8,4 +8,10 @@ public interface IMoneyJobService
     /// delivered total. Safe to run again (one charge per delivery). Returns how many deliveries were charged.
     /// </summary>
     Task<int> ChargeDeliveredOrdersAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Credits every complaint ops credited in the last 30 days that wasn't booked yet: the credit goes into the
+    /// buyer's wallet. Safe to run again (one credit per complaint). Returns how many were credited.
+    /// </summary>
+    Task<int> CreditComplaintsAsync(CancellationToken cancellationToken);
 }

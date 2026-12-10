@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace FosolHat.Infrastructure.Money;
 
 /// <summary>
-/// Once a minute while the API is running: charges delivered orders to the buyers' wallets.
+/// Once a minute while the API is running: charges delivered orders to the buyers' wallets and books complaint credits.
 /// The job is idempotent (one charge per delivery), so a delay or a repeated run is harmless.
 /// </summary>
 public class MoneyJobsBackgroundService : BackgroundService
@@ -42,6 +42,7 @@ public class MoneyJobsBackgroundService : BackgroundService
             using var scope = _scopeFactory.CreateScope();
             var jobService = scope.ServiceProvider.GetRequiredService<IMoneyJobService>();
             await jobService.ChargeDeliveredOrdersAsync(stoppingToken);
+            await jobService.CreditComplaintsAsync(stoppingToken);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {

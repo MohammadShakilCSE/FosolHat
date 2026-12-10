@@ -11,4 +11,7 @@ public enum NotificationTemplate
 
     /// <summary>To a farmer: what to bring to the hub this week.</summary>
     FarmerAllocation,
+
+    /// <summary>To the buyer: their complaint was credited or rejected.</summary>
+    ComplaintResolved,
 }

@@ -61,6 +61,7 @@ async function AccountDetails({ locale }: { locale: string }) {
 
       <MyOrganizationLink accessToken={accessToken} />
       <MyWalletLink accessToken={accessToken} />
+      <MyComplaintsLink accessToken={accessToken} />
       <MyOrders accessToken={accessToken} />
 
       {/* A form calling a server action: works even before the page's JavaScript has loaded. */}
@@ -148,6 +149,29 @@ async function MyWalletLink({ accessToken }: { accessToken: string }) {
         </span>
         <span className="block text-sm font-semibold text-primary">{t("view")}</span>
       </span>
+    </Link>
+  );
+}
+
+/** A link to report a problem with a delivery. Only for buyers with a business or household (the wallet exists). */
+async function MyComplaintsLink({ accessToken }: { accessToken: string }) {
+  const t = await getTranslations("Account");
+
+  const { data: deliveries } = await apiClient.GET("/complaints/deliveries", { headers: bearer(accessToken) });
+  if (deliveries === undefined) {
+    return null;
+  }
+
+  return (
+    <Link
+      href="/complaints"
+      className="flex items-center justify-between gap-4 rounded-lg border border-border bg-surface p-5 shadow-sm transition-colors duration-200 hover:bg-surface-secondary"
+    >
+      <span>
+        <span className="block text-lg font-bold">{t("complaints")}</span>
+        <span className="block text-sm text-text-secondary">{t("complaintsHint")}</span>
+      </span>
+      <span className="text-sm font-semibold text-primary">{t("view")}</span>
     </Link>
   );
 }

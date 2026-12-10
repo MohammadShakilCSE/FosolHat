@@ -36,6 +36,7 @@ yarn-error.log*
 
 # Uploaded files (product photos in development)
 uploads/
+private-uploads/
 
 # Logs
 logs/

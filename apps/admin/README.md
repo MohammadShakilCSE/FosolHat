@@ -61,7 +61,9 @@ src/
     │                     AssignDeliveryModal (packing hub and driver)
     ├── wallets/          WalletsPage (balances, lowest first), WalletDrawer (history), TopUpModal, AdjustWalletModal
     ├── payouts/          PayoutsPage (build a farmer payout batch per cycle, bKash CSV, mark paid, delete draft)
-    └── notifications/    NotificationsPage (the SMS outbox: filter by status and kind, send failed messages again)
+    ├── notifications/    NotificationsPage (the SMS outbox: filter by status and kind, send failed messages again)
+    └── complaints/       ComplaintsPage (Open / Credited / Rejected), ComplaintPhotoModal (private photo),
+                          ResolveComplaintModal (credit the wallet or reject with a note)
 field/                    the hub agents' and drivers' pages at /field, made for a phone
 ├── FieldLayout.tsx       who is working, Log out; agents get Harvest / Packing / Farmers tabs
 ├── FieldHomePage.tsx     /field: the harvest page for agents, the deliveries page for drivers

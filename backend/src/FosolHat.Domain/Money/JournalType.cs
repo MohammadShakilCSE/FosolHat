@@ -14,4 +14,7 @@ public enum JournalType
 
     /// <summary>Ops corrected a wallet by hand (either direction): Adjustments ↔ BuyerWallet.</summary>
     Adjustment,
+
+    /// <summary>Ops credited a buyer's complaint: Refunds → BuyerWallet. Reference: the complaint.</summary>
+    ComplaintCredit,
 }

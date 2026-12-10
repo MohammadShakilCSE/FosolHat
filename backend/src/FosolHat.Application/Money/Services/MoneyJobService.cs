@@ -14,6 +14,7 @@ public class MoneyJobService : IMoneyJobService
 
     private readonly ILedgerRepository _ledgerRepository;
     private readonly IDeliveryLookup _deliveryLookup;
+    private readonly IComplaintLookup _complaintLookup;
     private readonly IMoneyUnitOfWork _unitOfWork;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<MoneyJobService> _logger;
@@ -21,12 +22,14 @@ public class MoneyJobService : IMoneyJobService
     public MoneyJobService(
         ILedgerRepository ledgerRepository,
         IDeliveryLookup deliveryLookup,
+        IComplaintLookup complaintLookup,
         IMoneyUnitOfWork unitOfWork,
         TimeProvider timeProvider,
         ILogger<MoneyJobService> logger)
     {
         _ledgerRepository = ledgerRepository;
         _deliveryLookup = deliveryLookup;
+        _complaintLookup = complaintLookup;
         _unitOfWork = unitOfWork;
         _timeProvider = timeProvider;
         _logger = logger;
@@ -66,5 +69,41 @@ public class MoneyJobService : IMoneyJobService
         }
 
         return charged;
+    }
+
+    public async Task<int> CreditComplaintsAsync(CancellationToken cancellationToken)
+    {
+        var now = _timeProvider.GetUtcNow();
+        var resolved = await _complaintLookup.ListResolvedAsync(now - LookBack, cancellationToken);
+        var credited = resolved.Where(c => c.IsCredited && c.CreditAmount > 0).ToList();
+        if (credited.Count == 0)
+        {
+            return 0;
+        }
+
+        var alreadyBooked = await _ledgerRepository.ListExistingReferencesAsync(
+            JournalType.ComplaintCredit, credited.Select(c => c.ComplaintId).ToList(), cancellationToken);
+
+        var booked = 0;
+        foreach (var complaint in credited)
+        {
+            if (alreadyBooked.Contains(complaint.ComplaintId))
+            {
+                continue;
+            }
+
+            _ledgerRepository.Add(Journal.ComplaintCredit(
+                complaint.OrganizationId, complaint.ComplaintId, complaint.CreditAmount!.Value,
+                $"Complaint credit: {complaint.ProductNameEn}", now));
+            booked++;
+        }
+
+        if (booked > 0)
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            _logger.LogInformation("Credited {Count} complaints to buyers' wallets", booked);
+        }
+
+        return booked;
     }
 }

@@ -136,7 +136,9 @@
     "logOut": "Log out",
     "wallet": "My wallet",
     "walletHint": "Balance and payment history",
-    "view": "View"
+    "view": "View",
+    "complaints": "Report a problem",
+    "complaintsHint": "Something wrong with a delivery? Tell us within 24 hours"
   },
   "Errors": {
     "network": "We couldn't reach Fosol Hat. Check your internet connection and try again.",
@@ -192,6 +194,24 @@
     },
     "wallet": {
       "no_organization": "Set up your business or household first; your wallet comes with it."
+    },
+    "complaint": {
+      "no_organization": "Set up your business or household first.",
+      "already_reported": "You already reported a problem with this product.",
+      "window_closed": "Problems must be reported within 24 hours of the delivery.",
+      "invalid_quantity": "Enter an amount above 0, up to what you accepted at delivery.",
+      "whole_units_only": "This product is counted in whole pieces or dozens.",
+      "description_required": "Tell us what was wrong.",
+      "description_too_long": "The description can be at most 500 characters.",
+      "photo_invalid": "The photo must be a JPEG, PNG or WebP image.",
+      "photo_too_large": "The photo must be 5 MB or smaller."
+    },
+    "delivery": {
+      "not_found": "This delivery no longer exists. Reload the page.",
+      "not_yours": "This delivery belongs to another account."
+    },
+    "delivery_line": {
+      "not_found": "This product is not in the delivery. Reload the page."
     }
   },
   "NotFound": {
@@ -318,7 +338,44 @@
       "TopUp": "Payment received",
       "DeliveryCharge": "Delivery",
       "FarmerPayout": "Farmer payout",
-      "Adjustment": "Correction"
+      "Adjustment": "Correction",
+      "ComplaintCredit": "Complaint credit"
     }
+  },
+  "Complaints": {
+    "title": "Report a problem",
+    "intro": "Something not right with a delivery? Tell us within 24 hours, ideally with a photo. If we agree, the money goes back to your wallet.",
+    "recentDeliveries": "Recent deliveries",
+    "noDeliveries": "No deliveries in the last 3 days.",
+    "deliveredOn": "Delivered {date}",
+    "until": "You can report problems until {date}.",
+    "tooLate": "The 24 hours to report problems have passed.",
+    "report": "Report a problem",
+    "reported": "Reported",
+    "formTitle": "What was wrong with the {product}?",
+    "reason": "Reason",
+    "reasons": {
+      "BadQuality": "Bad quality",
+      "Damaged": "Damaged",
+      "ShortWeight": "Less than the delivery note",
+      "Other": "Something else"
+    },
+    "quantity": "How much ({unit}, at most {max})",
+    "description": "What happened (required for \"Something else\")",
+    "photo": "Photo (optional, JPEG, PNG or WebP, up to 5 MB)",
+    "send": "Send",
+    "sending": "Sending…",
+    "cancel": "Cancel",
+    "myComplaints": "My reports",
+    "none": "You haven't reported any problems.",
+    "status": {
+      "Open": "We're looking at it",
+      "Credited": "Credited",
+      "Rejected": "Not accepted"
+    },
+    "credited": "{amount} back to your wallet",
+    "noOrganization": "Set up your business or household first.",
+    "notABuyer": "Team accounts can't report problems. Log in with a buyer account.",
+    "loadError": "We couldn't load your deliveries. Please try again."
   }
 }

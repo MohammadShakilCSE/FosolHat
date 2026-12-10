@@ -2,7 +2,7 @@ namespace FosolHat.Application.Common;
 
 /// <summary>
 /// Read-only facts about deliveries, for business areas other than Fulfillment
-/// (Money: what to charge buyers; Notifications: SMS to buyers).
+/// (Money: what to charge buyers; Notifications: SMS to buyers; Support: what buyers can complain about).
 /// Implemented by the Fulfillment area in Infrastructure.
 /// </summary>
 public interface IDeliveryLookup
@@ -15,6 +15,13 @@ public interface IDeliveryLookup
     /// oldest first.
     /// </summary>
     Task<List<DeliveryProgressInfo>> ListPickedUpAsync(DateTimeOffset pickedUpSince, CancellationToken cancellationToken);
+
+    /// <summary>One organization's deliveries handed over at or after <paramref name="deliveredSince"/>, newest first, with their products.</summary>
+    Task<List<DeliveredOrderDetailsInfo>> ListDeliveredForOrganizationAsync(
+        Guid organizationId, DateTimeOffset deliveredSince, CancellationToken cancellationToken);
+
+    /// <summary>The delivery with its products if it has been delivered, otherwise null.</summary>
+    Task<DeliveredOrderDetailsInfo?> GetDeliveredAsync(Guid deliveryId, CancellationToken cancellationToken);
 }
 
 /// <summary>A delivered order, as other business areas see it.</summary>
@@ -39,3 +46,31 @@ public record DeliveryProgressInfo(
     Guid? DriverUserId,
     DateTimeOffset? DeliveredAt,
     decimal? DeliveredTotal);
+
+/// <summary>A delivered order with what the buyer accepted.</summary>
+/// <param name="DeliveryId">Delivery id.</param>
+/// <param name="OrderId">The order.</param>
+/// <param name="OrganizationId">The buyer organization.</param>
+/// <param name="DeliveredAt">When it was handed over (UTC).</param>
+/// <param name="Lines">One per product.</param>
+public record DeliveredOrderDetailsInfo(
+    Guid DeliveryId,
+    Guid OrderId,
+    Guid OrganizationId,
+    DateTimeOffset DeliveredAt,
+    List<DeliveredLineInfo> Lines);
+
+/// <summary>One delivered product.</summary>
+/// <param name="ProductId">The product.</param>
+/// <param name="ProductNameBn">Name in Bangla.</param>
+/// <param name="ProductNameEn">Name in English.</param>
+/// <param name="Unit">"Kg", "Piece" or "Dozen".</param>
+/// <param name="AcceptedQuantity">What the buyer accepted at the door.</param>
+/// <param name="UnitPrice">Price per unit (BDT).</param>
+public record DeliveredLineInfo(
+    Guid ProductId,
+    string ProductNameBn,
+    string ProductNameEn,
+    string Unit,
+    decimal AcceptedQuantity,
+    decimal UnitPrice);

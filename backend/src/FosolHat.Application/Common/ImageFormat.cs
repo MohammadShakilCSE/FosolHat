@@ -1,7 +1,7 @@
-namespace FosolHat.Application.Catalog.Services;
+namespace FosolHat.Application.Common;
 
-/// <summary>Which product photos we accept: JPEG, PNG or WebP, at most 5 MB.</summary>
-public static class ProductImageFormat
+/// <summary>Which photos we accept (product photos, complaint photos): JPEG, PNG or WebP, at most 5 MB.</summary>
+public static class ImageFormat
 {
     public const int MaxSizeInBytes = 5 * 1024 * 1024;
 

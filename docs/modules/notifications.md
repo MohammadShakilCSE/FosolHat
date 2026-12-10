@@ -5,6 +5,7 @@
 **Sending SMS to buyers and farmers.**
 
 - **Buyers** get an SMS automatically when the driver picks up their order ("on the way", with the driver's number), and when it is delivered (with what they pay).
+- **Buyers** also get an SMS when ops credit or reject their complaint ([Support](support.md)).
 - **Farmers** get an SMS with what to bring to the hub this week. Ops send it from the Allocations page ("SMS farmers").
 
 Messages are not sent straight away. They go into an **outbox** table, and a background job sends them every minute. This way a slow or broken SMS gateway never blocks a delivery or an admin page, and a failed send is **retried** later.
@@ -21,7 +22,7 @@ Login codes (OTP) don't go through the outbox. They are sent immediately by Iden
 
 | Field | Meaning |
 |---|---|
-| `Template` | `DeliveryOnTheWay`, `DeliveryCompleted`, `FarmerAllocation` |
+| `Template` | `DeliveryOnTheWay`, `DeliveryCompleted`, `FarmerAllocation`, `ComplaintResolved` |
 | `RecipientPhone` | The number it goes to, e.g. "+8801712345678" |
 | `Text` | The message, at most 500 characters |
 | `DedupeKey` | Unique per message, so the same message is never queued twice (see below) |
@@ -45,6 +46,8 @@ All texts are in **Bangla**: farmers and most buyers read Bangla, and one short 
 | `DeliveryOnTheWay` | ফসল হাট: আপনার অর্ডার পথে আছে। ড্রাইভার: 01946201001 |
 | `DeliveryCompleted` | ফসল হাট: আপনার অর্ডার পৌঁছেছে। মোট ৳930। ধন্যবাদ! |
 | `FarmerAllocation` | ফসল হাট: এই সপ্তাহে Dhamrai hub-এ আনুন: আলু 50 কেজি, ডিম 10 ডজন। |
+| `ComplaintResolved` (credited) | ফসল হাট: টমেটো নিয়ে আপনার অভিযোগে ৳60 ওয়ালেটে ফেরত দেওয়া হয়েছে। |
+| `ComplaintResolved` (rejected) | ফসল হাট: টমেটো নিয়ে আপনার অভিযোগটি গ্রহণ করা যায়নি। কারণ ওয়েবসাইটে দেখুন। |
 
 ### The job (`NotificationJobService`, run by `NotificationJobsBackgroundService` every minute)
 
@@ -53,7 +56,11 @@ All texts are in **Bangla**: farmers and most buyers read Bangla, and one short 
    - A delivery on the way gets `DeliveryOnTheWay`; the driver's number is read through `IUserLookup`.
    - A delivered one gets `DeliveryCompleted`. If it was already delivered by the time the job saw it, "on the way" is skipped.
    - Keys: `delivery-on-the-way:{deliveryId}` and `delivery-completed:{deliveryId}`.
-2. **Send due messages.**
+2. **Queue complaint messages.**
+   - Reads complaints resolved in the last 12 hours through `IComplaintLookup`, which Support implements.
+   - Sends the message to the organization's contact phone, read through `IOrganizationLookup`.
+   - Key: `complaint-resolved:{complaintId}`.
+3. **Send due messages.**
    - Sends up to 50 `Pending` messages whose `NextAttemptAt` has passed, through `ISmsSender`.
    - It saves after **every** message, so if the app stops halfway, messages already sent are not sent twice.
 
@@ -109,6 +116,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Notifications/Services/IAdminNotificationService.cs`, `AdminNotificationService.cs` | Ops: list, send again, SMS farmers |
 | `FosolHat.Application/Common/IDeliveryLookup.cs`, `FosolHat.Infrastructure/Fulfillment/DeliveryLookup.cs` | How Notifications reads picked-up deliveries (implemented by Fulfillment) |
 | `FosolHat.Application/Common/IAllocationLookup.cs`, `FosolHat.Infrastructure/Supply/AllocationLookup.cs` | How Notifications reads farmers' allocations (implemented by Supply) |
+| `FosolHat.Application/Common/IComplaintLookup.cs` | How Notifications reads resolved complaints (implemented by Support) |
 | `FosolHat.Infrastructure/Notifications/NotificationsDbContext.cs` | EF Core context for schema `notifications`; also the unit of work |
 | `FosolHat.Infrastructure/Notifications/NotificationRepository.cs`, `NotificationConfiguration.cs` | Queries and the table |
 | `FosolHat.Infrastructure/Notifications/LogSmsSender.cs` | Writes messages to the log until a gateway is connected |

@@ -9,6 +9,7 @@ export const journalTypeLabels: Record<JournalType, string> = {
   DeliveryCharge: "Delivery",
   FarmerPayout: "Farmer payout",
   Adjustment: "Adjustment",
+  ComplaintCredit: "Complaint credit",
 };
 
 export const journalTypeColors: Record<JournalType, string> = {
@@ -16,6 +17,7 @@ export const journalTypeColors: Record<JournalType, string> = {
   DeliveryCharge: "blue",
   FarmerPayout: "purple",
   Adjustment: "orange",
+  ComplaintCredit: "cyan",
 };
 
 /** Red when the buyer owes us, the normal text colour otherwise. */

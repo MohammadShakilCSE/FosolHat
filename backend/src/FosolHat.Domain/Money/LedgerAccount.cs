@@ -23,4 +23,7 @@ public enum LedgerAccount
 
     /// <summary>The other side of manual corrections made by ops.</summary>
     Adjustments,
+
+    /// <summary>Money given back to buyers for complaints. Goes down by every taka credited.</summary>
+    Refunds,
 }
