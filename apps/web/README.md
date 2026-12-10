@@ -13,7 +13,7 @@ The same rule as the rest of the repo: **a developer with about 2 years of exper
 1. Start PostgreSQL and the API (see [docs/backend/README.md](../../docs/backend/README.md) section 1). The API must run on http://localhost:5080.
 2. Once, in the repo root: `npm install`.
 3. In the repo root: `npm run web`. Open http://localhost:3000 (English) or http://localhost:3000/bn (Bangla).
-4. To log in the first time, tap **New here, or forgot your password?**, enter any Bangladeshi mobile number (e.g. `01788888888`) and choose a password. No SMS is sent in Development: the code is in the API console, `Login code for +8801788888888: 123456` (or no code is asked when OTP is switched off). Then log in with the number and password.
+4. To log in the first time, tap **New here, or forgot your password?**, enter any Bangladeshi mobile number (e.g. `01788888888`) and choose a password. No SMS is sent in Development: the code is in the API console, `Login code for +8801788888888: 123456` Then log in with the number and password (the code is asked again only while OTP is switched on). The account page has **Change password**.
 
 The API address comes from the `API_URL` environment variable (default `http://localhost:5080`). The browser never calls the API itself: only the Next.js server does (see "Login" below).
 
@@ -71,7 +71,7 @@ src/
 │   ├── actions.ts          server actions: createOrganization, updateOrganization, inviteStaff, cancelInvitation, removeStaff, acceptInvitation, declineInvitation, leaveOrganization
 │   └── load.ts             loadMyOrganization(token): found / none / logged out / team account; loadMyInvitations(token)
 ├── auth/
-│   ├── actions.ts          server actions: startLogin, logIn, requestCode, setPassword, logOut
+│   ├── actions.ts          server actions: startLogin, logIn, requestCode, setPassword, changePassword, logOut
 │   ├── cookies.ts          the two login cookies and how they are saved
 │   └── refresh.ts          renews tokens, at most once per refresh token
 └── lib/
@@ -125,7 +125,7 @@ Orders belong to the buyer's **business or household** (organization). Before th
 
 ## Login
 
-1. `/login` asks for the mobile number (Bangla digits are fine) and password, then the SMS code while codes are switched on. **New here, or forgot your password?** sets a password with an SMS code (this also creates the account for a new number). The form calls the **server actions** in `auth/actions.ts`, which call the API.
+1. `/login` asks for the mobile number (Bangla digits are fine) and password, then the SMS code while codes are switched on. **New here, or forgot your password?** sets a password with an SMS code, which is always required there (this also creates the account for a new number). On `/account`, **Change password** (`account/ChangePasswordForm.tsx`) asks for the current and a new password; other devices are logged out and the cookies get new tokens. The form calls the **server actions** in `auth/actions.ts`, which call the API.
 2. On success the API's tokens are saved in two **httpOnly cookies** (`fh_access`, 15 minutes; `fh_refresh`, longer). JavaScript in the browser can't read them, so a malicious script can't steal the login.
 3. When the access cookie has expired, `proxy.ts` uses the refresh cookie to get new tokens before the page renders. Each refresh token works only once, and the API logs the user out everywhere if one is reused, so `auth/refresh.ts` makes sure parallel requests with the same token share a single refresh. This relies on one website server process; with several, the refresh would need a shared store (for example Redis).
 4. Pages that need the user (`account/page.tsx`) read the access cookie and call the API with `bearer(accessToken)`. No cookie means not logged in: redirect to `/login`.

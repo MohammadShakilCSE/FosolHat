@@ -52,14 +52,9 @@ public class AuthService : IAuthService
 
     public async Task<OtpRequestedDto> RequestOtpAsync(RequestOtpRequest request, CancellationToken cancellationToken)
     {
+        // Always a code, even while login codes are switched off: setting a password without proving the phone
+        // would let anyone take over any account.
         var phoneNumber = NormalizePhoneNumber(request.PhoneNumber);
-
-        if (!await IsOtpRequiredAsync(cancellationToken))
-        {
-            // No code needed: tell the app to go on without one.
-            return new OtpRequestedDto(false, 0, 0);
-        }
-
         return await SendCodeAsync(phoneNumber, cancellationToken);
     }
 
@@ -104,11 +99,8 @@ public class AuthService : IAuthService
         var phoneNumber = NormalizePhoneNumber(request.PhoneNumber);
         var now = _timeProvider.GetUtcNow();
 
-        var otpRequired = await IsOtpRequiredAsync(cancellationToken);
-        if (otpRequired)
-        {
-            await CheckOtpCodeAsync(phoneNumber, request.Code, now, cancellationToken);
-        }
+        // The code is always required here, whatever identity.otp.enabled says (see RequestOtpAsync).
+        await CheckOtpCodeAsync(phoneNumber, request.Code, now, cancellationToken);
 
         var user = await _userRepository.GetByPhoneNumberAsync(phoneNumber, cancellationToken);
         if (user == null)
@@ -122,11 +114,6 @@ public class AuthService : IAuthService
             throw new ForbiddenException("user.deactivated", "This account has been deactivated. Contact Fosol Hat support.");
         }
 
-        if (!otpRequired)
-        {
-            _logger.LogWarning("User {UserId} set a password WITHOUT an SMS code (identity.otp.enabled is off)", user.Id);
-        }
-
         user.SetPassword(request.NewPassword, now);
 
         // Whoever knew the old password may still be logged in somewhere: a new password logs out every other device.
@@ -136,6 +123,45 @@ public class AuthService : IAuthService
         var tokens = IssueTokens(user, now);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
         _logger.LogInformation("User {UserId} set a new password", user.Id);
+
+        return tokens;
+    }
+
+    public async Task<AuthTokensDto> ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken cancellationToken)
+    {
+        var now = _timeProvider.GetUtcNow();
+        var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
+        if (user == null)
+        {
+            throw new NotFoundException("user.not_found", $"User {userId} was not found.");
+        }
+
+        var maxWrongAttempts = await _appSettings.GetAsync(IdentityRuntimeSettings.PasswordMaxWrongAttempts, cancellationToken);
+        var lockoutMinutes = await _appSettings.GetAsync(IdentityRuntimeSettings.PasswordLockoutMinutes, cancellationToken);
+        var result = user.CheckPassword(request.CurrentPassword, now, maxWrongAttempts, TimeSpan.FromMinutes(lockoutMinutes));
+
+        // Save BEFORE throwing: someone using an unlocked phone must not be able to guess the password endlessly.
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        if (result == PasswordCheckResult.LockedOut)
+        {
+            throw new TooManyRequestsException(
+                "password.locked", "Too many wrong passwords. Try again later, or set a new password with an SMS code.");
+        }
+
+        if (result != PasswordCheckResult.Correct)
+        {
+            // Not 401: the user is logged in, only the password they typed is wrong.
+            throw new BusinessRuleException("password.wrong_current", "The current password is wrong.");
+        }
+
+        user.SetPassword(request.NewPassword, now);
+
+        // Every other device is logged out; this one gets new tokens so it stays logged in.
+        await RevokeAllTokensAsync(user.Id, now, cancellationToken);
+        var tokens = IssueTokens(user, now);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        _logger.LogInformation("User {UserId} changed their password", user.Id);
 
         return tokens;
     }

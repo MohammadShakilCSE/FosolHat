@@ -30,6 +30,7 @@ import { Avatar, Button, Flex, Layout, Menu, Space, Tag, Typography, type MenuPr
 import dayjs from "dayjs";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { fetchClient } from "../api";
+import { ChangePasswordButton } from "../auth/ChangePasswordButton";
 import { isAdmin, saveSession, useSession } from "../auth/session";
 import { colors } from "../theme";
 import { Brand } from "./Brand";
@@ -147,6 +148,7 @@ export function AdminLayout() {
                 </Tag>
               </div>
             </Flex>
+            <ChangePasswordButton />
             <Button icon={<LogoutOutlined />} onClick={logout}>
               Log out
             </Button>

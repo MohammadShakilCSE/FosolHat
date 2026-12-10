@@ -6,7 +6,7 @@ import { hasLocale } from "next-intl";
 import { cookies } from "next/headers";
 import { redirect } from "@/i18n/navigation";
 import { routing } from "@/i18n/routing";
-import { apiClient } from "@/lib/api";
+import { apiClient, bearer } from "@/lib/api";
 import { toEnglishDigits } from "@/lib/digits";
 import { ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE, saveTokens } from "./cookies";
 
@@ -63,20 +63,19 @@ export async function logIn(
   return redirect({ href: "/account", locale: hasLocale(routing.locales, locale) ? locale : routing.defaultLocale });
 }
 
-/** Setting a password, step 1: the API sends an SMS code to prove the number is yours. */
-export async function requestCode(phoneNumber: string): Promise<CodeStepResult> {
+/**
+ * Setting a password, step 1: the API sends an SMS code to prove the number is yours (always, even while login codes
+ * are switched off). Returns an error code, or null when the code was sent.
+ */
+export async function requestCode(phoneNumber: string): Promise<string | null> {
   try {
-    const { data, error } = await apiClient.POST("/auth/otp/request", {
+    const { error } = await apiClient.POST("/auth/otp/request", {
       body: { phoneNumber: toEnglishDigits(phoneNumber) },
     });
 
-    if (error) {
-      return { errorCode: getErrorCode(error), codeRequired: true };
-    }
-
-    return { errorCode: null, codeRequired: data.otpRequired };
+    return error ? getErrorCode(error) : null;
   } catch {
-    return { errorCode: "network", codeRequired: true };
+    return "network";
   }
 }
 
@@ -87,14 +86,14 @@ export async function requestCode(phoneNumber: string): Promise<CodeStepResult> 
 export async function setPassword(
   locale: string,
   phoneNumber: string,
-  code: string | null,
+  code: string,
   newPassword: string,
 ): Promise<{ errorCode: string }> {
   let tokens;
 
   try {
     const { data, error } = await apiClient.POST("/auth/password/set", {
-      body: { phoneNumber: toEnglishDigits(phoneNumber), code: code === null ? null : toEnglishDigits(code), newPassword },
+      body: { phoneNumber: toEnglishDigits(phoneNumber), code: toEnglishDigits(code), newPassword },
     });
 
     if (error) {
@@ -109,6 +108,34 @@ export async function setPassword(
   saveTokens(await cookies(), tokens);
 
   return redirect({ href: "/account", locale: hasLocale(routing.locales, locale) ? locale : routing.defaultLocale });
+}
+
+/**
+ * Changes the password of the logged-in user. The API logs out every other device and returns new tokens for this
+ * one, which replace the cookies. Returns an error code, or null when it worked.
+ */
+export async function changePassword(currentPassword: string, newPassword: string): Promise<string | null> {
+  const cookieStore = await cookies();
+  const accessToken = cookieStore.get(ACCESS_TOKEN_COOKIE)?.value;
+  if (accessToken === undefined) {
+    return "session_expired";
+  }
+
+  try {
+    const { data, error, response } = await apiClient.POST("/auth/password/change", {
+      body: { currentPassword, newPassword },
+      headers: bearer(accessToken),
+    });
+
+    if (data === undefined) {
+      return response.status === 401 ? "session_expired" : getErrorCode(error ?? {});
+    }
+
+    saveTokens(cookieStore, data);
+    return null;
+  } catch {
+    return "network";
+  }
 }
 
 /** Logs out: the API forgets the refresh token, and the browser forgets both cookies. */

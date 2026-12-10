@@ -17,7 +17,7 @@ interface CodeForm {
 }
 
 interface NewPasswordForm {
-  code?: string;
+  code: string;
   newPassword: string;
 }
 
@@ -26,7 +26,7 @@ type Mode = "login" | "setPassword";
 
 /**
  * Login with phone number and password, plus a 6-digit SMS code while codes are switched on.
- * "No password yet, or forgot it?" sets one with an SMS code.
+ * "No password yet, or forgot it?" sets one with an SMS code, which is always required there.
  * In Development no SMS is sent: the code is in the API console ("Login code for +880...: 123456").
  */
 export function LoginPage() {
@@ -38,7 +38,6 @@ export function LoginPage() {
   const [credentials, setCredentials] = useState<LoginForm | null>(null);
   // Setting a password: the number the code was sent to. null = first step.
   const [phoneNumber, setPhoneNumber] = useState<string | null>(null);
-  const [codeRequired, setCodeRequired] = useState(true);
   const [busy, setBusy] = useState(false);
 
   if (isTeamMember(session)) {
@@ -97,7 +96,7 @@ export function LoginPage() {
 
   async function requestCode(values: { phoneNumber: string }) {
     setBusy(true);
-    const { data, error } = await fetchClient.POST("/auth/otp/request", { body: { phoneNumber: values.phoneNumber } });
+    const { error } = await fetchClient.POST("/auth/otp/request", { body: { phoneNumber: values.phoneNumber } });
     setBusy(false);
 
     if (error) {
@@ -106,7 +105,6 @@ export function LoginPage() {
     }
 
     setPhoneNumber(values.phoneNumber);
-    setCodeRequired(data.otpRequired);
   }
 
   async function savePassword(values: NewPasswordForm) {
@@ -116,7 +114,7 @@ export function LoginPage() {
 
     setBusy(true);
     const { data, error } = await fetchClient.POST("/auth/password/set", {
-      body: { phoneNumber, code: codeRequired ? (values.code ?? null) : null, newPassword: values.newPassword },
+      body: { phoneNumber, code: values.code, newPassword: values.newPassword },
     });
     setBusy(false);
 
@@ -185,10 +183,8 @@ export function LoginPage() {
   } else {
     form = (
       <Form<NewPasswordForm> layout="vertical" onFinish={savePassword} requiredMark={false}>
-        <Typography.Paragraph>
-          {codeRequired ? `Enter the 6-digit code sent to ${phoneNumber}.` : "No code is needed right now."}
-        </Typography.Paragraph>
-        {codeRequired && codeItem}
+        <Typography.Paragraph>Enter the 6-digit code sent to {phoneNumber}.</Typography.Paragraph>
+        {codeItem}
         <Form.Item
           name="newPassword"
           label="New password"

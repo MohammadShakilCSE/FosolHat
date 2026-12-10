@@ -8,6 +8,7 @@ import { Link, redirect } from "@/i18n/navigation";
 import { apiClient, bearer } from "@/lib/api";
 import { takaFormat } from "@/lib/money";
 import { loadMyOrganization } from "@/organizations/load";
+import { ChangePasswordForm } from "./ChangePasswordForm";
 
 export default async function AccountPage({ params }: PageProps<"/[locale]/account">) {
   const { locale } = await params;
@@ -62,6 +63,7 @@ async function AccountDetails({ locale }: { locale: string }) {
       <MyWalletLink accessToken={accessToken} />
       <MyComplaintsLink accessToken={accessToken} />
       <MyOrders accessToken={accessToken} />
+      <ChangePasswordForm />
 
       {/* A form calling a server action: works even before the page's JavaScript has loaded. */}
       <form action={logOut.bind(null, locale)}>

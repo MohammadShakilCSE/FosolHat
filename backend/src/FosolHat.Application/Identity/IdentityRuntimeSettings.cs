@@ -11,8 +11,8 @@ public static class IdentityRuntimeSettings
     public static readonly BooleanSetting OtpEnabled = new(
         "identity.otp.enabled",
         defaultValue: true,
-        "Require an SMS code at login (on top of the password) and to set a password. " +
-        "Off = phone number and password are enough, and anyone can set a new password for any number. " +
+        "Require an SMS code at login, on top of the password. Off = phone number and password are enough. " +
+        "Setting a password (sign-up, forgotten password) always needs an SMS code, whatever this says. " +
         "Off only works on servers where Identity:AllowLoginWithoutOtp is true (Development); elsewhere the code is always required.");
 
     public static readonly IntegerSetting OtpLifetimeMinutes = new(

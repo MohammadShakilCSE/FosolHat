@@ -9,8 +9,18 @@ const refreshMarginMs = 30_000;
 // (A refresh token works only once: a second refresh with the same token would log the user out.)
 let refreshInProgress: Promise<void> | null = null;
 
+// The auth endpoints used before logging in: they get no token. (/auth/me and /auth/password/change do need one.)
+const publicAuthPaths = [
+  "/api/auth/login/start",
+  "/api/auth/login",
+  "/api/auth/otp/request",
+  "/api/auth/password/set",
+  "/api/auth/refresh",
+  "/api/auth/logout",
+];
+
 function isAuthEndpoint(request: Request): boolean {
-  return new URL(request.url).pathname.startsWith("/api/auth/");
+  return publicAuthPaths.includes(new URL(request.url).pathname);
 }
 
 async function refreshTokens(): Promise<void> {

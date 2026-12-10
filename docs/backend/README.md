@@ -46,7 +46,7 @@ dotnet run --project src/FosolHat.Api --launch-profile http
 
 **Log in locally** (most endpoints need a token):
 1. The first time, set a password: in Scalar, call `POST /auth/otp/request` with `{ "phoneNumber": "01700000000" }`, then `POST /auth/password/set` with the number, the code and a `newPassword`. This number becomes **Admin** when its account is created (Development only).
-2. No SMS is sent in Development. Find the code in the API console: `Login code for +8801700000000: 123456`. (If `identity.otp.enabled` is off, no code is needed: leave `code` out.)
+2. No SMS is sent in Development. Find the code in the API console: `Login code for +8801700000000: 123456`. (Setting a password always needs the code; logging in needs it only while `identity.otp.enabled` is on.)
 3. After that, log in with `POST /auth/login/start` (number + password; sends a code) and `POST /auth/login` (number, password, code). Copy `accessToken` from the response.
 4. Paste it into Scalar's **Authentication → Bearer** box. It works for 15 minutes; then log in again, or call `/auth/refresh`.
 

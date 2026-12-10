@@ -8628,7 +8628,7 @@ export interface paths {
         put?: never;
         /**
          * Sends a 6-digit code by SMS, to set a password (sign-up, first password, forgotten password).
-         *     In development the code is written to the API log instead. Sends nothing when OTP is switched off.
+         *     In development the code is written to the API log instead. Always sends a code, even while login codes are off.
          */
         post: {
             parameters: {
@@ -8645,7 +8645,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description The code was sent (or, with otpRequired = false, none is needed). */
+                /** @description The code was sent. */
                 202: {
                     headers: {
                         [name: string]: unknown;
@@ -8905,7 +8905,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Sets a password with the SMS code from /auth/otp/request (when OTP is on) and logs in. Works for a new number
+         * Sets a password with the SMS code from /auth/otp/request (always required) and logs in. Works for a new number
          *     (creates a Buyer account), an account without a password, and a forgotten password. Other devices are logged out.
          */
         post: {
@@ -8934,7 +8934,7 @@ export interface paths {
                         "text/json": components["schemas"]["AuthTokensDto"];
                     };
                 };
-                /** @description Validation failed (password must be 8–128 characters), or `otp.code_required`. */
+                /** @description Validation failed (code missing, or the password isn't 8–128 characters). */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -8969,6 +8969,94 @@ export interface paths {
                 };
                 /** @description `request.conflict`. */
                 409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/password/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Changes the logged-in user's password. Every other device is logged out; the answer has new tokens for this one. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ChangePasswordRequest"];
+                    "text/json": components["schemas"]["ChangePasswordRequest"];
+                    "application/*+json": components["schemas"]["ChangePasswordRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AuthTokensDto"];
+                        "application/json": components["schemas"]["AuthTokensDto"];
+                        "text/json": components["schemas"]["AuthTokensDto"];
+                    };
+                };
+                /** @description Validation failed (the new password must be 8–128 characters). */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Not logged in. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `password.wrong_current` or `request.conflict`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `password.locked`: too many wrong passwords. */
+                429: {
                     headers: {
                         [name: string]: unknown;
                     };
@@ -15026,6 +15114,13 @@ export interface components {
             /** @description Dhaka or HubLocal. */
             market: components["schemas"]["Market"];
         };
+        /** @description Body for changing the password while logged in. */
+        ChangePasswordRequest: {
+            /** @description The password now in use. */
+            currentPassword: string;
+            /** @description 8 to 128 characters. */
+            newPassword: string;
+        };
         /** @description Body for changing a user's role. */
         ChangeUserRoleRequest: {
             /** @description Buyer, HubAgent, Driver, Ops or Admin. */
@@ -16792,8 +16887,8 @@ export interface components {
         /** @description Answer to a code request. */
         OtpRequestedDto: {
             /**
-             * @description True: a code was sent; show the code screen. False: OTP is switched off (Development only), no code was sent;
-             *     go on (/auth/login or /auth/password/set) without a code.
+             * @description True: a code was sent; show the code screen. False (login only): OTP is switched off (Development only), no code
+             *     was sent; call /auth/login without a code. /auth/otp/request always sends a code.
              */
             otpRequired: boolean;
             /**
@@ -17281,13 +17376,13 @@ export interface components {
         };
         /**
          * @description Body for setting a password: for a new account (sign-up), a user who has none yet, or a forgotten one.
-         *     The phone is proven with an SMS code from /auth/otp/request when OTP is on.
+         *     The phone is always proven with an SMS code from /auth/otp/request, even while login codes are switched off.
          */
         SetPasswordRequest: {
             /** @description A Bangladeshi mobile number. */
             phoneNumber: string;
-            /** @description The 6-digit SMS code. Leave it out only when /auth/otp/request answered otpRequired = false. */
-            code: null | string;
+            /** @description The 6-digit SMS code. */
+            code: string;
             /** @description 8 to 128 characters. */
             newPassword: string;
         };

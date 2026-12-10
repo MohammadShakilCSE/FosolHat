@@ -13,7 +13,7 @@ public interface IAuthService
 {
     /// <summary>
     /// Creates a 6-digit code and sends it by SMS, for setting a password. At most one code per minute and 5 per hour
-    /// per phone number. A new code replaces the previous one. Sends nothing when OTP is switched off.
+    /// per phone number. A new code replaces the previous one. Always sends a code, even while login codes are off.
     /// </summary>
     Task<OtpRequestedDto> RequestOtpAsync(RequestOtpRequest request, CancellationToken cancellationToken);
 
@@ -28,10 +28,16 @@ public interface IAuthService
     Task<AuthTokensDto> LoginAsync(LoginRequest request, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Sets a password after proving the phone with an SMS code (when OTP is on), and logs in. Creates the account if
+    /// Sets a password after proving the phone with an SMS code (always required), and logs in. Creates the account if
     /// the number has none (a new Buyer, or Admin if listed in AdminPhoneNumbers). Logs the user out on other devices.
     /// </summary>
     Task<AuthTokensDto> SetPasswordAsync(SetPasswordRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Changes the logged-in user's password after checking the current one (a wrong one counts towards the lock-out).
+    /// Logs out every other device and returns new tokens for this one.
+    /// </summary>
+    Task<AuthTokensDto> ChangePasswordAsync(Guid userId, ChangePasswordRequest request, CancellationToken cancellationToken);
 
     /// <summary>
     /// Swaps a refresh token for new tokens. The old refresh token stops working.
