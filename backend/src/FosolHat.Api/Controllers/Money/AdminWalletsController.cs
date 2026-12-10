@@ -19,10 +19,12 @@ namespace FosolHat.Api.Controllers.Money;
 public class AdminWalletsController : ControllerBase
 {
     private readonly IAdminWalletService _walletService;
+    private readonly IAdminCreditTermsService _creditTermsService;
 
-    public AdminWalletsController(IAdminWalletService walletService)
+    public AdminWalletsController(IAdminWalletService walletService, IAdminCreditTermsService creditTermsService)
     {
         _walletService = walletService;
+        _creditTermsService = creditTermsService;
     }
 
     /// <summary>Every wallet with at least one movement, most owed first.</summary>
@@ -75,5 +77,24 @@ public class AdminWalletsController : ControllerBase
     {
         var wallet = await _walletService.AdjustAsync(organizationId, request, cancellationToken);
         return Ok(wallet);
+    }
+
+    /// <summary>
+    /// Sets the buyer's payment terms: Prepaid, or Credit with a credit limit and the days they have to pay each weekly
+    /// invoice. Returns the terms (the wallet's <c>terms</c>).
+    /// </summary>
+    /// <response code="400">Invalid input.</response>
+    /// <response code="404">`organization.not_found`.</response>
+    /// <response code="409">`credit_terms.invalid_limit` (credit: above 0, at most 1,000,000), `credit_terms.invalid_payment_days` (1–60), `request.conflict`.</response>
+    [HttpPut("{organizationId:guid}/terms")]
+    [ProducesResponseType<CreditTermsDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<CreditTermsDto>> SetTerms(
+        Guid organizationId, SetCreditTermsRequest request, CancellationToken cancellationToken)
+    {
+        var terms = await _creditTermsService.SetAsync(organizationId, request, cancellationToken);
+        return Ok(terms);
     }
 }

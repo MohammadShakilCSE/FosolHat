@@ -169,7 +169,9 @@
       "locked": "This order is final and can no longer change.",
       "not_found": "This order no longer exists. Reload the page.",
       "not_yours": "This order belongs to another account.",
-      "no_organization": "Set up your business or household first, so we know where to deliver."
+      "no_organization": "Set up your business or household first, so we know where to deliver.",
+      "over_credit_limit": "This would go over your credit limit. Your wallet shows how much you can still order for.",
+      "invoice_overdue": "An invoice is overdue. Please pay it before you add to your order."
     },
     "order_line": {
       "not_for_sale": "This product isn't for sale this week.",
@@ -375,6 +377,13 @@
         "Bkash": "bKash",
         "Nagad": "Nagad"
       }
+    },
+    "credit": {
+      "title": "You buy on credit",
+      "terms": "You pay your weekly invoice within {days} days. Credit limit: {limit}.",
+      "available": "You can still order for",
+      "overdue": "An invoice is overdue. Please pay it before you add to your order.",
+      "seeInvoices": "See my invoices →"
     }
   },
   "Complaints": {
@@ -438,5 +447,25 @@
     "youPay": "You pay",
     "reportProblem": "Something wrong? Report a problem",
     "view": "Details"
+  },
+  "Invoices": {
+    "title": "My invoices",
+    "intro": "Every Monday we send an invoice for the week before: what was delivered, what you paid, and what is left to pay.",
+    "backToWallet": "My wallet",
+    "none": "No invoices yet. Your first one comes on the Monday after your first delivery.",
+    "loadError": "We couldn't load your invoices. Please try again.",
+    "week": "{from} – {to}",
+    "status": {
+      "Open": "To pay",
+      "Overdue": "Overdue",
+      "Paid": "Paid"
+    },
+    "openingBalance": "Balance at the start",
+    "charges": "Deliveries and charges",
+    "paymentsAndCredits": "Payments and credits",
+    "closingBalance": "Balance at the end",
+    "amountDue": "Please pay {amount} by {date}.",
+    "paidOn": "Paid on {date}. Thank you!",
+    "showLines": "Show {count, plural, one {# line} other {# lines}}"
   }
 }

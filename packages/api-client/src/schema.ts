@@ -3994,6 +3994,207 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The latest 500 invoices (without lines), newest week first. */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Only Open or only Paid. */
+                    status?: components["schemas"]["InvoiceStatus"];
+                    /** @description Only open invoices after their due date. */
+                    overdueOnly?: boolean;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AdminInvoiceDto"][];
+                        "application/json": components["schemas"]["AdminInvoiceDto"][];
+                        "text/json": components["schemas"]["AdminInvoiceDto"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/invoices/{invoiceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One invoice with its lines. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    invoiceId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AdminInvoiceDto"];
+                        "application/json": components["schemas"]["AdminInvoiceDto"];
+                        "text/json": components["schemas"]["AdminInvoiceDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `invoice.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/invoices/issue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issues last week's invoices now instead of waiting for the job (useful after changing a buyer to credit).
+         *     Safe to repeat: a buyer never gets two invoices for the same week.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["IssueInvoicesResultDto"];
+                        "application/json": components["schemas"]["IssueInvoicesResultDto"];
+                        "text/json": components["schemas"]["IssueInvoicesResultDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/online-top-ups": {
         parameters: {
             query?: never;
@@ -4819,6 +5020,181 @@ export interface paths {
                 };
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/wallets/{organizationId}/terms": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Sets the buyer's payment terms: Prepaid, or Credit with a credit limit and the days they have to pay each weekly
+         *     invoice. Returns the terms (the wallet's `terms`).
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    organizationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetCreditTermsRequest"];
+                    "text/json": components["schemas"]["SetCreditTermsRequest"];
+                    "application/*+json": components["schemas"]["SetCreditTermsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CreditTermsDto"];
+                        "application/json": components["schemas"]["CreditTermsDto"];
+                        "text/json": components["schemas"]["CreditTermsDto"];
+                    };
+                };
+                /** @description Invalid input. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `organization.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `credit_terms.invalid_limit` (credit: above 0, at most 1,000,000), `credit_terms.invalid_payment_days` (1–60), `request.conflict`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/invoices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The organization's invoices of the last year with their lines, newest first. Empty for prepaid buyers. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["InvoiceDto"][];
+                        "application/json": components["schemas"]["InvoiceDto"][];
+                        "text/json": components["schemas"]["InvoiceDto"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `wallet.no_organization`: the buyer hasn't set up their business or household yet. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9869,6 +10245,13 @@ export interface components {
             /** @description Why, shown in the wallet history (2–200 characters). */
             reason: string;
         };
+        /** @description An invoice in the ops list, with the buyer's name. */
+        AdminInvoiceDto: {
+            /** @description The invoice (without lines). */
+            invoice: components["schemas"]["InvoiceDto"];
+            /** @description The buyer's name, or null if it no longer exists. */
+            organizationName: null | string;
+        };
         /** @description An online top-up in the ops list, with the organization and why it failed. */
         AdminOnlineTopUpDto: {
             /** @description The top-up. */
@@ -10332,6 +10715,28 @@ export interface components {
             /** @description Optional note to the buyer. */
             note: null | string;
         };
+        /** @description A buyer's payment terms. */
+        CreditTermsDto: {
+            /** @description Prepaid or Credit. */
+            terms: components["schemas"]["PaymentTerms"];
+            /**
+             * Format: double
+             * @description How much the buyer may owe (BDT); 0 for prepaid.
+             */
+            creditLimit: number;
+            /**
+             * Format: int32
+             * @description Days to pay an invoice; 0 for prepaid.
+             */
+            paymentDays: number;
+            /**
+             * Format: double
+             * @description For credit buyers: how much more they can owe now (limit minus what they owe, at least 0). Null for prepaid.
+             */
+            availableCredit: null | number;
+            /** @description True when an invoice is still open after its due date (then a credit buyer can't add to orders). */
+            hasOverdueInvoice: boolean;
+        };
         /** @description A weekly cycle. */
         CycleDto: {
             /**
@@ -10726,6 +11131,117 @@ export interface components {
         };
         /** Format: binary */
         IFormFile: string;
+        /** @description A weekly invoice (statement) for a credit buyer. */
+        InvoiceDto: {
+            /**
+             * Format: uuid
+             * @description The invoice.
+             */
+            id: string;
+            /** @description E.g. "INV-20261207-3F9A2C". */
+            number: string;
+            /**
+             * Format: uuid
+             * @description The buyer organization.
+             */
+            organizationId: string;
+            /**
+             * Format: date
+             * @description The Monday the week starts.
+             */
+            periodStart: string;
+            /**
+             * Format: date
+             * @description The Sunday it ends (included).
+             */
+            periodEnd: string;
+            /**
+             * Format: date-time
+             * @description When it was issued (UTC).
+             */
+            issuedAt: string;
+            /**
+             * Format: date
+             * @description Pay by this day.
+             */
+            dueDate: string;
+            /**
+             * Format: double
+             * @description Wallet balance when the week started (negative = owed).
+             */
+            openingBalance: number;
+            /**
+             * Format: double
+             * @description Delivered food charged in the week.
+             */
+            charges: number;
+            /**
+             * Format: double
+             * @description Money paid in and credits in the week.
+             */
+            paymentsAndCredits: number;
+            /**
+             * Format: double
+             * @description Wallet balance when the week ended.
+             */
+            closingBalance: number;
+            /**
+             * Format: double
+             * @description What was owed at the end of the week (0 if nothing).
+             */
+            amountDue: number;
+            /** @description Open or Paid. */
+            status: components["schemas"]["InvoiceStatus"];
+            /** @description Open after the due date. */
+            isOverdue: boolean;
+            /**
+             * Format: date-time
+             * @description When it became paid.
+             */
+            paidAt: null | string;
+            /** @description The week's movements, oldest first (empty in lists for ops). */
+            lines: components["schemas"]["InvoiceLineDto"][];
+        };
+        /** @description One movement on an invoice. */
+        InvoiceLineDto: {
+            /**
+             * Format: uuid
+             * @description The wallet movement (journal) it comes from.
+             */
+            journalId: string;
+            /**
+             * Format: date
+             * @description The day (Bangladesh time).
+             */
+            date: string;
+            /** @description DeliveryCharge, TopUp, ComplaintCredit or Adjustment. */
+            type: components["schemas"]["JournalType"];
+            /** @description E.g. "Delivery on 9 Dec 2026". */
+            description: string;
+            /**
+             * Format: double
+             * @description Negative = charged, positive = paid in or credited.
+             */
+            amount: number;
+        };
+        /**
+         * @description Whether an invoice still has something to pay. "Overdue" is not stored: it is Open after the due date.
+         * @enum {unknown}
+         */
+        InvoiceStatus: "Open" | "Paid";
+        /** @description What issuing invoices did. */
+        IssueInvoicesResultDto: {
+            /**
+             * Format: int32
+             * @description New invoices.
+             */
+            issued: number;
+            /**
+             * Format: date
+             * @description The Monday of the week they cover.
+             */
+            periodStart: string;
+        };
         /**
          * @description Why money moved. Each type always moves money between the same two kinds of account.
          * @enum {unknown}
@@ -11069,6 +11585,11 @@ export interface components {
          * @enum {unknown}
          */
         PaymentProvider: "Bkash" | "Nagad";
+        /**
+         * @description How a buyer organization pays.
+         * @enum {unknown}
+         */
+        PaymentTerms: "Prepaid" | "Credit";
         /** @description Paying farmers for one week's harvest. */
         PayoutBatchDto: {
             /**
@@ -11431,6 +11952,21 @@ export interface components {
              */
             alreadySent: number;
         };
+        /** @description New payment terms for a buyer (ops). */
+        SetCreditTermsRequest: {
+            /** @description Prepaid or Credit. */
+            terms: components["schemas"]["PaymentTerms"];
+            /**
+             * Format: double
+             * @description For Credit: more than 0, at most 1,000,000 (BDT). Ignored for Prepaid.
+             */
+            creditLimit: number;
+            /**
+             * Format: int32
+             * @description For Credit: 1 to 60. Ignored for Prepaid.
+             */
+            paymentDays: number;
+        };
         /** @description How much of a product the buyer wants. 0 takes the product out of the order. */
         SetOrderLineRequest: {
             /**
@@ -11601,7 +12137,7 @@ export interface components {
              * @description BDT, more than 0, at most 2 decimals.
              */
             amount: number;
-            /** @description Cash, Bkash or BankTransfer. */
+            /** @description Cash, Bkash, Nagad or BankTransfer. */
             method: components["schemas"]["TopUpMethod"];
             /** @description Optional, e.g. the bKash transaction id. */
             reference: null | string;
@@ -11675,6 +12211,8 @@ export interface components {
             balance: number;
             /** @description The latest 100 movements, newest first. */
             entries: components["schemas"]["WalletEntryDto"][];
+            /** @description Prepaid or credit, with the limit and what is still available. */
+            terms: components["schemas"]["CreditTermsDto"];
         };
         /** @description One movement in a wallet. */
         WalletEntryDto: {

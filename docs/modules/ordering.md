@@ -4,7 +4,7 @@
 
 What each buyer gets each week. Orders belong to the buyer's **organization** (business or household, see [Identity](identity.md)): every member sees and changes the same weekly order. A member picks products and quantities for the open cycle (week), from that cycle's **published price list for the organization's market** (Dhaka or HubLocal). They can change or cancel the order until the cycle's cut-off. At the cut-off the order is **locked** automatically and becomes final. Ops see every order and how much of each product was ordered.
 
-Payment is **on delivery** for now: locking does not charge anything (Money is not built yet).
+Paying: locking doesn't charge anything. [Money](money.md) charges the wallet when the delivery is delivered. **Buyers on credit** are checked when their order grows (see "Credit check" below); prepaid buyers are not checked yet.
 
 Built so far: **weekly orders** and **standing orders** (an organization's usual order, filled in automatically every week). Farm box subscriptions (households) come later. See "What's next".
 
@@ -36,6 +36,10 @@ Rules:
 - `Cancel(now)`: the buyer doesn't want anything this week. The lines are kept, so ops can see what was cancelled.
 - **Setting a line on a cancelled order starts again:** the old lines are removed, the order is a `Draft` with only the new line. Without this, products the buyer had cancelled would come back without them noticing.
 - **Nothing changes at or after the cut-off** (`order.cutoff_passed`), and nothing changes on a locked order (`order.locked`).
+- **Credit check** (`OrderService.SetLineAsync`, only when the order's total goes **up**, and only for buyers on credit). Money's terms are read through `IBuyerCreditLookup`:
+  - An **overdue invoice** stops it (`order.invoice_overdue`).
+  - What they owe now + the new order total may not be more than the **credit limit** (`order.over_credit_limit`; the message says how much they can still order for).
+  - Taking things out or lowering a quantity is always allowed. Orders that are locked but not delivered yet are not counted, because they aren't charged until delivery.
 - `Lock(now)` is called by the lock job, only for a `Draft` past its cut-off. An order **with lines** becomes `Locked`. An **empty** one becomes `Cancelled`, because there is nothing to deliver.
 
 ### OrderLine (`Domain/Ordering/OrderLine.cs`)
@@ -146,6 +150,8 @@ The organization (whose order, its name and market) comes from `IOrganizationLoo
 | `standing_order.other_organization` | 409 | The order to repeat belongs to another organization (normally answered as 403 `order.not_yours` first) |
 | `order.cutoff_passed` | 409 | The cut-off has passed, or the cycle no longer accepts orders |
 | `order.locked` | 409 | The order is locked; nothing can change |
+| `order.over_credit_limit` | 409 | A buyer on credit: this order would take them over their credit limit |
+| `order.invoice_overdue` | 409 | A buyer on credit has an overdue invoice and tried to add to their order |
 | `order_line.not_for_sale` | 409 | The product isn't on this cycle's published price list for the order's market (or is inactive) |
 | `order_line.invalid_quantity` | 409 | Quantity is 0 or less, above 10 000, or has more than 3 decimals |
 | `order_line.whole_units_only` | 409 | A fraction of a piece or dozen |
@@ -179,7 +185,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Ordering/Services/IOrderService.cs`, `OrderService.cs` | Buyer use cases: own orders, set line, cancel; the cycle, price and ownership checks |
 | `FosolHat.Application/Ordering/Services/IAdminOrderService.cs`, `AdminOrderService.cs` | Ops: order list, one order, demand per product |
 | `FosolHat.Application/Ordering/Services/IOrderJobService.cs`, `OrderJobService.cs` | The standing-order job and the lock job |
-| `FosolHat.Application/Common/ICycleLookup.cs`, `ICatalogLookup.cs`, `IOrganizationLookup.cs`, `IDeliveryLookup.cs`, `IUserLookup.cs` | How Ordering reads cycles, prices, organizations, delivery progress and the driver's phone (implemented by Cycles, Catalog, Identity and Fulfillment) |
+| `FosolHat.Application/Common/ICycleLookup.cs`, `ICatalogLookup.cs`, `IOrganizationLookup.cs`, `IDeliveryLookup.cs`, `IUserLookup.cs`, `IBuyerCreditLookup.cs` | How Ordering reads cycles, prices, organizations, delivery progress, the driver's phone and the buyer's credit (implemented by Cycles, Catalog, Identity, Fulfillment and Money) |
 | `FosolHat.Application/Common/IOrderLookup.cs`, `FosolHat.Infrastructure/Ordering/OrderLookup.cs` | How other areas read orders: Fulfillment lists a cycle's locked orders with their lines |
 | `FosolHat.Infrastructure/Ordering/OrderingDbContext.cs` | EF Core context for schema `ordering`; also the unit of work |
 | `FosolHat.Infrastructure/Ordering/OrderRepository.cs`, `OrderConfiguration.cs`, `OrderLineConfiguration.cs` | Queries and tables for orders |
@@ -199,7 +205,6 @@ Frontends:
 
 - **Farm box subscriptions** for households: like a standing order, but the box's contents are chosen by ops each week.
 - **Editing a standing order line by line** (today it is replaced from an order) and an **admin list of standing orders**, if ops need them.
-- **Payment at lock:** publish an event so Money charges the wallet or checks credit. This needs events/outbox, which isn't built yet. Prepaid but unpaid orders go `OnHold`, then are cancelled.
-- **Invoices:** a `Closed → Invoiced` step for buyers on credit terms (delivery progress is already shown on the order, see above).
+- **Prepaid buyers at the cut-off:** orders the wallet can't cover go `OnHold`, then are cancelled. Credit buyers are already checked (above) and get weekly invoices from [Money](money.md).
 
 More detail: [docs/architecture.md](../architecture.md), sections 4.3, 4.4 and 5.

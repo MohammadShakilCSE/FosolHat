@@ -1,6 +1,6 @@
 # Buyer website
 
-The public Fosol Hat website for buyers, in **English** (`/`) and **Bangla** (`/bn`). The home page is a landing page: our purpose, what we do for farmers, businesses and families, how a week works, our promises, this week's ordering windows (cycles) with a countdown to the cut-off, and the list of produce with this week's prices. Buyers can log in with their phone number, order for this week on `/order` (until the cut-off), and see their latest orders on their account page. Each order opens on `/orders?id=…`: where the delivery is (packed, on the way with the driver's phone, delivered), the accepted quantities and what they pay. A **standing order** (`/standing-order`) repeats an order every week. The **wallet** (`/wallet`, also shown on the account page) shows the balance and every payment and delivery charge, and lets buyers **add money with bKash or Nagad**; the providers send them back to `/wallet/top-up`. **Report a problem** (`/complaints`) lets buyers complain about a delivered product within 24 hours, with a photo; credits go back to the wallet.
+The public Fosol Hat website for buyers, in **English** (`/`) and **Bangla** (`/bn`). The home page is a landing page: our purpose, what we do for farmers, businesses and families, how a week works, our promises, this week's ordering windows (cycles) with a countdown to the cut-off, and the list of produce with this week's prices. Buyers can log in with their phone number, order for this week on `/order` (until the cut-off), and see their latest orders on their account page. Each order opens on `/orders?id=…`: where the delivery is (packed, on the way with the driver's phone, delivered), the accepted quantities and what they pay. A **standing order** (`/standing-order`) repeats an order every week. The **wallet** (`/wallet`, also shown on the account page) shows the balance and every payment and delivery charge, and lets buyers **add money with bKash or Nagad**; the providers send them back to `/wallet/top-up`. Buyers **on credit** also see their credit limit and what they can still order for, and their **weekly invoices** on `/invoices`. **Report a problem** (`/complaints`) lets buyers complain about a delivered product within 24 hours, with a photo; credits go back to the wallet.
 
 Stack: [Next.js 16](https://nextjs.org) (App Router, Cache Components), [next-intl](https://next-intl.dev) for the two languages, [Tailwind CSS 4](https://tailwindcss.com) for styling. API calls go through the typed client in [`packages/api-client`](../../packages/api-client/README.md).
 
@@ -48,7 +48,8 @@ src/
 │       ├── standing-order/ the order repeated every week: StandingOrderManager (pause, resume, delete)
 │       ├── orders/         one order: delivery steps, ordered vs accepted quantities, total (?id= in the query, so the page shell stays static)
 │       ├── wallet/         the buyer's wallet: balance (or what they owe), history, AddMoneyForm (bKash/Nagad);
-│       │                   top-up/ is the return page after paying
+│       │                   credit terms for buyers on credit; top-up/ is the return page after paying
+│       ├── invoices/       weekly invoices for buyers on credit: status, totals, due date, lines
 │       ├── complaints/     report a problem with a recent delivery (ReportProblemForm) and see the outcome
 │       ├── produce/        every product with this week's price, grouped by category (the home page shows the first 8)
 │       ├── not-found.tsx   404 page

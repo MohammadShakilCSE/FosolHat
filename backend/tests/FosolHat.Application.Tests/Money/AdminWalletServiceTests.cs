@@ -34,7 +34,7 @@ public class AdminWalletServiceTests
         _ledgerRepository.ListJournalsAsync(Arg.Any<LedgerAccount>(), Arg.Any<Guid>(), Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([]);
 
         _service = new AdminWalletService(
-            _ledgerRepository, new WalletDtoBuilder(_ledgerRepository), _organizationLookup, _currentUser, _unitOfWork, _timeProvider);
+            _ledgerRepository, new WalletDtoBuilder(_ledgerRepository, Substitute.For<ICreditTermsRepository>(), Substitute.For<IInvoiceRepository>(), TimeProvider.System), _organizationLookup, _currentUser, _unitOfWork, _timeProvider);
     }
 
     [Fact]

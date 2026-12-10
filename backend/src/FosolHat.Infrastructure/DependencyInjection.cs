@@ -183,6 +183,11 @@ public static class DependencyInjection
         services.AddScoped<ILedgerRepository, LedgerRepository>();
         services.AddScoped<IPayoutBatchRepository, PayoutBatchRepository>();
         services.AddScoped<IOnlineTopUpRepository, OnlineTopUpRepository>();
+        services.AddScoped<ICreditTermsRepository, CreditTermsRepository>();
+        services.AddScoped<IInvoiceRepository, InvoiceRepository>();
+
+        // How other business areas (Ordering: the credit limit) read a buyer's terms and balance.
+        services.AddScoped<IBuyerCreditLookup, BuyerCreditLookup>();
 
         // Online top-ups: only the providers that aren't "Off" are registered, so buyers see only those.
         services.Configure<OnlinePaymentSettings>(configuration.GetSection(OnlinePaymentSettings.SectionName));

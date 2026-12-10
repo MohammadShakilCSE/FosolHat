@@ -1,10 +1,11 @@
 import type { Schema } from "@fosolhat/api-client";
-import { Alert, Button, Drawer, Space, Statistic, Table, Tag, Typography, type TableColumnsType } from "antd";
+import { Alert, Button, Col, Drawer, Row, Space, Statistic, Table, Tag, Typography, type TableColumnsType } from "antd";
 import { useState } from "react";
 import { api } from "../../api";
 import { getErrorMessage } from "../../common/errors";
 import { formatDateTime, formatTaka } from "../../common/format";
 import { AdjustWalletModal } from "./AdjustWalletModal";
+import { CreditTermsModal } from "./CreditTermsModal";
 import { TopUpModal } from "./TopUpModal";
 import { balanceColor, journalTypeColors, journalTypeLabels } from "./walletLabels";
 
@@ -15,9 +16,9 @@ interface Props {
   onClose: () => void;
 }
 
-/** One buyer's wallet: the balance and the latest movements, with buttons to record a top-up or adjust it. */
+/** One buyer's wallet: the balance, how they pay and the latest movements, with buttons to record a top-up, adjust it or change the credit terms. */
 export function WalletDrawer({ organizationId, onClose }: Props) {
-  const [action, setAction] = useState<"top-up" | "adjust" | null>(null);
+  const [action, setAction] = useState<"top-up" | "adjust" | "terms" | null>(null);
   const wallet = api.useQuery("get", "/admin/wallets/{organizationId}", { params: { path: { organizationId } } });
 
   const columns: TableColumnsType<WalletEntry> = [
@@ -46,6 +47,9 @@ export function WalletDrawer({ organizationId, onClose }: Props) {
       onClose={onClose}
       extra={
         <Space>
+          <Button onClick={() => setAction("terms")} disabled={data === undefined}>
+            Credit terms
+          </Button>
           <Button onClick={() => setAction("adjust")}>Adjust</Button>
           <Button type="primary" onClick={() => setAction("top-up")}>
             Record top-up
@@ -55,13 +59,34 @@ export function WalletDrawer({ organizationId, onClose }: Props) {
     >
       {wallet.error && <Alert type="error" title={getErrorMessage(wallet.error)} style={{ marginBottom: 16 }} />}
 
-      <Statistic
-        title="Balance"
-        loading={wallet.isLoading}
-        value={data === undefined ? 0 : formatTaka(data.balance)}
-        styles={{ content: { color: balanceColor(data?.balance ?? 0) } }}
-        style={{ marginBottom: 24 }}
-      />
+      <Row gutter={24} style={{ marginBottom: 24 }}>
+        <Col span={8}>
+          <Statistic
+            title="Balance"
+            loading={wallet.isLoading}
+            value={data === undefined ? 0 : formatTaka(data.balance)}
+            styles={{ content: { color: balanceColor(data?.balance ?? 0) } }}
+          />
+        </Col>
+        <Col span={8}>
+          <Statistic
+            title="Pays"
+            loading={wallet.isLoading}
+            value={
+              data?.terms.terms === "Credit" ? `Credit, ${data.terms.paymentDays} days` : "Prepaid"
+            }
+          />
+          {data?.terms.hasOverdueInvoice && <Tag color="red">Invoice overdue</Tag>}
+        </Col>
+        {data?.terms.terms === "Credit" && (
+          <Col span={8}>
+            <Statistic
+              title={`Available of ${formatTaka(data.terms.creditLimit)}`}
+              value={formatTaka(data.terms.availableCredit ?? 0)}
+            />
+          </Col>
+        )}
+      </Row>
 
       <Table<WalletEntry>
         rowKey="journalId"
@@ -77,6 +102,14 @@ export function WalletDrawer({ organizationId, onClose }: Props) {
         <TopUpModal
           organizationId={organizationId}
           organizationName={data?.organizationName}
+          onClose={() => setAction(null)}
+        />
+      )}
+      {action === "terms" && data !== undefined && (
+        <CreditTermsModal
+          organizationId={organizationId}
+          organizationName={data.organizationName}
+          current={data.terms}
           onClose={() => setAction(null)}
         />
       )}

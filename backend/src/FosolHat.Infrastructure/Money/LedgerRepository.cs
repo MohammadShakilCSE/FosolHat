@@ -53,6 +53,38 @@ public class LedgerRepository : ILedgerRepository
         return existing.ToHashSet();
     }
 
+    public async Task<decimal> GetBalanceBeforeAsync(
+        LedgerAccount account, Guid ownerId, DateTimeOffset before, CancellationToken cancellationToken)
+    {
+        return await _db.Journals
+            .Where(j => j.CreatedAt < before)
+            .SelectMany(j => j.Entries)
+            .Where(e => e.Account == account && e.OwnerId == ownerId)
+            .SumAsync(e => e.Amount, cancellationToken);
+    }
+
+    public async Task<List<Journal>> ListJournalsBetweenAsync(
+        LedgerAccount account, Guid ownerId, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken)
+    {
+        return await _db.Journals
+            .AsNoTracking()
+            .Include(j => j.Entries)
+            .Where(j => j.CreatedAt >= from && j.CreatedAt < to)
+            .Where(j => j.Entries.Any(e => e.Account == account && e.OwnerId == ownerId))
+            .OrderBy(j => j.CreatedAt)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<decimal> GetMoneyInSinceAsync(
+        LedgerAccount account, Guid ownerId, DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        return await _db.Journals
+            .Where(j => j.CreatedAt >= since)
+            .SelectMany(j => j.Entries)
+            .Where(e => e.Account == account && e.OwnerId == ownerId && e.Amount > 0)
+            .SumAsync(e => e.Amount, cancellationToken);
+    }
+
     public void Add(Journal journal)
     {
         _db.Journals.Add(journal);

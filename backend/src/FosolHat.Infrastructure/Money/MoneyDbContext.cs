@@ -17,6 +17,8 @@ public class MoneyDbContext : DbContext, IMoneyUnitOfWork
     public DbSet<Journal> Journals => Set<Journal>();
     public DbSet<PayoutBatch> PayoutBatches => Set<PayoutBatch>();
     public DbSet<OnlineTopUp> OnlineTopUps => Set<OnlineTopUp>();
+    public DbSet<CreditTerms> CreditTerms => Set<CreditTerms>();
+    public DbSet<Invoice> Invoices => Set<Invoice>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

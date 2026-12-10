@@ -20,5 +20,15 @@ public interface ILedgerRepository
     Task<HashSet<Guid>> ListExistingReferencesAsync(
         JournalType type, IReadOnlyCollection<Guid> referenceIds, CancellationToken cancellationToken);
 
+    /// <summary>The balance of one account counting only journals created before <paramref name="before"/>.</summary>
+    Task<decimal> GetBalanceBeforeAsync(LedgerAccount account, Guid ownerId, DateTimeOffset before, CancellationToken cancellationToken);
+
+    /// <summary>The journals that touch one account, created from <paramref name="from"/> up to (not including) <paramref name="to"/>, oldest first, with their entries.</summary>
+    Task<List<Journal>> ListJournalsBetweenAsync(
+        LedgerAccount account, Guid ownerId, DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken);
+
+    /// <summary>The sum of the money that went into one account (positive entries) in journals created since <paramref name="since"/>.</summary>
+    Task<decimal> GetMoneyInSinceAsync(LedgerAccount account, Guid ownerId, DateTimeOffset since, CancellationToken cancellationToken);
+
     void Add(Journal journal);
 }

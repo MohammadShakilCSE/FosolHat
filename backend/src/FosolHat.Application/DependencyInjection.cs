@@ -68,6 +68,10 @@ public static class DependencyInjection
         services.AddScoped<IOnlineTopUpService, OnlineTopUpService>();
         services.AddScoped<IOnlineTopUpJobService, OnlineTopUpJobService>();
         services.AddScoped<IAdminOnlineTopUpService, AdminOnlineTopUpService>();
+        services.AddScoped<IAdminCreditTermsService, AdminCreditTermsService>();
+        services.AddScoped<IInvoiceService, InvoiceService>();
+        services.AddScoped<IAdminInvoiceService, AdminInvoiceService>();
+        services.AddScoped<IInvoiceJobService, InvoiceJobService>();
         // Shared by the buyer's return page and the job: asks bKash/Nagad what happened and books the money.
         services.AddScoped<OnlineTopUpChecker>();
         // A helper class shared by the two wallet services, not a boundary: no interface needed.
