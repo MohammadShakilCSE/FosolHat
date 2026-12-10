@@ -49,7 +49,7 @@ public class AdminInvoiceService : IAdminInvoiceService
         return result;
     }
 
-    public async Task<AdminInvoiceDto> GetAsync(Guid invoiceId, CancellationToken cancellationToken)
+    public async Task<AdminInvoiceDetailDto> GetAsync(Guid invoiceId, CancellationToken cancellationToken)
     {
         var invoice = await _invoiceRepository.GetByIdAsync(invoiceId, cancellationToken);
         if (invoice == null)
@@ -59,7 +59,13 @@ public class AdminInvoiceService : IAdminInvoiceService
 
         var organizations = await _organizationLookup.ListByIdsAsync([invoice.OrganizationId], cancellationToken);
         var today = BangladeshTime.LocalDate(_timeProvider.GetUtcNow());
-        return new AdminInvoiceDto(InvoiceDto.From(invoice, today, withLines: true), organizations.FirstOrDefault()?.Name);
+        var organization = organizations.FirstOrDefault();
+        return new AdminInvoiceDetailDto(
+            InvoiceDto.From(invoice, today, withLines: true),
+            organization?.Name,
+            organization?.ContactPhone,
+            organization?.DeliveryAddress,
+            organization?.Area);
     }
 
     public async Task<IssueInvoicesResultDto> IssueNowAsync(CancellationToken cancellationToken)

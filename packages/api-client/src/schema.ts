@@ -6065,6 +6065,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/aged-debt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every buyer whose wallet is below zero (prepaid or on credit), largest debt first. The debt is split by how long
+         *     ago it was charged (0–7, 8–30, 31–60, over 60 days), assuming payments pay off the oldest charges first.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AgedDebtReportDto"];
+                        "application/json": components["schemas"]["AgedDebtReportDto"];
+                        "text/json": components["schemas"]["AgedDebtReportDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/invoices": {
         parameters: {
             query?: never;
@@ -6137,7 +6200,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** One invoice with its lines. */
+        /** One invoice with its lines and the buyer's name, phone and address (the admin app prints it). */
         get: {
             parameters: {
                 query?: never;
@@ -6155,9 +6218,9 @@ export interface paths {
                         [name: string]: unknown;
                     };
                     content: {
-                        "text/plain": components["schemas"]["AdminInvoiceDto"];
-                        "application/json": components["schemas"]["AdminInvoiceDto"];
-                        "text/json": components["schemas"]["AdminInvoiceDto"];
+                        "text/plain": components["schemas"]["AdminInvoiceDetailDto"];
+                        "application/json": components["schemas"]["AdminInvoiceDetailDto"];
+                        "text/json": components["schemas"]["AdminInvoiceDetailDto"];
                     };
                 };
                 /** @description Unauthorized */
@@ -13365,6 +13428,19 @@ export interface components {
             /** @description Why, shown in the wallet history (2–200 characters). */
             reason: string;
         };
+        /** @description One invoice for ops, with its lines and who it is for (to print it or call about it). */
+        AdminInvoiceDetailDto: {
+            /** @description The invoice, with its lines. */
+            invoice: components["schemas"]["InvoiceDto"];
+            /** @description The buyer's name, or null if it no longer exists. */
+            organizationName: null | string;
+            /** @description The buyer's phone for deliveries, or null. */
+            contactPhone: null | string;
+            /** @description The buyer's address, or null. */
+            deliveryAddress: null | string;
+            /** @description The buyer's area, or null. */
+            area: null | string;
+        };
         /** @description An invoice in the ops list, with the buyer's name. */
         AdminInvoiceDto: {
             /** @description The invoice (without lines). */
@@ -13435,6 +13511,79 @@ export interface components {
              * @description While on hold: when it is cancelled unless the wallet covers it (UTC); otherwise null.
              */
             holdUntil: null | string;
+        };
+        /** @description Money owed (BDT) by how long ago it was charged. */
+        AgedDebtAmountsDto: {
+            /**
+             * Format: double
+             * @description Charged in the last 7 days.
+             */
+            days0To7: number;
+            /**
+             * Format: double
+             * @description 8 to 30 days ago.
+             */
+            days8To30: number;
+            /**
+             * Format: double
+             * @description 31 to 60 days ago.
+             */
+            days31To60: number;
+            /**
+             * Format: double
+             * @description More than 60 days ago.
+             */
+            over60Days: number;
+            /**
+             * Format: double
+             * @description All of it.
+             */
+            total: number;
+        };
+        /** @description Who owes money, and for how long: one row per buyer whose wallet is below zero, largest debt first. */
+        AgedDebtReportDto: {
+            /**
+             * Format: date
+             * @description Today (Bangladesh date): the ages are counted up to this day.
+             */
+            asOf: string;
+            /** @description One row per buyer who owes money. */
+            buyers: components["schemas"]["AgedDebtRowDto"][];
+            /** @description The four age groups and the total, over all buyers. */
+            totals: components["schemas"]["AgedDebtAmountsDto"];
+        };
+        /** @description One buyer's debt. */
+        AgedDebtRowDto: {
+            /**
+             * Format: uuid
+             * @description The buyer organization.
+             */
+            organizationId: string;
+            /** @description Its name, or null if it no longer exists. */
+            organizationName: null | string;
+            /** @description Its phone for deliveries (to call about payment), or null. */
+            contactPhone: null | string;
+            /** @description Prepaid or Credit. */
+            terms: components["schemas"]["PaymentTerms"];
+            /**
+             * Format: double
+             * @description The credit limit (0 for prepaid buyers).
+             */
+            creditLimit: number;
+            /** @description What they owe, by how long ago it was charged. */
+            amounts: components["schemas"]["AgedDebtAmountsDto"];
+            /**
+             * Format: int32
+             * @description How many of their invoices are still open (credit buyers).
+             */
+            openInvoices: number;
+            /**
+             * Format: date
+             * @description The due date of their oldest open invoice, or null.
+             */
+            oldestDueDate: null | string;
+            /** @description True when an open invoice is past its due date. */
+            isOverdue: boolean;
         };
         /** @description What one farmer supplies of one product in one cycle, with what was harvested so far. */
         AllocationDto: {
@@ -14732,7 +14881,7 @@ export interface components {
          * @description Which message it is. The text itself is written when the message is queued.
          * @enum {unknown}
          */
-        NotificationTemplate: "DeliveryOnTheWay" | "DeliveryCompleted" | "FarmerAllocation" | "ComplaintResolved" | "OrderOnHold" | "InvoiceIssued" | "InvoiceOverdue" | "CutoffReminder" | "OrderConfirmed" | "PaymentReceived" | "HoldEnding";
+        NotificationTemplate: "DeliveryOnTheWay" | "DeliveryCompleted" | "FarmerAllocation" | "ComplaintResolved" | "OrderOnHold" | "InvoiceIssued" | "InvoiceDueTomorrow" | "InvoiceOverdue" | "CutoffReminder" | "OrderConfirmed" | "PaymentReceived" | "HoldEnding";
         /** @description An online top-up. */
         OnlineTopUpDto: {
             /**

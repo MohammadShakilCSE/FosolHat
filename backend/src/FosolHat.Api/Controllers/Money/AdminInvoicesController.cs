@@ -39,12 +39,12 @@ public class AdminInvoicesController : ControllerBase
         return Ok(invoices);
     }
 
-    /// <summary>One invoice with its lines.</summary>
+    /// <summary>One invoice with its lines and the buyer's name, phone and address (the admin app prints it).</summary>
     /// <response code="404">`invoice.not_found`.</response>
     [HttpGet("{invoiceId:guid}")]
-    [ProducesResponseType<AdminInvoiceDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<AdminInvoiceDetailDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
-    public async Task<ActionResult<AdminInvoiceDto>> Get(Guid invoiceId, CancellationToken cancellationToken)
+    public async Task<ActionResult<AdminInvoiceDetailDto>> Get(Guid invoiceId, CancellationToken cancellationToken)
     {
         var invoice = await _invoiceService.GetAsync(invoiceId, cancellationToken);
         return Ok(invoice);

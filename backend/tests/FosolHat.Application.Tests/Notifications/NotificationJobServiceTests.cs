@@ -42,6 +42,7 @@ public class NotificationJobServiceTests
         _walletLookup.ListPaymentsSinceAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([]);
         _invoiceLookup.ListIssuedSinceAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([]);
         _invoiceLookup.ListOverdueAsync(Arg.Any<DateOnly>(), Arg.Any<DateOnly>(), Arg.Any<CancellationToken>()).Returns([]);
+        _invoiceLookup.ListDueOnAsync(Arg.Any<DateOnly>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([]);
         _userLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
         _notificationRepository.ListExistingKeysAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>()).Returns([]);
     }
@@ -279,5 +280,33 @@ public class NotificationJobServiceTests
         Assert.Equal(1, bad.Attempts);
         Assert.Equal("gateway down", bad.LastError);
         await _unitOfWork.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+    [Fact]
+    public async Task An_invoice_due_tomorrow_gets_a_reminder_in_the_morning()
+    {
+        // 04:00 UTC = 10:00 in Dhaka on 1 December; the invoice is due on 2 December.
+        _timeProvider.Now = new DateTimeOffset(2026, 12, 1, 4, 0, 0, TimeSpan.Zero);
+        var invoice = new InvoiceInfo(Guid.NewGuid(), _spiceGarden.Id, "INV-20261123-111111", 1200, new DateOnly(2026, 12, 2));
+        _invoiceLookup.ListDueOnAsync(new DateOnly(2026, 12, 2), _timeProvider.Now.AddDays(-1), Arg.Any<CancellationToken>()).Returns([invoice]);
+        _organizationLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([_spiceGarden]);
+
+        var queued = await _service.QueueInvoiceMessagesAsync(CancellationToken.None);
+
+        Assert.Equal(1, queued);
+        _notificationRepository.Received(1).Add(Arg.Is<Notification>(n =>
+            n.Template == NotificationTemplate.InvoiceDueTomorrow && n.Text.Contains("৳1200") && n.Text.Contains("02/12")
+            && n.DedupeKey == $"invoice-due-tomorrow:{invoice.InvoiceId}"));
+    }
+
+    [Fact]
+    public async Task No_payment_reminder_before_nine_in_the_morning()
+    {
+        // 01:00 UTC = 07:00 in Dhaka.
+        _timeProvider.Now = new DateTimeOffset(2026, 12, 1, 1, 0, 0, TimeSpan.Zero);
+
+        var queued = await _service.QueueInvoiceMessagesAsync(CancellationToken.None);
+
+        Assert.Equal(0, queued);
+        await _invoiceLookup.DidNotReceive().ListDueOnAsync(Arg.Any<DateOnly>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>());
     }
 }

@@ -23,6 +23,15 @@ public class InvoiceLookup : IInvoiceLookup
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<List<InvoiceInfo>> ListDueOnAsync(DateOnly dueDate, DateTimeOffset issuedBefore, CancellationToken cancellationToken)
+    {
+        return await _db.Invoices
+            .AsNoTracking()
+            .Where(i => i.Status == InvoiceStatus.Open && i.AmountDue > 0 && i.DueDate == dueDate && i.IssuedAt < issuedBefore)
+            .Select(i => new InvoiceInfo(i.Id, i.OrganizationId, i.Number, i.AmountDue, i.DueDate))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<List<InvoiceInfo>> ListOverdueAsync(DateOnly today, DateOnly dueSince, CancellationToken cancellationToken)
     {
         return await _db.Invoices

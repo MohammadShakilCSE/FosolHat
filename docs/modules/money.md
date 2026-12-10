@@ -15,7 +15,8 @@
 2. **Credit terms and weekly invoices.** A buyer is **prepaid** (the default) or ops put them **on credit** with a credit limit and payment days.
    - Every Monday a background job sends each credit buyer an **invoice for the week before**: the opening balance, every wallet movement of that week, and the amount due.
    - An invoice is **paid** as soon as enough money comes into the wallet after the week ended.
-   - The buyer gets an **SMS** when an invoice with money due is issued, and once when it becomes overdue ([Notifications](notifications.md)). Each invoice can be **printed or saved as PDF** from the website.
+   - The buyer gets an **SMS** when an invoice with money due is issued, a **reminder the day before it is due** if it is still unpaid, and once when it becomes overdue ([Notifications](notifications.md)). Each invoice can be **printed or saved as PDF** from the website, and by ops from the admin app.
+   - The **aged-debt report** shows ops every buyer who owes money and how long ago it was charged.
    - While an invoice is **overdue**, or when an order would take them over their **credit limit**, a credit buyer can't add to their order ([Ordering](ordering.md)).
 3. **Farmer payouts.** For each cycle, ops build a **payout batch** from the harvests the hub agents weighed. They download a **bKash bulk-payment CSV**, send the money, then **mark the batch paid**.
 
@@ -176,6 +177,15 @@ Rules (`InvoiceJobService`, run every minute by the background job, and by "Issu
 - **Paid:** an open invoice becomes `Paid` when the money paid into the wallet since its week ended (top-ups, credits, positive adjustments) reaches its amount due.
 - **Overdue:** open and today (Bangladesh) is after the due date. Computed, not stored.
 
+### Aged debt (`Application/Money/Services/AgedDebtService.cs`, `DebtAging.cs`)
+
+Who owes money, and for how long. Computed on request, nothing stored.
+
+- **Who:** every buyer whose wallet balance is below zero, prepaid or on credit (a prepaid buyer can owe after a delivery is charged). Largest debt first.
+- **How old:** payments pay off the **oldest charges first**, so what is still owed is made of the newest charges. `DebtAging.Age` walks the buyer's charges (delivery charges and negative adjustments) from the newest back until the debt is covered, and puts each part in a group by how many days ago it was charged (Bangladesh date): **0–7**, **8–30**, **31–60**, **over 60** days. Debt older than the last 500 wallet movements counts as over 60 days.
+- **Why not add up open invoices:** each invoice is a statement that already includes earlier unpaid weeks, so adding them would count the same debt more than once.
+- Each row also shows the terms and credit limit, the number of open invoices, the oldest one's due date and whether one is overdue.
+
 ### PayoutBatch and Payout (`Domain/Money/PayoutBatch.cs`, `Payout.cs`)
 
 | Field | Meaning |
@@ -226,7 +236,8 @@ Rules:
 | POST | `/admin/wallets/{organizationId}/adjustments` | Body `{ amount (±), reason }`. Returns the wallet |
 | PUT | `/admin/wallets/{organizationId}/terms` | Body `{ terms: Prepaid \| Credit, creditLimit, paymentDays }` (limit and days are ignored for prepaid). Returns the terms |
 | GET | `/admin/invoices?status=&overdueOnly=` | The latest 500 invoices, newest first, without lines: `{ invoice, organizationName }` |
-| GET | `/admin/invoices/{invoiceId}` | One invoice with its lines |
+| GET | `/admin/invoices/{invoiceId}` | One invoice with its lines and the buyer's name, phone, address and area (`AdminInvoiceDetailDto`), for the drawer and the printable invoice |
+| GET | `/admin/aged-debt` | The aged-debt report: `{ asOf, buyers: [{ organizationName, contactPhone, terms, creditLimit, amounts: { days0To7, days8To30, days31To60, over60Days, total }, openInvoices, oldestDueDate, isOverdue }], totals }` |
 | POST | `/admin/invoices/issue` | Issues last week's invoices now (normally done by the job) and marks paid ones. Returns `{ issued, periodStart }` |
 | GET | `/admin/payout-batches` | All batches, newest first, with their payouts |
 | GET | `/admin/payout-batches/{batchId}` | One batch |
@@ -286,7 +297,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Domain/Money/OnlineTopUp.cs`, `OnlineTopUpStatus.cs`, `PaymentProvider.cs` | Online top-ups |
 | `FosolHat.Domain/Money/CreditTerms.cs`, `PaymentTerms.cs`, `Invoice.cs`, `InvoiceLine.cs`, `InvoiceStatus.cs` | Credit terms and invoices |
 | `FosolHat.Domain/Money/PayoutBatch.cs`, `Payout.cs`, `PayoutBatchStatus.cs`, `PayoutFarmer.cs` | Farmer payouts |
-| `FosolHat.Application/Money/Dtos/WalletDtos.cs`, `PayoutDtos.cs`, `OnlineTopUpDtos.cs`, `CreditDtos.cs` | Request and response shapes |
+| `FosolHat.Application/Money/Dtos/WalletDtos.cs`, `PayoutDtos.cs`, `OnlineTopUpDtos.cs`, `CreditDtos.cs`, `AgedDebtDtos.cs` | Request and response shapes |
 | `FosolHat.Application/Money/Interfaces/ILedgerRepository.cs`, `IPayoutBatchRepository.cs`, `IOnlineTopUpRepository.cs`, `ICreditTermsRepository.cs`, `IInvoiceRepository.cs`, `IMoneyUnitOfWork.cs` | Interfaces the services use |
 | `FosolHat.Application/Money/Interfaces/IPaymentGateway.cs` | One payment provider: start a payment, check what happened |
 | `FosolHat.Application/Money/OnlinePaymentSettings.cs` | `Payments:WebsiteUrl` |
@@ -298,6 +309,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Money/Services/IAdminWalletService.cs`, `AdminWalletService.cs`, `WalletDtoBuilder.cs` | Ops: wallets, top-ups, adjustments |
 | `FosolHat.Application/Money/Services/IAdminCreditTermsService.cs`, `AdminCreditTermsService.cs` | Ops: set a buyer's credit terms |
 | `FosolHat.Application/Money/Services/IInvoiceJobService.cs`, `InvoiceJobService.cs` | Issue last week's invoices, mark paid ones |
+| `FosolHat.Application/Money/Services/IAgedDebtService.cs`, `AgedDebtService.cs`, `DebtAging.cs` | The aged-debt report and its age groups |
 | `FosolHat.Application/Money/Services/IInvoiceService.cs`, `InvoiceService.cs`, `IAdminInvoiceService.cs`, `AdminInvoiceService.cs` | The buyer's invoices; ops: list, detail, issue now |
 | `FosolHat.Application/Money/Services/IPayoutService.cs`, `PayoutService.cs` | Ops: payout batches and the bKash file |
 | `FosolHat.Application/Money/Services/IMoneyJobService.cs`, `MoneyJobService.cs` | The job that charges delivered orders |
@@ -314,7 +326,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Infrastructure/Money/CreditTermsRepository.cs`, `InvoiceRepository.cs`, `CreditTermsConfiguration.cs`, `InvoiceConfiguration.cs` | Credit terms and invoice tables |
 | `FosolHat.Infrastructure/Money/Payments/` | `PaymentGatewaySettings`, `BkashGateway` (+ `BkashTokenStore`), `NagadGateway`, `FakePaymentGateway` |
 | `FosolHat.Infrastructure/Money/MoneyJobsBackgroundService.cs` | Runs the charge, complaint-credit, online top-up and invoice jobs every minute |
-| `FosolHat.Api/Controllers/Money/WalletController.cs`, `WalletTopUpsController.cs`, `AdminWalletsController.cs`, `AdminOnlineTopUpsController.cs`, `InvoicesController.cs`, `AdminInvoicesController.cs`, `AdminPayoutBatchesController.cs` | The endpoints above |
+| `FosolHat.Api/Controllers/Money/WalletController.cs`, `WalletTopUpsController.cs`, `AdminWalletsController.cs`, `AdminOnlineTopUpsController.cs`, `InvoicesController.cs`, `AdminInvoicesController.cs`, `AdminAgedDebtController.cs`, `AdminPayoutBatchesController.cs` | The endpoints above |
 
 Registration: services in `FosolHat.Application/DependencyInjection.cs`. The DbContext, unit of work, repositories, lookups and background service are in `FosolHat.Infrastructure/DependencyInjection.cs`.
 
@@ -327,7 +339,8 @@ Frontend:
 
 - Admin app (`apps/admin/src/pages/`):
   - `wallets/`: `WalletsPage` (balances, search, "Record top-up" for any buyer), `WalletDrawer` (balance, how they pay, available credit, history), `TopUpModal`, `AdjustWalletModal`, `CreditTermsModal` (Prepaid / Credit, limit, payment days).
-  - `invoices/`: `InvoicesPage` (status and "Overdue only" filters, "Issue last week's invoices"), `InvoiceDrawer` (totals and lines).
+  - `invoices/`: `InvoicesPage` (status and "Overdue only" filters, "Issue last week's invoices"), `InvoiceDrawer` (totals and lines, "Print"), `InvoicePrintPage` at `/print/invoices/:invoiceId` (an A4 invoice with the buyer's address, outside the admin layout so only the invoice prints; `invoicePrint.css`).
+  - `aged-debt/`: `AgedDebtPage` (totals per age group, one row per buyer who owes; a row opens the wallet drawer).
   - `online-top-ups/OnlineTopUpsPage.tsx`: "Online payments": every bKash/Nagad top-up with status, transaction id, provider payment id and failure reason.
   - `payouts/PayoutsPage.tsx`: build a batch for a cycle, see the farmers, download the bKash file, mark it paid, or delete a draft.
 - Buyer website (`apps/web`):
@@ -341,7 +354,6 @@ Frontend:
 ## What's next
 
 - **Online top-ups, part 2:** test bKash and Nagad against their sandboxes, add SSLCommerz (cards) or Rocket behind `IPaymentGateway`, handle refunds through the providers' refund APIs, and run a nightly reconciliation against their settlement reports.
-- **Credit, part 3:** a payment reminder a day before the due date, a printable invoice for ops in the admin app, and an aged-debt report (who owes what, by how long).
 - **Reports:** sales and farmer purchases per cycle, built from the ledger accounts.
 
 More detail: [docs/architecture.md](../architecture.md), sections 5 and 6.

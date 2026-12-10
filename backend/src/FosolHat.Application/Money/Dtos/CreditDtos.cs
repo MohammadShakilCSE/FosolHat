@@ -86,6 +86,15 @@ public record InvoiceDto(
 /// <param name="OrganizationName">The buyer's name, or null if it no longer exists.</param>
 public record AdminInvoiceDto(InvoiceDto Invoice, string? OrganizationName);
 
+/// <summary>One invoice for ops, with its lines and who it is for (to print it or call about it).</summary>
+/// <param name="Invoice">The invoice, with its lines.</param>
+/// <param name="OrganizationName">The buyer's name, or null if it no longer exists.</param>
+/// <param name="ContactPhone">The buyer's phone for deliveries, or null.</param>
+/// <param name="DeliveryAddress">The buyer's address, or null.</param>
+/// <param name="Area">The buyer's area, or null.</param>
+public record AdminInvoiceDetailDto(
+    InvoiceDto Invoice, string? OrganizationName, string? ContactPhone, string? DeliveryAddress, string? Area);
+
 /// <summary>What issuing invoices did.</summary>
 /// <param name="Issued">New invoices.</param>
 /// <param name="PeriodStart">The Monday of the week they cover.</param>
