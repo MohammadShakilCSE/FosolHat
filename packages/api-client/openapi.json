@@ -12737,7 +12737,7 @@
         "tags": [
           "Auth"
         ],
-        "summary": "Sends a 6-digit login code by SMS. In development the code is written to the API log instead.",
+        "summary": "Sends a 6-digit code by SMS, to set a password (sign-up, first password, forgotten password).\r\nIn development the code is written to the API log instead. Sends nothing when OTP is switched off.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -12760,7 +12760,7 @@
         },
         "responses": {
           "202": {
-            "description": "The code was sent. It works for 5 minutes.",
+            "description": "The code was sent (or, with otpRequired = false, none is needed).",
             "content": {
               "text/plain": {
                 "schema": {
@@ -12842,27 +12842,177 @@
         }
       }
     },
-    "/auth/otp/verify": {
+    "/auth/login/start": {
       "post": {
         "tags": [
           "Auth"
         ],
-        "summary": "Logs in with the SMS code. The first login of a phone number creates the account (as Buyer).",
+        "summary": "Login step 1: checks the phone number and password, then sends an SMS code when OTP is switched on.",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/VerifyOtpRequest"
+                "$ref": "#/components/schemas/StartLoginRequest"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/VerifyOtpRequest"
+                "$ref": "#/components/schemas/StartLoginRequest"
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/VerifyOtpRequest"
+                "$ref": "#/components/schemas/StartLoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "description": "Password right. otpRequired = true: a code was sent; false: call /auth/login without a code.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpRequestedDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpRequestedDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OtpRequestedDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Not a Bangladeshi mobile number, or no password.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`auth.invalid_credentials`: wrong number or password, or the account has no password yet.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`user.deactivated`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`password.locked` (too many wrong passwords), `otp.too_soon`, `otp.too_many_requests`, or too many requests from this IP.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`otp.sms_failed`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Login step 2: phone number, password and (when OTP is on) the SMS code → tokens.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
               }
             }
           },
@@ -12890,7 +13040,7 @@
             }
           },
           "400": {
-            "description": "Not a Bangladeshi mobile number, or the code is not 6 digits.",
+            "description": "Validation failed, or `otp.code_required`.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -12910,7 +13060,7 @@
             }
           },
           "401": {
-            "description": "`otp.invalid`, `otp.expired` or `otp.too_many_attempts` (5 wrong codes: ask for a new one).",
+            "description": "`auth.invalid_credentials`, `otp.invalid`, `otp.expired` or `otp.too_many_attempts`.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -12930,7 +13080,7 @@
             }
           },
           "403": {
-            "description": "`user.deactivated`: the account is blocked.",
+            "description": "`user.deactivated`.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -12951,6 +13101,156 @@
           },
           "409": {
             "description": "`request.conflict`: the same code was checked twice at the same moment. Try again.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`password.locked`, or too many requests from this IP.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/password/set": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Sets a password with the SMS code from /auth/otp/request (when OTP is on) and logs in. Works for a new number\r\n(creates a Buyer account), an account without a password, and a forgotten password. Other devices are logged out.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPasswordRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPasswordRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthTokensDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthTokensDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthTokensDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (password must be 8–128 characters), or `otp.code_required`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "`otp.invalid`, `otp.expired` or `otp.too_many_attempts`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`user.deactivated`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`request.conflict`.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -21897,7 +22197,7 @@
           },
           "refreshTokenExpiresAt": {
             "type": "string",
-            "description": "When the user must log in with SMS again.",
+            "description": "When the user must log in again.",
             "format": "date-time"
           },
           "user": {
@@ -24570,6 +24870,32 @@
         },
         "description": "Body for logging one weighing."
       },
+      "LoginRequest": {
+        "required": [
+          "phoneNumber",
+          "password",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "phoneNumber": {
+            "type": "string",
+            "description": "A Bangladeshi mobile number."
+          },
+          "password": {
+            "type": "string",
+            "description": "The user's password."
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The 6-digit SMS code. Leave it out only when /auth/login/start answered otpRequired = false."
+          }
+        },
+        "description": "Body for logging in."
+      },
       "Market": {
         "enum": [
           "Dhaka",
@@ -25254,7 +25580,7 @@
         "properties": {
           "otpRequired": {
             "type": "boolean",
-            "description": "True: a code was sent; show the code screen. False: OTP is switched off (Development only), no code was sent;\r\ncall /auth/otp/verify straight away without a code."
+            "description": "True: a code was sent; show the code screen. False: OTP is switched off (Development only), no code was sent;\r\ngo on (/auth/login or /auth/password/set) without a code."
           },
           "expiresInSeconds": {
             "type": "integer",
@@ -25830,7 +26156,7 @@
             "description": "A Bangladeshi mobile number, e.g. \"01712345678\" or \"+8801712345678\"."
           }
         },
-        "description": "Body for asking an SMS login code."
+        "description": "Body for asking an SMS code (before setting a password)."
       },
       "SaveCategoryRequest": {
         "required": [
@@ -26217,6 +26543,32 @@
         },
         "description": "How much of a product the buyer wants. 0 takes the product out of the order."
       },
+      "SetPasswordRequest": {
+        "required": [
+          "phoneNumber",
+          "code",
+          "newPassword"
+        ],
+        "type": "object",
+        "properties": {
+          "phoneNumber": {
+            "type": "string",
+            "description": "A Bangladeshi mobile number."
+          },
+          "code": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The 6-digit SMS code. Leave it out only when /auth/otp/request answered otpRequired = false."
+          },
+          "newPassword": {
+            "type": "string",
+            "description": "8 to 128 characters."
+          }
+        },
+        "description": "Body for setting a password: for a new account (sign-up), a user who has none yet, or a forgotten one.\r\nThe phone is proven with an SMS code from /auth/otp/request when OTP is on."
+      },
       "SetPriceItemRequest": {
         "required": [
           "farmerPrice",
@@ -26549,6 +26901,24 @@
         },
         "description": "One product in a standing order. There is no price: each week's order uses that week's price."
       },
+      "StartLoginRequest": {
+        "required": [
+          "phoneNumber",
+          "password"
+        ],
+        "type": "object",
+        "properties": {
+          "phoneNumber": {
+            "type": "string",
+            "description": "A Bangladeshi mobile number."
+          },
+          "password": {
+            "type": "string",
+            "description": "The user's password."
+          }
+        },
+        "description": "Body for the first step of login: the password is checked, then an SMS code is sent if OTP is on."
+      },
       "StartTopUpRequest": {
         "required": [
           "provider",
@@ -26878,27 +27248,6 @@
           }
         }
       },
-      "VerifyOtpRequest": {
-        "required": [
-          "phoneNumber",
-          "code"
-        ],
-        "type": "object",
-        "properties": {
-          "phoneNumber": {
-            "type": "string",
-            "description": "The same number the code was sent to."
-          },
-          "code": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The 6-digit code from the SMS. Leave it out only when /auth/otp/request answered otpRequired = false."
-          }
-        },
-        "description": "Body for logging in with the SMS code."
-      },
       "WalletDto": {
         "required": [
           "organizationId",
@@ -27016,7 +27365,7 @@
     "securitySchemes": {
       "Bearer": {
         "type": "http",
-        "description": "The accessToken from POST /auth/otp/verify or /auth/refresh.",
+        "description": "The accessToken from POST /auth/login or /auth/refresh.",
         "scheme": "bearer",
         "bearerFormat": "JWT"
       }

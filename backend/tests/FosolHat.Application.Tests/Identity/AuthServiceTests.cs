@@ -16,6 +16,7 @@ namespace FosolHat.Application.Tests.Identity;
 public class AuthServiceTests
 {
     private const string Phone = "+8801712345678";
+    private const string Password = "green-mango-42";
     private static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(5);
 
     private readonly IUserRepository _userRepository = Substitute.For<IUserRepository>();
@@ -33,6 +34,9 @@ public class AuthServiceTests
     {
         _tokenService.CreateAccessToken(Arg.Any<User>(), Arg.Any<DateTimeOffset>())
             .Returns(new AccessToken("access-token", _timeProvider.Now.AddMinutes(15)));
+
+        _refreshTokenRepository.ListActiveForUserAsync(Arg.Any<Guid>(), Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+            .Returns(new List<RefreshToken>());
 
         // Every runtime setting returns its default unless a test says otherwise.
         _appSettings.GetAsync(Arg.Any<BooleanSetting>(), Arg.Any<CancellationToken>())
@@ -89,107 +93,208 @@ public class AuthServiceTests
         Assert.Equal("otp.too_many_requests", error.Code);
     }
 
-    // ---------- Verify a code ----------
+    // ---------- Set a password (sign-up, first password, forgotten password) ----------
 
     [Fact]
-    public async Task Verify_with_a_wrong_code_saves_the_failed_attempt_and_returns_unauthorized()
-    {
-        var otpCode = GivenLatestCode("123456");
-
-        var error = await Assert.ThrowsAsync<UnauthorizedException>(
-            () => _authService.VerifyOtpAsync(new VerifyOtpRequest(Phone, "000000"), CancellationToken.None));
-
-        Assert.Equal("otp.invalid", error.Code);
-        Assert.Equal(1, otpCode.FailedAttempts);
-        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
-    }
-
-    [Fact]
-    public async Task Verify_without_any_code_returns_unauthorized()
-    {
-        var error = await Assert.ThrowsAsync<UnauthorizedException>(
-            () => _authService.VerifyOtpAsync(new VerifyOtpRequest(Phone, "123456"), CancellationToken.None));
-
-        Assert.Equal("otp.invalid", error.Code);
-    }
-
-    [Fact]
-    public async Task First_login_creates_a_buyer_and_returns_tokens()
+    public async Task Set_password_for_a_new_number_creates_a_buyer_and_returns_tokens()
     {
         GivenLatestCode("123456");
 
-        var tokens = await _authService.VerifyOtpAsync(new VerifyOtpRequest("01712345678", "123456"), CancellationToken.None);
+        var tokens = await _authService.SetPasswordAsync(new SetPasswordRequest("01712345678", "123456", Password), CancellationToken.None);
 
         Assert.Equal("access-token", tokens.AccessToken);
-        Assert.False(string.IsNullOrEmpty(tokens.RefreshToken));
         Assert.Equal(UserRole.Buyer, tokens.User.Role);
         Assert.Equal(Phone, tokens.User.PhoneNumber);
-        _userRepository.Received(1).Add(Arg.Any<User>());
+        _userRepository.Received(1).Add(Arg.Is<User>(u => u.PasswordHash != null && Passwords.Verify(Password, u.PasswordHash)));
 
         // Only the hash is stored, never the token the app receives.
         _refreshTokenRepository.Received(1).Add(Arg.Is<RefreshToken>(t => t.TokenHash == Secrets.Hash(tokens.RefreshToken)));
     }
 
     [Fact]
-    public async Task First_login_of_a_configured_admin_number_creates_an_admin()
+    public async Task Set_password_for_a_configured_admin_number_creates_an_admin()
     {
         const string adminPhone = "+8801900000000";
         _otpCodeRepository.GetLatestAsync(adminPhone, Arg.Any<CancellationToken>())
             .Returns(new OtpCode(adminPhone, Secrets.HashOtpCode(adminPhone, "123456"), _timeProvider.Now, CodeLifetime));
 
-        var tokens = await _authService.VerifyOtpAsync(new VerifyOtpRequest(adminPhone, "123456"), CancellationToken.None);
+        var tokens = await _authService.SetPasswordAsync(new SetPasswordRequest(adminPhone, "123456", Password), CancellationToken.None);
 
         Assert.Equal(UserRole.Admin, tokens.User.Role);
     }
 
     [Fact]
-    public async Task Existing_user_logs_in_without_creating_a_new_account()
+    public async Task Set_password_for_an_existing_user_replaces_it_and_logs_out_other_devices()
     {
         GivenLatestCode("123456");
-        var user = new User(Phone, UserRole.Ops, _timeProvider.Now.AddDays(-10));
-        _userRepository.GetByPhoneNumberAsync(Phone, Arg.Any<CancellationToken>()).Returns(user);
+        var user = GivenUserWithPassword("the-old-password");
+        var otherDevice = new RefreshToken(user.Id, "hash", _timeProvider.Now.AddDays(-1), TimeSpan.FromDays(30));
+        _refreshTokenRepository.ListActiveForUserAsync(user.Id, Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([otherDevice]);
 
-        var tokens = await _authService.VerifyOtpAsync(new VerifyOtpRequest(Phone, "123456"), CancellationToken.None);
+        var tokens = await _authService.SetPasswordAsync(new SetPasswordRequest(Phone, "123456", Password), CancellationToken.None);
 
         Assert.Equal(user.Id, tokens.User.Id);
-        Assert.Equal(_timeProvider.Now, user.LastLoginAt);
+        Assert.True(Passwords.Verify(Password, user.PasswordHash!));
+        Assert.True(otherDevice.IsRevoked);
         _userRepository.DidNotReceive().Add(Arg.Any<User>());
     }
 
     [Fact]
-    public async Task Deactivated_user_cannot_log_in()
+    public async Task Set_password_with_a_wrong_code_counts_the_attempt_and_changes_nothing()
+    {
+        var otpCode = GivenLatestCode("123456");
+        var user = GivenUserWithPassword("the-old-password");
+
+        var error = await Assert.ThrowsAsync<UnauthorizedException>(
+            () => _authService.SetPasswordAsync(new SetPasswordRequest(Phone, "000000", Password), CancellationToken.None));
+
+        Assert.Equal("otp.invalid", error.Code);
+        Assert.Equal(1, otpCode.FailedAttempts);
+        Assert.True(Passwords.Verify("the-old-password", user.PasswordHash!));
+    }
+
+    [Fact]
+    public async Task Set_password_without_a_code_while_otp_is_required_returns_code_required()
+    {
+        var error = await Assert.ThrowsAsync<BadRequestException>(
+            () => _authService.SetPasswordAsync(new SetPasswordRequest(Phone, null, Password), CancellationToken.None));
+
+        Assert.Equal("otp.code_required", error.Code);
+    }
+
+    [Fact]
+    public async Task Deactivated_user_cannot_set_a_password()
     {
         GivenLatestCode("123456");
-        var user = new User(Phone, UserRole.Buyer, _timeProvider.Now.AddDays(-10));
+        var user = GivenUserWithPassword("the-old-password");
         user.Deactivate();
-        _userRepository.GetByPhoneNumberAsync(Phone, Arg.Any<CancellationToken>()).Returns(user);
 
         var error = await Assert.ThrowsAsync<ForbiddenException>(
-            () => _authService.VerifyOtpAsync(new VerifyOtpRequest(Phone, "123456"), CancellationToken.None));
+            () => _authService.SetPasswordAsync(new SetPasswordRequest(Phone, "123456", Password), CancellationToken.None));
 
         Assert.Equal("user.deactivated", error.Code);
         _refreshTokenRepository.DidNotReceive().Add(Arg.Any<RefreshToken>());
     }
 
     [Fact]
-    public async Task Verify_without_a_code_while_otp_is_required_returns_code_required()
-    {
-        var error = await Assert.ThrowsAsync<BadRequestException>(
-            () => _authService.VerifyOtpAsync(new VerifyOtpRequest(Phone, null), CancellationToken.None));
-
-        Assert.Equal("otp.code_required", error.Code);
-    }
-
-    [Fact]
-    public async Task Wrong_attempt_limit_comes_from_the_runtime_setting()
+    public async Task Wrong_code_limit_comes_from_the_runtime_setting()
     {
         GivenLatestCode("123456");
         _appSettings.GetAsync(IdentityRuntimeSettings.OtpMaxWrongAttempts, Arg.Any<CancellationToken>()).Returns(1);
 
         var error = await Assert.ThrowsAsync<UnauthorizedException>(
-            () => _authService.VerifyOtpAsync(new VerifyOtpRequest(Phone, "000000"), CancellationToken.None));
+            () => _authService.SetPasswordAsync(new SetPasswordRequest(Phone, "000000", Password), CancellationToken.None));
 
         Assert.Equal("otp.too_many_attempts", error.Code);
+    }
+
+    // ---------- Log in ----------
+
+    [Fact]
+    public async Task Start_login_with_the_right_password_sends_a_code()
+    {
+        GivenUserWithPassword(Password);
+
+        var result = await _authService.StartLoginAsync(new StartLoginRequest(Phone, Password), CancellationToken.None);
+
+        Assert.True(result.OtpRequired);
+        await _otpSender.Received(1).SendAsync(Phone, Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Start_login_with_a_wrong_password_counts_it_and_sends_no_code()
+    {
+        var user = GivenUserWithPassword(Password);
+
+        var error = await Assert.ThrowsAsync<UnauthorizedException>(
+            () => _authService.StartLoginAsync(new StartLoginRequest(Phone, "wrong-password"), CancellationToken.None));
+
+        Assert.Equal("auth.invalid_credentials", error.Code);
+        Assert.Equal(1, user.FailedPasswordAttempts);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+        await _otpSender.DidNotReceive().SendAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Unknown_number_and_missing_password_get_the_same_answer_as_a_wrong_password()
+    {
+        var unknown = await Assert.ThrowsAsync<UnauthorizedException>(
+            () => _authService.StartLoginAsync(new StartLoginRequest(Phone, Password), CancellationToken.None));
+        _userRepository.GetByPhoneNumberAsync(Phone, Arg.Any<CancellationToken>()).Returns(new User(Phone, UserRole.Buyer, _timeProvider.Now));
+        var noPassword = await Assert.ThrowsAsync<UnauthorizedException>(
+            () => _authService.StartLoginAsync(new StartLoginRequest(Phone, Password), CancellationToken.None));
+
+        Assert.Equal("auth.invalid_credentials", unknown.Code);
+        Assert.Equal("auth.invalid_credentials", noPassword.Code);
+    }
+
+    [Fact]
+    public async Task Too_many_wrong_passwords_lock_the_account()
+    {
+        GivenUserWithPassword(Password);
+        _appSettings.GetAsync(IdentityRuntimeSettings.PasswordMaxWrongAttempts, Arg.Any<CancellationToken>()).Returns(3);
+        for (var i = 0; i < 3; i++)
+        {
+            await Assert.ThrowsAsync<UnauthorizedException>(
+                () => _authService.StartLoginAsync(new StartLoginRequest(Phone, "wrong-password"), CancellationToken.None));
+        }
+
+        // Even the right password is refused while the account is locked.
+        var error = await Assert.ThrowsAsync<TooManyRequestsException>(
+            () => _authService.StartLoginAsync(new StartLoginRequest(Phone, Password), CancellationToken.None));
+
+        Assert.Equal("password.locked", error.Code);
+    }
+
+    [Fact]
+    public async Task Login_with_password_and_code_returns_tokens()
+    {
+        GivenLatestCode("123456");
+        var user = GivenUserWithPassword(Password);
+
+        var tokens = await _authService.LoginAsync(new LoginRequest(Phone, Password, "123456"), CancellationToken.None);
+
+        Assert.Equal(user.Id, tokens.User.Id);
+        Assert.Equal(_timeProvider.Now, user.LastLoginAt);
+    }
+
+    [Fact]
+    public async Task Login_with_the_right_code_but_a_wrong_password_is_refused()
+    {
+        GivenLatestCode("123456");
+        GivenUserWithPassword(Password);
+
+        var error = await Assert.ThrowsAsync<UnauthorizedException>(
+            () => _authService.LoginAsync(new LoginRequest(Phone, "wrong-password", "123456"), CancellationToken.None));
+
+        Assert.Equal("auth.invalid_credentials", error.Code);
+        _refreshTokenRepository.DidNotReceive().Add(Arg.Any<RefreshToken>());
+    }
+
+    [Fact]
+    public async Task Login_with_the_right_password_but_a_wrong_code_is_refused()
+    {
+        GivenLatestCode("123456");
+        GivenUserWithPassword(Password);
+
+        var error = await Assert.ThrowsAsync<UnauthorizedException>(
+            () => _authService.LoginAsync(new LoginRequest(Phone, Password, "000000"), CancellationToken.None));
+
+        Assert.Equal("otp.invalid", error.Code);
+    }
+
+    [Fact]
+    public async Task Deactivated_user_cannot_log_in()
+    {
+        GivenLatestCode("123456");
+        var user = GivenUserWithPassword(Password);
+        user.Deactivate();
+
+        var error = await Assert.ThrowsAsync<ForbiddenException>(
+            () => _authService.LoginAsync(new LoginRequest(Phone, Password, "123456"), CancellationToken.None));
+
+        Assert.Equal("user.deactivated", error.Code);
+        _refreshTokenRepository.DidNotReceive().Add(Arg.Any<RefreshToken>());
     }
 
     // ---------- OTP switched off ----------
@@ -207,25 +312,41 @@ public class AuthServiceTests
     }
 
     [Fact]
-    public async Task With_otp_off_and_allowed_login_works_without_a_code()
+    public async Task With_otp_off_and_allowed_the_password_alone_logs_in()
     {
         GivenOtpSwitchedOff(allowedByServer: true);
+        GivenUserWithPassword(Password);
 
-        var tokens = await _authService.VerifyOtpAsync(new VerifyOtpRequest(Phone, null), CancellationToken.None);
+        var start = await _authService.StartLoginAsync(new StartLoginRequest(Phone, Password), CancellationToken.None);
+        var tokens = await _authService.LoginAsync(new LoginRequest(Phone, Password, null), CancellationToken.None);
 
+        Assert.False(start.OtpRequired);
         Assert.Equal(Phone, tokens.User.PhoneNumber);
+    }
+
+    [Fact]
+    public async Task With_otp_off_the_password_is_still_required()
+    {
+        GivenOtpSwitchedOff(allowedByServer: true);
+        GivenUserWithPassword(Password);
+
+        var error = await Assert.ThrowsAsync<UnauthorizedException>(
+            () => _authService.LoginAsync(new LoginRequest(Phone, "wrong-password", null), CancellationToken.None));
+
+        Assert.Equal("auth.invalid_credentials", error.Code);
     }
 
     [Fact]
     public async Task With_otp_off_but_not_allowed_by_the_server_the_code_is_still_required()
     {
         GivenOtpSwitchedOff(allowedByServer: false);
+        GivenUserWithPassword(Password);
 
-        var request = await _authService.RequestOtpAsync(new RequestOtpRequest(Phone), CancellationToken.None);
+        var start = await _authService.StartLoginAsync(new StartLoginRequest(Phone, Password), CancellationToken.None);
         var error = await Assert.ThrowsAsync<BadRequestException>(
-            () => _authService.VerifyOtpAsync(new VerifyOtpRequest(Phone, null), CancellationToken.None));
+            () => _authService.LoginAsync(new LoginRequest(Phone, Password, null), CancellationToken.None));
 
-        Assert.True(request.OtpRequired);
+        Assert.True(start.OtpRequired);
         Assert.Equal("otp.code_required", error.Code);
     }
 
@@ -318,6 +439,14 @@ public class AuthServiceTests
     {
         _settings.AllowLoginWithoutOtp = allowedByServer;
         _appSettings.GetAsync(IdentityRuntimeSettings.OtpEnabled, Arg.Any<CancellationToken>()).Returns(false);
+    }
+
+    private User GivenUserWithPassword(string password)
+    {
+        var user = new User(Phone, UserRole.Buyer, _timeProvider.Now.AddDays(-10));
+        user.SetPassword(password, _timeProvider.Now.AddDays(-10));
+        _userRepository.GetByPhoneNumberAsync(Phone, Arg.Any<CancellationToken>()).Returns(user);
+        return user;
     }
 
     private User GivenUser()

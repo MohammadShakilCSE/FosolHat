@@ -10,15 +10,61 @@ import { apiClient } from "@/lib/api";
 import { toEnglishDigits } from "@/lib/digits";
 import { ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE, saveTokens } from "./cookies";
 
-export interface RequestCodeResult {
-  /** null when it worked; otherwise a key in messages "Errors", e.g. "otp.too_soon". */
+export interface CodeStepResult {
+  /** null when it worked; otherwise a key in messages "Errors", e.g. "auth.invalid_credentials". */
   errorCode: string | null;
-  /** false when the API doesn't need a code (SMS login switched off in its settings). */
+  /** false when the API doesn't need an SMS code (switched off in its settings). */
   codeRequired: boolean;
 }
 
-/** Step 1 of login: the API sends an SMS code to this number. */
-export async function requestCode(phoneNumber: string): Promise<RequestCodeResult> {
+/** Login step 1: the API checks the password, then sends an SMS code (when codes are switched on). */
+export async function startLogin(phoneNumber: string, password: string): Promise<CodeStepResult> {
+  try {
+    const { data, error } = await apiClient.POST("/auth/login/start", {
+      body: { phoneNumber: toEnglishDigits(phoneNumber), password },
+    });
+
+    if (error) {
+      return { errorCode: getErrorCode(error), codeRequired: true };
+    }
+
+    return { errorCode: null, codeRequired: data.otpRequired };
+  } catch {
+    return { errorCode: "network", codeRequired: true };
+  }
+}
+
+/** Login step 2: password and code → the tokens go into cookies and the account page opens. */
+export async function logIn(
+  locale: string,
+  phoneNumber: string,
+  password: string,
+  code: string | null,
+): Promise<{ errorCode: string }> {
+  let tokens;
+
+  try {
+    const { data, error } = await apiClient.POST("/auth/login", {
+      body: { phoneNumber: toEnglishDigits(phoneNumber), password, code: code === null ? null : toEnglishDigits(code) },
+    });
+
+    if (error) {
+      return { errorCode: getErrorCode(error) };
+    }
+
+    tokens = data;
+  } catch {
+    return { errorCode: "network" };
+  }
+
+  saveTokens(await cookies(), tokens);
+
+  // redirect() works by throwing, so it must stay outside the try/catch above.
+  return redirect({ href: "/account", locale: hasLocale(routing.locales, locale) ? locale : routing.defaultLocale });
+}
+
+/** Setting a password, step 1: the API sends an SMS code to prove the number is yours. */
+export async function requestCode(phoneNumber: string): Promise<CodeStepResult> {
   try {
     const { data, error } = await apiClient.POST("/auth/otp/request", {
       body: { phoneNumber: toEnglishDigits(phoneNumber) },
@@ -34,13 +80,21 @@ export async function requestCode(phoneNumber: string): Promise<RequestCodeResul
   }
 }
 
-/** Step 2 of login: checks the code, saves the tokens in cookies and opens the account page. */
-export async function logIn(locale: string, phoneNumber: string, code: string | null): Promise<{ errorCode: string }> {
+/**
+ * Setting a password, step 2: code and new password → logged in. Works for a new account, an account without a
+ * password, and a forgotten password.
+ */
+export async function setPassword(
+  locale: string,
+  phoneNumber: string,
+  code: string | null,
+  newPassword: string,
+): Promise<{ errorCode: string }> {
   let tokens;
 
   try {
-    const { data, error } = await apiClient.POST("/auth/otp/verify", {
-      body: { phoneNumber: toEnglishDigits(phoneNumber), code: code === null ? null : toEnglishDigits(code) },
+    const { data, error } = await apiClient.POST("/auth/password/set", {
+      body: { phoneNumber: toEnglishDigits(phoneNumber), code: code === null ? null : toEnglishDigits(code), newPassword },
     });
 
     if (error) {
@@ -54,7 +108,6 @@ export async function logIn(locale: string, phoneNumber: string, code: string | 
 
   saveTokens(await cookies(), tokens);
 
-  // redirect() works by throwing, so it must stay outside the try/catch above.
   return redirect({ href: "/account", locale: hasLocale(routing.locales, locale) ? locale : routing.defaultLocale });
 }
 

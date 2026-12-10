@@ -24,7 +24,7 @@ Settings lets admins **switch features on or off and change limits while the API
 
 | Key | Type | Default | Allowed | What it does |
 |---|---|---|---|---|
-| `identity.otp.enabled` | Boolean | `true` | | Require an SMS code at login. **Off only works where `Identity:AllowLoginWithoutOtp` is true (Development).** |
+| `identity.otp.enabled` | Boolean | `true` | | Require an SMS code at login (on top of the password) and to set a password. **Off only works where `Identity:AllowLoginWithoutOtp` is true (Development).** |
 | `identity.otp.lifetime_minutes` | Integer | 5 | 1–30 | How long a code works |
 | `identity.otp.resend_wait_seconds` | Integer | 60 | 0–3600 | Wait before another code can be requested |
 | `identity.otp.max_codes_per_hour` | Integer | 5 | 1–50 | Codes per phone number per hour |

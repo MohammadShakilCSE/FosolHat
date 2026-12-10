@@ -45,10 +45,10 @@ dotnet run --project src/FosolHat.Api --launch-profile http
 - PostgreSQL runs in Docker on port **5433** (database `fosolhat`, user `fosolhat`, password `fosolhat_dev`, for local use only). We use 5433 because many machines already have a PostgreSQL on 5432.
 
 **Log in locally** (most endpoints need a token):
-1. In Scalar, call `POST /auth/otp/request` with `{ "phoneNumber": "01700000000" }`. This number becomes **Admin** on its first login (Development only).
-2. No SMS is sent in Development. Find the code in the API console: `Login code for +8801700000000: 123456`.
-3. Call `POST /auth/otp/verify` with the number and the code. Copy `accessToken` from the response.
-4. Paste it into Scalar's **Authentication → Bearer** box. It works for 15 minutes; then verify again, or call `/auth/refresh`.
+1. The first time, set a password: in Scalar, call `POST /auth/otp/request` with `{ "phoneNumber": "01700000000" }`, then `POST /auth/password/set` with the number, the code and a `newPassword`. This number becomes **Admin** when its account is created (Development only).
+2. No SMS is sent in Development. Find the code in the API console: `Login code for +8801700000000: 123456`. (If `identity.otp.enabled` is off, no code is needed: leave `code` out.)
+3. After that, log in with `POST /auth/login/start` (number + password; sends a code) and `POST /auth/login` (number, password, code). Copy `accessToken` from the response.
+4. Paste it into Scalar's **Authentication → Bearer** box. It works for 15 minutes; then log in again, or call `/auth/refresh`.
 
 Any other number logs in as a **Buyer**. Details: [Identity](../modules/identity.md).
 
@@ -206,7 +206,7 @@ Each business area's page in docs/modules/ lists its error codes.
 
 ### Login and permissions
 
-Apps send `Authorization: Bearer <access token>` (from `/auth/otp/verify`). The API checks the token on every request; it is set up in `FosolHat.Api/Common/AuthenticationSetup.cs`.
+Apps send `Authorization: Bearer <access token>` (from `/auth/login`). The API checks the token on every request; it is set up in `FosolHat.Api/Common/AuthenticationSetup.cs`.
 
 **Protect a controller** with a role from `FosolHat.Application.Common.Roles` (never type the role as a string):
 

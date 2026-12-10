@@ -5,7 +5,7 @@ namespace FosolHat.Api.Common;
 
 /// <summary>
 /// Adds "Bearer token" login to the OpenAPI document, so Scalar shows an Authentication box
-/// where you paste the access token from /auth/otp/verify.
+/// where you paste the access token from /auth/login.
 /// </summary>
 public sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransformer
 {
@@ -20,7 +20,7 @@ public sealed class BearerSecuritySchemeTransformer : IOpenApiDocumentTransforme
             Type = SecuritySchemeType.Http,
             Scheme = "bearer",
             BearerFormat = "JWT",
-            Description = "The accessToken from POST /auth/otp/verify or /auth/refresh.",
+            Description = "The accessToken from POST /auth/login or /auth/refresh.",
         };
 
         document.Security ??= [];

@@ -46,17 +46,155 @@ public class AuthService : IAuthService
         _logger = logger;
     }
 
+    // Used when the phone number has no account or no password, so that checking it takes as long as checking a real
+    // password: otherwise the response time would tell an attacker which numbers have an account.
+    private static readonly string DummyPasswordHash = Passwords.Hash("not-a-real-password");
+
     public async Task<OtpRequestedDto> RequestOtpAsync(RequestOtpRequest request, CancellationToken cancellationToken)
+    {
+        var phoneNumber = NormalizePhoneNumber(request.PhoneNumber);
+
+        if (!await IsOtpRequiredAsync(cancellationToken))
+        {
+            // No code needed: tell the app to go on without one.
+            return new OtpRequestedDto(false, 0, 0);
+        }
+
+        return await SendCodeAsync(phoneNumber, cancellationToken);
+    }
+
+    public async Task<OtpRequestedDto> StartLoginAsync(StartLoginRequest request, CancellationToken cancellationToken)
+    {
+        var phoneNumber = NormalizePhoneNumber(request.PhoneNumber);
+        await CheckPasswordAsync(phoneNumber, request.Password, cancellationToken);
+
+        if (!await IsOtpRequiredAsync(cancellationToken))
+        {
+            return new OtpRequestedDto(false, 0, 0);
+        }
+
+        return await SendCodeAsync(phoneNumber, cancellationToken);
+    }
+
+    public async Task<AuthTokensDto> LoginAsync(LoginRequest request, CancellationToken cancellationToken)
     {
         var phoneNumber = NormalizePhoneNumber(request.PhoneNumber);
         var now = _timeProvider.GetUtcNow();
 
-        if (!await IsOtpRequiredAsync(cancellationToken))
+        var user = await CheckPasswordAsync(phoneNumber, request.Password, cancellationToken);
+
+        if (await IsOtpRequiredAsync(cancellationToken))
         {
-            // No code needed: tell the app to go straight to /auth/otp/verify.
-            return new OtpRequestedDto(false, 0, 0);
+            await CheckOtpCodeAsync(phoneNumber, request.Code, now, cancellationToken);
+        }
+        else
+        {
+            _logger.LogWarning("User {UserId} logged in WITHOUT an SMS code (identity.otp.enabled is off)", user.Id);
         }
 
+        user.RecordLogin(now);
+        var tokens = IssueTokens(user, now);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return tokens;
+    }
+
+    public async Task<AuthTokensDto> SetPasswordAsync(SetPasswordRequest request, CancellationToken cancellationToken)
+    {
+        var phoneNumber = NormalizePhoneNumber(request.PhoneNumber);
+        var now = _timeProvider.GetUtcNow();
+
+        var otpRequired = await IsOtpRequiredAsync(cancellationToken);
+        if (otpRequired)
+        {
+            await CheckOtpCodeAsync(phoneNumber, request.Code, now, cancellationToken);
+        }
+
+        var user = await _userRepository.GetByPhoneNumberAsync(phoneNumber, cancellationToken);
+        if (user == null)
+        {
+            user = new User(phoneNumber, RoleForNewUser(phoneNumber), now);
+            _userRepository.Add(user);
+        }
+
+        if (!user.IsActive)
+        {
+            throw new ForbiddenException("user.deactivated", "This account has been deactivated. Contact Fosol Hat support.");
+        }
+
+        if (!otpRequired)
+        {
+            _logger.LogWarning("User {UserId} set a password WITHOUT an SMS code (identity.otp.enabled is off)", user.Id);
+        }
+
+        user.SetPassword(request.NewPassword, now);
+
+        // Whoever knew the old password may still be logged in somewhere: a new password logs out every other device.
+        await RevokeAllTokensAsync(user.Id, now, cancellationToken);
+
+        user.RecordLogin(now);
+        var tokens = IssueTokens(user, now);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        _logger.LogInformation("User {UserId} set a new password", user.Id);
+
+        return tokens;
+    }
+
+    // Returns the user when the password is right; throws otherwise. Saves the wrong-password count before throwing.
+    private async Task<User> CheckPasswordAsync(string phoneNumber, string password, CancellationToken cancellationToken)
+    {
+        var now = _timeProvider.GetUtcNow();
+        var user = await _userRepository.GetByPhoneNumberAsync(phoneNumber, cancellationToken);
+
+        if (user == null)
+        {
+            Passwords.Verify(password, DummyPasswordHash);
+            throw InvalidCredentials();
+        }
+
+        var maxWrongAttempts = await _appSettings.GetAsync(IdentityRuntimeSettings.PasswordMaxWrongAttempts, cancellationToken);
+        var lockoutMinutes = await _appSettings.GetAsync(IdentityRuntimeSettings.PasswordLockoutMinutes, cancellationToken);
+        var result = user.CheckPassword(password, now, maxWrongAttempts, TimeSpan.FromMinutes(lockoutMinutes));
+
+        // Save BEFORE throwing: a wrong password must be counted, otherwise the lock-out would never happen.
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        if (result == PasswordCheckResult.LockedOut)
+        {
+            throw new TooManyRequestsException(
+                "password.locked", "Too many wrong passwords. Try again later, or set a new password with an SMS code.");
+        }
+
+        if (result == PasswordCheckResult.NotSet)
+        {
+            Passwords.Verify(password, DummyPasswordHash);
+            throw InvalidCredentials();
+        }
+
+        if (result != PasswordCheckResult.Correct)
+        {
+            throw InvalidCredentials();
+        }
+
+        // Only after the right password, so this doesn't tell strangers that the account exists.
+        if (!user.IsActive)
+        {
+            throw new ForbiddenException("user.deactivated", "This account has been deactivated. Contact Fosol Hat support.");
+        }
+
+        return user;
+    }
+
+    private static UnauthorizedException InvalidCredentials()
+    {
+        return new UnauthorizedException(
+            "auth.invalid_credentials", "The phone number or password is wrong. No password yet, or forgot it? Set one with an SMS code.");
+    }
+
+    // Creates a code, saves it and sends it by SMS, within the resend and per-hour limits.
+    private async Task<OtpRequestedDto> SendCodeAsync(string phoneNumber, CancellationToken cancellationToken)
+    {
+        var now = _timeProvider.GetUtcNow();
         var resendWait = TimeSpan.FromSeconds(await _appSettings.GetAsync(IdentityRuntimeSettings.OtpResendWaitSeconds, cancellationToken));
         var maxCodesPerHour = await _appSettings.GetAsync(IdentityRuntimeSettings.OtpMaxCodesPerHour, cancellationToken);
         var lifetime = TimeSpan.FromMinutes(await _appSettings.GetAsync(IdentityRuntimeSettings.OtpLifetimeMinutes, cancellationToken));
@@ -83,41 +221,6 @@ public class AuthService : IAuthService
         await _otpSender.SendAsync(phoneNumber, code, cancellationToken);
 
         return new OtpRequestedDto(true, (int)lifetime.TotalSeconds, (int)resendWait.TotalSeconds);
-    }
-
-    public async Task<AuthTokensDto> VerifyOtpAsync(VerifyOtpRequest request, CancellationToken cancellationToken)
-    {
-        var phoneNumber = NormalizePhoneNumber(request.PhoneNumber);
-        var now = _timeProvider.GetUtcNow();
-
-        var otpRequired = await IsOtpRequiredAsync(cancellationToken);
-        if (otpRequired)
-        {
-            await CheckOtpCodeAsync(phoneNumber, request.Code, now, cancellationToken);
-        }
-
-        var user = await _userRepository.GetByPhoneNumberAsync(phoneNumber, cancellationToken);
-        if (user == null)
-        {
-            user = new User(phoneNumber, RoleForNewUser(phoneNumber), now);
-            _userRepository.Add(user);
-        }
-
-        if (!user.IsActive)
-        {
-            throw new ForbiddenException("user.deactivated", "This account has been deactivated. Contact Fosol Hat support.");
-        }
-
-        if (!otpRequired)
-        {
-            _logger.LogWarning("User {UserId} logged in WITHOUT an SMS code (identity.otp.enabled is off)", user.Id);
-        }
-
-        user.RecordLogin(now);
-        var tokens = IssueTokens(user, now);
-        await _unitOfWork.SaveChangesAsync(cancellationToken);
-
-        return tokens;
     }
 
     // Throws when the code is missing, wrong, expired or out of attempts.
@@ -181,7 +284,7 @@ public class AuthService : IAuthService
         if (refreshToken.IsRevoked)
         {
             // Each refresh token works once. If a used token comes back, someone else may have a copy of it,
-            // so we log this user out on every device. The real user just logs in again with SMS.
+            // so we log this user out on every device. The real user just logs in again.
             await RevokeAllTokensAsync(refreshToken.UserId, now, cancellationToken);
             await _unitOfWork.SaveChangesAsync(cancellationToken);
 

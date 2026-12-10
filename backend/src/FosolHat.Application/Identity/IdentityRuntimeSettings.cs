@@ -11,7 +11,8 @@ public static class IdentityRuntimeSettings
     public static readonly BooleanSetting OtpEnabled = new(
         "identity.otp.enabled",
         defaultValue: true,
-        "Require an SMS code at login. Off = anyone who types a phone number is logged in as that user. " +
+        "Require an SMS code at login (on top of the password) and to set a password. " +
+        "Off = phone number and password are enough, and anyone can set a new password for any number. " +
         "Off only works on servers where Identity:AllowLoginWithoutOtp is true (Development); elsewhere the code is always required.");
 
     public static readonly IntegerSetting OtpLifetimeMinutes = new(
@@ -34,6 +35,16 @@ public static class IdentityRuntimeSettings
         defaultValue: 5, minimum: 1, maximum: 10,
         "Wrong guesses allowed per code before it stops working. Keep it low: there are only 1,000,000 possible codes.");
 
+    public static readonly IntegerSetting PasswordMaxWrongAttempts = new(
+        "identity.password.max_wrong_attempts",
+        defaultValue: 5, minimum: 3, maximum: 20,
+        "Wrong passwords in a row before the account is locked for a while.");
+
+    public static readonly IntegerSetting PasswordLockoutMinutes = new(
+        "identity.password.lockout_minutes",
+        defaultValue: 15, minimum: 1, maximum: 1440,
+        "How many minutes an account stays locked after too many wrong passwords. Setting a new password by SMS unlocks it.");
+
     /// <summary>Every setting above. Application/DependencyInjection.cs registers these so they appear in /admin/settings.</summary>
     public static readonly SettingDefinition[] All =
     [
@@ -42,5 +53,7 @@ public static class IdentityRuntimeSettings
         OtpResendWaitSeconds,
         OtpMaxCodesPerHour,
         OtpMaxWrongAttempts,
+        PasswordMaxWrongAttempts,
+        PasswordLockoutMinutes,
     ];
 }
