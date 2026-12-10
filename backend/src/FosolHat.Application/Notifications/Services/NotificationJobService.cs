@@ -20,6 +20,8 @@ public class NotificationJobService : INotificationJobService
     private readonly IUserLookup _userLookup;
     private readonly IComplaintLookup _complaintLookup;
     private readonly IOrganizationLookup _organizationLookup;
+    private readonly IOrderLookup _orderLookup;
+    private readonly IBuyerCreditLookup _buyerCreditLookup;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<NotificationJobService> _logger;
 
@@ -31,6 +33,8 @@ public class NotificationJobService : INotificationJobService
         IUserLookup userLookup,
         IComplaintLookup complaintLookup,
         IOrganizationLookup organizationLookup,
+        IOrderLookup orderLookup,
+        IBuyerCreditLookup buyerCreditLookup,
         TimeProvider timeProvider,
         ILogger<NotificationJobService> logger)
     {
@@ -41,6 +45,8 @@ public class NotificationJobService : INotificationJobService
         _userLookup = userLookup;
         _complaintLookup = complaintLookup;
         _organizationLookup = organizationLookup;
+        _orderLookup = orderLookup;
+        _buyerCreditLookup = buyerCreditLookup;
         _timeProvider = timeProvider;
         _logger = logger;
     }
@@ -139,6 +145,53 @@ public class NotificationJobService : INotificationJobService
         return queued;
     }
 
+    public async Task<int> QueueOrderOnHoldMessagesAsync(CancellationToken cancellationToken)
+    {
+        var now = _timeProvider.GetUtcNow();
+        var orders = await _orderLookup.ListHeldSinceAsync(now - LookBack, cancellationToken);
+        if (orders.Count == 0)
+        {
+            return 0;
+        }
+
+        var keys = orders.Select(o => OrderOnHoldKey(o.OrderId)).ToList();
+        var existingKeys = await _notificationRepository.ListExistingKeysAsync(keys, cancellationToken);
+
+        var organizationIds = orders.Select(o => o.OrganizationId).Distinct().ToList();
+        var organizations = await _organizationLookup.ListByIdsAsync(organizationIds, cancellationToken);
+
+        var queued = 0;
+        foreach (var order in orders)
+        {
+            var organization = organizations.Find(o => o.Id == order.OrganizationId);
+            if (existingKeys.Contains(OrderOnHoldKey(order.OrderId)) || organization == null)
+            {
+                continue;
+            }
+
+            // What is missing right now: a buyer who already paid part of it is asked only for the rest.
+            var credit = await _buyerCreditLookup.GetAsync(order.OrganizationId, cancellationToken);
+            var amountToAdd = order.Total - credit.Balance;
+            if (amountToAdd <= 0)
+            {
+                // Paid in the meantime: the order job releases it within a minute, no message needed.
+                continue;
+            }
+
+            var text = SmsTexts.OrderOnHold(amountToAdd, order.HoldUntil);
+            Queue(NotificationTemplate.OrderOnHold, organization.ContactPhone, text, OrderOnHoldKey(order.OrderId), now);
+            queued++;
+        }
+
+        if (queued > 0)
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            _logger.LogInformation("Queued {Count} order-on-hold messages", queued);
+        }
+
+        return queued;
+    }
+
     public async Task<int> SendDueMessagesAsync(CancellationToken cancellationToken)
     {
         var due = await _notificationRepository.ListDueAsync(_timeProvider.GetUtcNow(), SendBatchSize, cancellationToken);
@@ -175,6 +228,11 @@ public class NotificationJobService : INotificationJobService
     private static string OnTheWayKey(Guid deliveryId)
     {
         return $"delivery-on-the-way:{deliveryId}";
+    }
+
+    private static string OrderOnHoldKey(Guid orderId)
+    {
+        return $"order-on-hold:{orderId}";
     }
 
     private static string ComplaintKey(Guid complaintId)

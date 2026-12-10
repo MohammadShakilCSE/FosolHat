@@ -10,15 +10,17 @@ namespace FosolHat.Application.Ordering.Dtos;
 /// <param name="CycleId">The cycle (week) it is for.</param>
 /// <param name="OrganizationId">The buyer organization that owns it.</param>
 /// <param name="Market">Whose prices it uses: Dhaka or HubLocal.</param>
-/// <param name="Status">Draft (can still change), Locked (final) or Cancelled.</param>
+/// <param name="Status">Draft (can still change), OnHold (waiting for payment), Locked (final) or Cancelled.</param>
 /// <param name="FromStandingOrder">True when it was filled in automatically from the organization's standing order.</param>
 /// <param name="CutoffAt">Last moment the order can change (UTC).</param>
-/// <param name="Total">What the buyer pays (BDT), paid on delivery.</param>
+/// <param name="Total">What the buyer pays (BDT), taken from the wallet on delivery.</param>
 /// <param name="Lines">The products ordered, by English name.</param>
 /// <param name="CreatedAt">When it was created (UTC).</param>
 /// <param name="UpdatedAt">When it last changed (UTC).</param>
 /// <param name="LockedAt">When it was locked (UTC), or null.</param>
 /// <param name="CancelledAt">When it was cancelled (UTC), or null.</param>
+/// <param name="HeldAt">When it was put on hold (UTC), or null if it never was.</param>
+/// <param name="HoldUntil">While on hold: when it is cancelled unless the wallet covers it (UTC); otherwise null.</param>
 /// <param name="Delivery">How far the delivery has got, once the locked order has one; otherwise null.</param>
 public record OrderDto(
     Guid Id,
@@ -34,6 +36,8 @@ public record OrderDto(
     DateTimeOffset UpdatedAt,
     DateTimeOffset? LockedAt,
     DateTimeOffset? CancelledAt,
+    DateTimeOffset? HeldAt,
+    DateTimeOffset? HoldUntil,
     OrderDeliveryDto? Delivery)
 {
     /// <summary>The order; pass <paramref name="delivery"/> on the buyer's pages, where the delivery status is shown.</summary>
@@ -47,7 +51,8 @@ public record OrderDto(
 
         return new OrderDto(
             order.Id, order.CycleId, order.OrganizationId, order.Market, order.Status, order.FromStandingOrder, order.CutoffAt, order.Total, lines,
-            order.CreatedAt, order.UpdatedAt, order.LockedAt, order.CancelledAt, delivery);
+            order.CreatedAt, order.UpdatedAt, order.LockedAt, order.CancelledAt, order.HeldAt,
+            order.Status == OrderStatus.OnHold ? order.HoldUntil : null, delivery);
     }
 }
 
@@ -79,13 +84,15 @@ public record SetOrderLineRequest([Range(0, 10_000)] decimal Quantity);
 /// <param name="OrganizationId">The buyer organization that owns it.</param>
 /// <param name="OrganizationName">The organization's name, or null if it no longer exists.</param>
 /// <param name="Market">Whose prices it uses: Dhaka or HubLocal.</param>
-/// <param name="Status">Draft, Locked or Cancelled.</param>
+/// <param name="Status">Draft, OnHold, Locked or Cancelled.</param>
 /// <param name="FromStandingOrder">True when it was filled in automatically from the organization's standing order.</param>
 /// <param name="LineCount">How many products are in it.</param>
 /// <param name="Total">What the buyer pays (BDT).</param>
 /// <param name="UpdatedAt">When it last changed (UTC).</param>
+/// <param name="HoldUntil">While on hold: when it is cancelled unless the wallet covers it (UTC); otherwise null.</param>
 public record AdminOrderSummaryDto(
-    Guid Id, Guid CycleId, Guid OrganizationId, string? OrganizationName, Market Market, OrderStatus Status, bool FromStandingOrder, int LineCount, decimal Total, DateTimeOffset UpdatedAt);
+    Guid Id, Guid CycleId, Guid OrganizationId, string? OrganizationName, Market Market, OrderStatus Status, bool FromStandingOrder, int LineCount, decimal Total, DateTimeOffset UpdatedAt,
+    DateTimeOffset? HoldUntil);
 
 /// <summary>How much of one product all buyers have ordered in a cycle (cancelled orders not counted).</summary>
 /// <param name="ProductId">Product id.</param>

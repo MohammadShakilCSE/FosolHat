@@ -3,6 +3,7 @@ using FosolHat.Application.Ordering.Interfaces;
 using FosolHat.Application.Ordering.Services;
 using FosolHat.Domain.Common;
 using FosolHat.Domain.Ordering;
+using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
 using Xunit;
 
@@ -14,6 +15,7 @@ public class AdminOrderServiceTests
 
     private readonly IOrderRepository _orderRepository = Substitute.For<IOrderRepository>();
     private readonly IOrganizationLookup _organizationLookup = Substitute.For<IOrganizationLookup>();
+    private readonly IOrderingUnitOfWork _unitOfWork = Substitute.For<IOrderingUnitOfWork>();
     private readonly AdminOrderService _service;
 
     private readonly Guid _cycleId = Guid.NewGuid();
@@ -22,7 +24,60 @@ public class AdminOrderServiceTests
 
     public AdminOrderServiceTests()
     {
-        _service = new AdminOrderService(_orderRepository, _organizationLookup);
+        var timeProvider = new FixedTimeProvider { Now = Now };
+        _service = new AdminOrderService(
+            _orderRepository, _organizationLookup, _unitOfWork, Substitute.For<ICurrentUser>(), timeProvider, NullLogger<AdminOrderService>.Instance);
+    }
+
+    // An order whose cut-off was an hour ago, put on hold until tomorrow.
+    private Order HeldOrder()
+    {
+        var order = new Order(_cycleId, Guid.NewGuid(), Guid.NewGuid(), Market.Dhaka, Now.AddHours(-1), Now.AddDays(-1));
+        order.SetLine(_tomato, 2, Now.AddDays(-1));
+        order.Hold(Now.AddHours(-1), Now.AddDays(1));
+        _orderRepository.GetByIdAsync(order.Id, Arg.Any<CancellationToken>()).Returns(order);
+        return order;
+    }
+
+    [Fact]
+    public async Task ReleaseHold_locks_the_order()
+    {
+        var order = HeldOrder();
+
+        var result = await _service.ReleaseHoldAsync(order.Id, CancellationToken.None);
+
+        Assert.Equal(OrderStatus.Locked, result.Status);
+        Assert.Null(result.HoldUntil);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CancelHold_cancels_the_order()
+    {
+        var order = HeldOrder();
+
+        var result = await _service.CancelHoldAsync(order.Id, CancellationToken.None);
+
+        Assert.Equal(OrderStatus.Cancelled, result.Status);
+    }
+
+    [Fact]
+    public async Task ReleaseHold_of_an_order_not_on_hold_is_refused()
+    {
+        var order = HeldOrder();
+        await _service.ReleaseHoldAsync(order.Id, CancellationToken.None);
+
+        var error = await Assert.ThrowsAsync<BusinessRuleException>(() => _service.ReleaseHoldAsync(order.Id, CancellationToken.None));
+
+        Assert.Equal("order.not_on_hold", error.Code);
+    }
+
+    [Fact]
+    public async Task ReleaseHold_of_an_unknown_order_is_not_found()
+    {
+        var error = await Assert.ThrowsAsync<NotFoundException>(() => _service.ReleaseHoldAsync(Guid.NewGuid(), CancellationToken.None));
+
+        Assert.Equal("order.not_found", error.Code);
     }
 
     private Order NewOrder(Guid organizationId)

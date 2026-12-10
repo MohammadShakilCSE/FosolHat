@@ -4443,12 +4443,254 @@
         }
       }
     },
+    "/admin/orders/{orderId}/release-hold": {
+      "post": {
+        "tags": [
+          "AdminOrders"
+        ],
+        "summary": "Locks an order that is on hold (a prepaid buyer whose wallet didn't cover it at the cut-off) without waiting for\r\npayment, e.g. when the buyer will pay the driver. It is then delivered like any locked order.",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`order.not_found`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`order.not_on_hold`: the order isn't on hold (any more); `request.conflict`: the job changed it at the same moment.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/orders/{orderId}/cancel-hold": {
+      "post": {
+        "tags": [
+          "AdminOrders"
+        ],
+        "summary": "Cancels an order that is on hold now, without waiting for its hold to end.",
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`order.not_found`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`order.not_on_hold`: the order isn't on hold (any more); `request.conflict`: the job changed it at the same moment.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/orders/demand": {
       "get": {
         "tags": [
           "AdminOrders"
         ],
-        "summary": "How much of each product buyers ordered in the cycle (draft and locked orders; cancelled ones are left out),\r\nlargest amount first. Before the cut-off the numbers can still change.",
+        "summary": "How much of each product buyers ordered in the cycle (draft, on hold and locked orders; cancelled ones are left out),\r\nlargest amount first. Before the cut-off the numbers can still change.",
         "parameters": [
           {
             "name": "cycleId",
@@ -15164,7 +15406,8 @@
           "fromStandingOrder",
           "lineCount",
           "total",
-          "updatedAt"
+          "updatedAt",
+          "holdUntil"
         ],
         "type": "object",
         "properties": {
@@ -15195,7 +15438,7 @@
             "$ref": "#/components/schemas/Market"
           },
           "status": {
-            "description": "Draft, Locked or Cancelled.",
+            "description": "Draft, OnHold, Locked or Cancelled.",
             "$ref": "#/components/schemas/OrderStatus"
           },
           "fromStandingOrder": {
@@ -15215,6 +15458,14 @@
           "updatedAt": {
             "type": "string",
             "description": "When it last changed (UTC).",
+            "format": "date-time"
+          },
+          "holdUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "While on hold: when it is cancelled unless the wallet covers it (UTC); otherwise null.",
             "format": "date-time"
           }
         },
@@ -17056,7 +17307,8 @@
           "DeliveryOnTheWay",
           "DeliveryCompleted",
           "FarmerAllocation",
-          "ComplaintResolved"
+          "ComplaintResolved",
+          "OrderOnHold"
         ],
         "description": "Which message it is. The text itself is written when the message is queued."
       },
@@ -17216,6 +17468,8 @@
           "updatedAt",
           "lockedAt",
           "cancelledAt",
+          "heldAt",
+          "holdUntil",
           "delivery"
         ],
         "type": "object",
@@ -17240,7 +17494,7 @@
             "$ref": "#/components/schemas/Market"
           },
           "status": {
-            "description": "Draft (can still change), Locked (final) or Cancelled.",
+            "description": "Draft (can still change), OnHold (waiting for payment), Locked (final) or Cancelled.",
             "$ref": "#/components/schemas/OrderStatus"
           },
           "fromStandingOrder": {
@@ -17254,7 +17508,7 @@
           },
           "total": {
             "type": "number",
-            "description": "What the buyer pays (BDT), paid on delivery.",
+            "description": "What the buyer pays (BDT), taken from the wallet on delivery.",
             "format": "double"
           },
           "lines": {
@@ -17288,6 +17542,22 @@
               "string"
             ],
             "description": "When it was cancelled (UTC), or null.",
+            "format": "date-time"
+          },
+          "heldAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was put on hold (UTC), or null if it never was.",
+            "format": "date-time"
+          },
+          "holdUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "While on hold: when it is cancelled unless the wallet covers it (UTC); otherwise null.",
             "format": "date-time"
           },
           "delivery": {
@@ -17355,7 +17625,8 @@
         "enum": [
           "Draft",
           "Locked",
-          "Cancelled"
+          "Cancelled",
+          "OnHold"
         ],
         "description": "Where an order is in its life."
       },

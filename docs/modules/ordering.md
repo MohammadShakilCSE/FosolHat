@@ -2,9 +2,9 @@
 
 ## What it does
 
-What each buyer gets each week. Orders belong to the buyer's **organization** (business or household, see [Identity](identity.md)): every member sees and changes the same weekly order. A member picks products and quantities for the open cycle (week), from that cycle's **published price list for the organization's market** (Dhaka or HubLocal). They can change or cancel the order until the cycle's cut-off. At the cut-off the order is **locked** automatically and becomes final. Ops see every order and how much of each product was ordered.
+What each buyer gets each week. Orders belong to the buyer's **organization** (business or household, see [Identity](identity.md)): every member sees and changes the same weekly order. A member picks products and quantities for the open cycle (week), from that cycle's **published price list for the organization's market** (Dhaka or HubLocal). They can change or cancel the order until the cycle's cut-off. At the cut-off the order is **locked** automatically and becomes final, unless a **prepaid** buyer's wallet doesn't cover it: then it goes **on hold** until they pay, and is cancelled if they don't. Ops see every order and how much of each product was ordered.
 
-Paying: locking doesn't charge anything. [Money](money.md) charges the wallet when the delivery is delivered. **Buyers on credit** are checked when their order grows (see "Credit check" below); prepaid buyers are not checked yet.
+Paying: locking doesn't charge anything. [Money](money.md) charges the wallet when the delivery is delivered. **Buyers on credit** are checked when their order grows (see "Credit check" below); **prepaid** buyers are checked at the cut-off (see "Prepaid hold" below).
 
 Built so far: **weekly orders** and **standing orders** (an organization's usual order, filled in automatically every week). Farm box subscriptions (households) come later. See "What's next".
 
@@ -20,8 +20,9 @@ Built so far: **weekly orders** and **standing orders** (an organization's usual
 | `Market` | `Dhaka` or `HubLocal`: copied from the organization when the order is created. If ops change the organization's market mid-week, this order keeps its market, so its prices stay consistent |
 | `CutoffAt` | The cycle's cut-off (UTC), copied in when the order is created |
 | `FromStandingOrder` | True when the standing-order job created it (see below). Members can still change it like any order |
-| `Status` | `Draft`, `Locked` or `Cancelled` |
+| `Status` | `Draft`, `OnHold`, `Locked` or `Cancelled` |
 | `CreatedAt`, `UpdatedAt`, `LockedAt`, `CancelledAt` | When things happened (UTC) |
+| `HeldAt`, `HoldUntil` | When it was put on hold, and when it is cancelled if still unpaid (UTC); null if never held |
 | `Lines` | The products ordered (`OrderLine`) |
 | `Total` | Sum of the line totals. Computed, not stored |
 
@@ -87,7 +88,27 @@ Saving or resuming a standing order mid-week fills in the current week within a 
 
 ### The lock job
 
-`OrderJobsBackgroundService` runs the standing-order job and then `IOrderJobService.LockDueOrdersAsync` at startup and then once a minute. It locks every `Draft` order whose `CutoffAt` has passed (empty ones are cancelled). The job is idempotent: locked orders are skipped, so a repeated or delayed run is harmless.
+`OrderJobsBackgroundService` runs the standing-order job, then `IOrderJobService.LockDueOrdersAsync`, then `ReleaseHeldOrdersAsync`, at startup and then once a minute. The lock job looks at every `Draft` order whose `CutoffAt` has passed: empty ones are cancelled, the others are locked, or put on hold (below). The job is idempotent: only drafts are looked at, so a repeated or delayed run is harmless.
+
+### Prepaid hold
+
+Money charges the wallet only when the order is delivered, so a prepaid buyer could order with an empty wallet. At the cut-off:
+
+- **Prepaid buyer, wallet balance below the order total** → `Hold(now, holdUntil)`: status `OnHold`, `HoldUntil` = now + `ordering.prepaid_hold_hours` (default 12). Nothing can change any more (the cut-off has passed). The buyer gets an SMS with the amount missing and the deadline ([Notifications](notifications.md)).
+- **Prepaid buyer with enough money, or a buyer on credit** (checked while ordering instead) → locked as before.
+- The balance and terms come from Money through `IBuyerCreditLookup`.
+
+Then, every minute, `ReleaseHeldOrdersAsync` looks at each held order:
+
+- the wallet now covers it (or ops moved the buyer to credit) → `Release(now)`: `Locked`, delivered as usual;
+- the hold time has run out → `CancelHold(now)`: `Cancelled`, nothing is delivered;
+- otherwise it keeps waiting.
+
+Ops can also **release** a held order (e.g. the buyer will pay the driver) or **cancel** it at once from the admin app. Only an order `OnHold` can be released or cancelled this way (`order.not_on_hold`).
+
+The whole hold can be switched off with `ordering.prepaid_hold_enabled` ([Settings](settings.md)); then every order is locked at the cut-off, paid or not. Keep the hold shorter than the time between the cut-off and packing: a held order is not in Fulfillment's list of locked orders, so deliveries generated before it is released don't include it (generate again after releasing).
+
+Limitation: the check compares the balance with this order only. A buyer with two locked, not yet delivered orders (two cycles) could pass both checks with money for one.
 
 **Two writers:** a buyer's save that started just before the cut-off and the lock job can touch the same order. The `orders` row has a version (PostgreSQL's `xmin`), and only the first save wins:
 
@@ -133,7 +154,9 @@ The admin endpoints don't include it (`delivery` is `null`); ops see deliveries 
 |---|---|---|
 | GET | `/admin/orders?cycleId=&status=` | Orders without lines, newest first (max 500), each with the organization's name, market, `fromStandingOrder`, line count and total |
 | GET | `/admin/orders/{orderId}` | One order with lines |
-| GET | `/admin/orders/demand?cycleId=` | Per product: total quantity, number of orders and amount, over draft and locked orders (cancelled ones are left out), largest amount first. This is what to buy from farmers |
+| POST | `/admin/orders/{orderId}/release-hold` | Locks an order on hold without waiting for payment. Returns the order |
+| POST | `/admin/orders/{orderId}/cancel-hold` | Cancels an order on hold now. Returns the order |
+| GET | `/admin/orders/demand?cycleId=` | Per product: total quantity, number of orders and amount, over draft, on hold and locked orders (cancelled ones are left out), largest amount first. This is what to buy from farmers |
 
 The organization (whose order, its name and market) comes from `IOrganizationLookup` (in `Application/Common`), which Identity implements in `Infrastructure/Identity/OrganizationLookup.cs`.
 
@@ -149,6 +172,7 @@ The organization (whose order, its name and market) comes from `IOrganizationLoo
 | `standing_order.no_lines` | 409 | The order to repeat has no products |
 | `standing_order.other_organization` | 409 | The order to repeat belongs to another organization (normally answered as 403 `order.not_yours` first) |
 | `order.cutoff_passed` | 409 | The cut-off has passed, or the cycle no longer accepts orders |
+| `order.not_on_hold` | 409 | Releasing or cancelling the hold of an order that isn't on hold (any more) |
 | `order.locked` | 409 | The order is locked; nothing can change |
 | `order.over_credit_limit` | 409 | A buyer on credit: this order would take them over their credit limit |
 | `order.invoice_overdue` | 409 | A buyer on credit has an overdue invoice and tried to add to their order |
@@ -162,11 +186,11 @@ The organization (whose order, its name and market) comes from `IOrganizationLoo
 
 ## Database
 
-Schema **`ordering`**. Migrations are in `FosolHat.Infrastructure/Ordering/Migrations/` (`InitialOrdering`, `OrdersBelongToOrganizations`, `AddStandingOrders`), and the history table is `ordering.__ef_migrations_history`. `OrdersBelongToOrganizations` deletes the orders made before organizations existed: they belonged to a user, and there was no real data yet.
+Schema **`ordering`**. Migrations are in `FosolHat.Infrastructure/Ordering/Migrations/` (`InitialOrdering`, `OrdersBelongToOrganizations`, `AddStandingOrders`, `AddOrderHold`), and the history table is `ordering.__ef_migrations_history`. `OrdersBelongToOrganizations` deletes the orders made before organizations existed: they belonged to a user, and there was no real data yet.
 
 | Table | Columns | Keys and indexes |
 |---|---|---|
-| `ordering.orders` | `id`, `cycle_id`, `organization_id`, `created_by_user_id`, `market`, `from_standing_order`, `cutoff_at`, `status`, `created_at`, `updated_at`, `locked_at`, `cancelled_at` | PK `id`; **unique** (`cycle_id`, `organization_id`); index (`status`, `cutoff_at`) for the lock job; no FK to cycles, organizations or users (other areas' schemas); version = `xmin` |
+| `ordering.orders` | `id`, `cycle_id`, `organization_id`, `created_by_user_id`, `market`, `from_standing_order`, `cutoff_at`, `status`, `created_at`, `updated_at`, `locked_at`, `cancelled_at`, `held_at`, `hold_until` (nullable) | PK `id`; **unique** (`cycle_id`, `organization_id`); index (`status`, `cutoff_at`) for the lock job; no FK to cycles, organizations or users (other areas' schemas); version = `xmin` |
 | `ordering.order_lines` | `id`, `order_id`, `product_id`, `product_name_bn`, `product_name_en`, `unit`, `quantity` numeric(12,3), `unit_price` numeric(12,2) | PK `id`; FK `order_id → orders.id` (cascade); **unique** (`order_id`, `product_id`); no FK to products (Catalog's schema) |
 | `ordering.standing_orders` | `id`, `organization_id`, `is_paused`, `updated_by_user_id`, `created_at`, `updated_at` | PK `id`; **unique** `organization_id`; no FK to organizations (Identity's schema); version = `xmin` (two members changing it at once) |
 | `ordering.standing_order_lines` | `id`, `standing_order_id`, `product_id`, `product_name_bn`, `product_name_en`, `unit`, `quantity` numeric(12,3) | PK `id`; FK `standing_order_id → standing_orders.id` (cascade); **unique** (`standing_order_id`, `product_id`) |
@@ -183,14 +207,15 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Ordering/Interfaces/IOrderRepository.cs`, `IStandingOrderRepository.cs`, `IOrderingUnitOfWork.cs` | Interfaces the services use |
 | `FosolHat.Application/Ordering/Services/IStandingOrderService.cs`, `StandingOrderService.cs` | Buyer: get, save from an order, pause, resume, delete |
 | `FosolHat.Application/Ordering/Services/IOrderService.cs`, `OrderService.cs` | Buyer use cases: own orders, set line, cancel; the cycle, price and ownership checks |
-| `FosolHat.Application/Ordering/Services/IAdminOrderService.cs`, `AdminOrderService.cs` | Ops: order list, one order, demand per product |
-| `FosolHat.Application/Ordering/Services/IOrderJobService.cs`, `OrderJobService.cs` | The standing-order job and the lock job |
+| `FosolHat.Application/Ordering/Services/IAdminOrderService.cs`, `AdminOrderService.cs` | Ops: order list, one order, demand per product, release or cancel a hold |
+| `FosolHat.Application/Ordering/Services/IOrderJobService.cs`, `OrderJobService.cs` | The standing-order job, the lock job (with the prepaid hold) and the release job |
+| `FosolHat.Application/Ordering/OrderingRuntimeSettings.cs` | `ordering.prepaid_hold_enabled`, `ordering.prepaid_hold_hours` |
 | `FosolHat.Application/Common/ICycleLookup.cs`, `ICatalogLookup.cs`, `IOrganizationLookup.cs`, `IDeliveryLookup.cs`, `IUserLookup.cs`, `IBuyerCreditLookup.cs` | How Ordering reads cycles, prices, organizations, delivery progress, the driver's phone and the buyer's credit (implemented by Cycles, Catalog, Identity, Fulfillment and Money) |
-| `FosolHat.Application/Common/IOrderLookup.cs`, `FosolHat.Infrastructure/Ordering/OrderLookup.cs` | How other areas read orders: Fulfillment lists a cycle's locked orders with their lines |
+| `FosolHat.Application/Common/IOrderLookup.cs`, `FosolHat.Infrastructure/Ordering/OrderLookup.cs` | How other areas read orders: Fulfillment lists a cycle's locked orders with their lines; Notifications lists orders put on hold |
 | `FosolHat.Infrastructure/Ordering/OrderingDbContext.cs` | EF Core context for schema `ordering`; also the unit of work |
 | `FosolHat.Infrastructure/Ordering/OrderRepository.cs`, `OrderConfiguration.cs`, `OrderLineConfiguration.cs` | Queries and tables for orders |
 | `FosolHat.Infrastructure/Ordering/StandingOrderRepository.cs`, `StandingOrderConfiguration.cs`, `StandingOrderLineConfiguration.cs` | Queries and tables for standing orders |
-| `FosolHat.Infrastructure/Ordering/OrderJobsBackgroundService.cs` | Runs both jobs every minute |
+| `FosolHat.Infrastructure/Ordering/OrderJobsBackgroundService.cs` | Runs the jobs every minute |
 | `FosolHat.Api/Controllers/Ordering/OrdersController.cs`, `StandingOrderController.cs`, `AdminOrdersController.cs` | The endpoints above |
 
 Registration: services in `FosolHat.Application/DependencyInjection.cs`; DbContext, unit of work, repository, lookups and the background job in `FosolHat.Infrastructure/DependencyInjection.cs`.
@@ -198,13 +223,13 @@ Registration: services in `FosolHat.Application/DependencyInjection.cs`; DbConte
 Tests: `backend/tests/FosolHat.Domain.Tests/Ordering/` (`OrderTests`, `StandingOrderTests`) and `backend/tests/FosolHat.Application.Tests/Ordering/` (`OrderServiceTests`, `StandingOrderServiceTests`, `AdminOrderServiceTests`, `OrderJobServiceTests`).
 
 Frontends:
-- buyer website: `apps/web/src/app/[locale]/order/` ("Repeat every week" in the summary), `apps/web/src/app/[locale]/standing-order/`, and the "My orders" list on `/account`;
-- admin app: `apps/admin/src/pages/orders/` (a "Standing" tag on orders created from a standing order).
+- buyer website: `apps/web/src/app/[locale]/order/` ("Repeat every week" in the summary), `apps/web/src/app/[locale]/standing-order/`, and the "My orders" list on `/account`; an order on hold shows "Waiting for payment" with the amount missing, the deadline and a link to the wallet (`/orders?id=…`);
+- admin app: `apps/admin/src/pages/orders/` (a "Standing" tag on orders created from a standing order; "On hold" filter, with the deadline and Release / Cancel buttons in `HeldOrderActions`).
 
 ## What's next
 
 - **Farm box subscriptions** for households: like a standing order, but the box's contents are chosen by ops each week.
 - **Editing a standing order line by line** (today it is replaced from an order) and an **admin list of standing orders**, if ops need them.
-- **Prepaid buyers at the cut-off:** orders the wallet can't cover go `OnHold`, then are cancelled. Credit buyers are already checked (above) and get weekly invoices from [Money](money.md).
+- **Prepaid hold, part 2:** count every locked, not yet delivered order against the balance; remind the buyer an hour before the hold ends.
 
 More detail: [docs/architecture.md](../architecture.md), sections 4.3, 4.4 and 5.

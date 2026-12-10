@@ -1,4 +1,6 @@
 using FosolHat.Application.Common;
+using FosolHat.Application.Common.Settings;
+using FosolHat.Application.Ordering;
 using FosolHat.Application.Ordering.Interfaces;
 using FosolHat.Application.Ordering.Services;
 using FosolHat.Domain.Common;
@@ -16,6 +18,8 @@ public class OrderJobServiceTests
     private readonly ICycleLookup _cycleLookup = Substitute.For<ICycleLookup>();
     private readonly ICatalogLookup _catalogLookup = Substitute.For<ICatalogLookup>();
     private readonly IOrganizationLookup _organizationLookup = Substitute.For<IOrganizationLookup>();
+    private readonly IBuyerCreditLookup _buyerCreditLookup = Substitute.For<IBuyerCreditLookup>();
+    private readonly IAppSettings _appSettings = Substitute.For<IAppSettings>();
     private readonly IOrderingUnitOfWork _unitOfWork = Substitute.For<IOrderingUnitOfWork>();
     private readonly FixedTimeProvider _timeProvider = new();
     private readonly OrderJobService _service;
@@ -36,9 +40,37 @@ public class OrderJobServiceTests
         _organizationLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([_organization]);
         _catalogLookup.GetPricesAsync(_openCycle.Id, Market.Dhaka, Arg.Any<CancellationToken>()).Returns([_tomato]);
 
+        // By default every buyer is prepaid with plenty of money, and the hold is switched on (12 hours).
+        _buyerCreditLookup.GetAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(Prepaid(balance: 100_000));
+        _appSettings.GetAsync(OrderingRuntimeSettings.PrepaidHoldEnabled, Arg.Any<CancellationToken>()).Returns(true);
+        _appSettings.GetAsync(OrderingRuntimeSettings.PrepaidHoldHours, Arg.Any<CancellationToken>()).Returns(12);
+        _orderRepository.ListOnHoldAsync(Arg.Any<CancellationToken>()).Returns([]);
+
         _service = new OrderJobService(
-            _orderRepository, _standingOrderRepository, _cycleLookup, _catalogLookup, _organizationLookup, _unitOfWork, _timeProvider,
-            NullLogger<OrderJobService>.Instance);
+            _orderRepository, _standingOrderRepository, _cycleLookup, _catalogLookup, _organizationLookup, _buyerCreditLookup, _appSettings,
+            _unitOfWork, _timeProvider, NullLogger<OrderJobService>.Instance);
+    }
+
+    private static BuyerCreditInfo Prepaid(decimal balance)
+    {
+        return new BuyerCreditInfo(IsOnCredit: false, balance, CreditLimit: 0, HasOverdueInvoice: false);
+    }
+
+    // A draft whose cut-off was an hour ago, with 5 kg of potatoes at 36 taka = 180 taka.
+    private Order DraftPastCutoff()
+    {
+        var cutoff = _timeProvider.Now.AddHours(-1);
+        var order = new Order(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Market.Dhaka, cutoff, cutoff.AddDays(-1));
+        order.SetLine(new OrderProduct(Guid.NewGuid(), "আলু", "Potato", "Kg", 36, false), 5, cutoff.AddDays(-1));
+        return order;
+    }
+
+    // The same order, put on hold at the cut-off for 12 hours.
+    private Order HeldOrder()
+    {
+        var order = DraftPastCutoff();
+        order.Hold(_timeProvider.Now.AddHours(-1), _timeProvider.Now.AddHours(11));
+        return order;
     }
 
     // A standing order for the organization with these products, saved from last week's order (at last week's prices).
@@ -132,6 +164,101 @@ public class OrderJobServiceTests
         Assert.Equal(OrderStatus.Locked, full.Status);
         Assert.Equal(OrderStatus.Cancelled, empty.Status);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task LockDueOrders_puts_a_prepaid_order_the_wallet_does_not_cover_on_hold()
+    {
+        var order = DraftPastCutoff();
+        _orderRepository.ListDraftsPastCutoffAsync(_timeProvider.Now, Arg.Any<CancellationToken>()).Returns([order]);
+        _buyerCreditLookup.GetAsync(order.OrganizationId, Arg.Any<CancellationToken>()).Returns(Prepaid(balance: 100));
+
+        await _service.LockDueOrdersAsync(CancellationToken.None);
+
+        Assert.Equal(OrderStatus.OnHold, order.Status);
+        Assert.Equal(_timeProvider.Now.AddHours(12), order.HoldUntil);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task LockDueOrders_locks_a_prepaid_order_the_wallet_covers_exactly()
+    {
+        var order = DraftPastCutoff();
+        _orderRepository.ListDraftsPastCutoffAsync(_timeProvider.Now, Arg.Any<CancellationToken>()).Returns([order]);
+        _buyerCreditLookup.GetAsync(order.OrganizationId, Arg.Any<CancellationToken>()).Returns(Prepaid(balance: 180));
+
+        await _service.LockDueOrdersAsync(CancellationToken.None);
+
+        Assert.Equal(OrderStatus.Locked, order.Status);
+    }
+
+    [Fact]
+    public async Task LockDueOrders_locks_a_credit_buyers_order_even_with_a_negative_balance()
+    {
+        var order = DraftPastCutoff();
+        _orderRepository.ListDraftsPastCutoffAsync(_timeProvider.Now, Arg.Any<CancellationToken>()).Returns([order]);
+        _buyerCreditLookup.GetAsync(order.OrganizationId, Arg.Any<CancellationToken>())
+            .Returns(new BuyerCreditInfo(IsOnCredit: true, Balance: -500, CreditLimit: 2000, HasOverdueInvoice: false));
+
+        await _service.LockDueOrdersAsync(CancellationToken.None);
+
+        Assert.Equal(OrderStatus.Locked, order.Status);
+    }
+
+    [Fact]
+    public async Task LockDueOrders_locks_everything_when_the_hold_is_switched_off()
+    {
+        var order = DraftPastCutoff();
+        _orderRepository.ListDraftsPastCutoffAsync(_timeProvider.Now, Arg.Any<CancellationToken>()).Returns([order]);
+        _buyerCreditLookup.GetAsync(order.OrganizationId, Arg.Any<CancellationToken>()).Returns(Prepaid(balance: 0));
+        _appSettings.GetAsync(OrderingRuntimeSettings.PrepaidHoldEnabled, Arg.Any<CancellationToken>()).Returns(false);
+
+        await _service.LockDueOrdersAsync(CancellationToken.None);
+
+        Assert.Equal(OrderStatus.Locked, order.Status);
+    }
+
+    [Fact]
+    public async Task ReleaseHeldOrders_locks_an_order_once_the_wallet_covers_it()
+    {
+        var order = HeldOrder();
+        _orderRepository.ListOnHoldAsync(Arg.Any<CancellationToken>()).Returns([order]);
+        _buyerCreditLookup.GetAsync(order.OrganizationId, Arg.Any<CancellationToken>()).Returns(Prepaid(balance: 200));
+
+        var count = await _service.ReleaseHeldOrdersAsync(CancellationToken.None);
+
+        Assert.Equal(1, count);
+        Assert.Equal(OrderStatus.Locked, order.Status);
+        Assert.Equal(_timeProvider.Now, order.LockedAt);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ReleaseHeldOrders_keeps_waiting_while_the_hold_lasts()
+    {
+        var order = HeldOrder();
+        _orderRepository.ListOnHoldAsync(Arg.Any<CancellationToken>()).Returns([order]);
+        _buyerCreditLookup.GetAsync(order.OrganizationId, Arg.Any<CancellationToken>()).Returns(Prepaid(balance: 100));
+
+        var count = await _service.ReleaseHeldOrdersAsync(CancellationToken.None);
+
+        Assert.Equal(0, count);
+        Assert.Equal(OrderStatus.OnHold, order.Status);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task ReleaseHeldOrders_cancels_an_unpaid_order_when_the_hold_ends()
+    {
+        var order = HeldOrder();
+        _orderRepository.ListOnHoldAsync(Arg.Any<CancellationToken>()).Returns([order]);
+        _buyerCreditLookup.GetAsync(order.OrganizationId, Arg.Any<CancellationToken>()).Returns(Prepaid(balance: 100));
+        _timeProvider.Now = _timeProvider.Now.AddHours(11);
+
+        var count = await _service.ReleaseHeldOrdersAsync(CancellationToken.None);
+
+        Assert.Equal(1, count);
+        Assert.Equal(OrderStatus.Cancelled, order.Status);
     }
 
     [Fact]

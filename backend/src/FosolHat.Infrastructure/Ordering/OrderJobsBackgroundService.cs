@@ -44,6 +44,7 @@ public class OrderJobsBackgroundService : BackgroundService
             var jobService = scope.ServiceProvider.GetRequiredService<IOrderJobService>();
             await jobService.CreateOrdersFromStandingOrdersAsync(stoppingToken);
             await jobService.LockDueOrdersAsync(stoppingToken);
+            await jobService.ReleaseHeldOrdersAsync(stoppingToken);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {

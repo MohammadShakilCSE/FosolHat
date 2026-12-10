@@ -49,7 +49,36 @@ public class AdminOrdersController : ControllerBase
     }
 
     /// <summary>
-    /// How much of each product buyers ordered in the cycle (draft and locked orders; cancelled ones are left out),
+    /// Locks an order that is on hold (a prepaid buyer whose wallet didn't cover it at the cut-off) without waiting for
+    /// payment, e.g. when the buyer will pay the driver. It is then delivered like any locked order.
+    /// </summary>
+    /// <response code="404">`order.not_found`.</response>
+    /// <response code="409">`order.not_on_hold`: the order isn't on hold (any more); `request.conflict`: the job changed it at the same moment.</response>
+    [HttpPost("{orderId:guid}/release-hold")]
+    [ProducesResponseType<OrderDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<OrderDto>> ReleaseHold(Guid orderId, CancellationToken cancellationToken)
+    {
+        var order = await _adminOrderService.ReleaseHoldAsync(orderId, cancellationToken);
+        return Ok(order);
+    }
+
+    /// <summary>Cancels an order that is on hold now, without waiting for its hold to end.</summary>
+    /// <response code="404">`order.not_found`.</response>
+    /// <response code="409">`order.not_on_hold`: the order isn't on hold (any more); `request.conflict`: the job changed it at the same moment.</response>
+    [HttpPost("{orderId:guid}/cancel-hold")]
+    [ProducesResponseType<OrderDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<OrderDto>> CancelHold(Guid orderId, CancellationToken cancellationToken)
+    {
+        var order = await _adminOrderService.CancelHoldAsync(orderId, cancellationToken);
+        return Ok(order);
+    }
+
+    /// <summary>
+    /// How much of each product buyers ordered in the cycle (draft, on hold and locked orders; cancelled ones are left out),
     /// largest amount first. Before the cut-off the numbers can still change.
     /// </summary>
     /// <param name="cycleId">The cycle (week).</param>

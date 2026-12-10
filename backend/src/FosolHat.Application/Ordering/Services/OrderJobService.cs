@@ -1,4 +1,5 @@
 using FosolHat.Application.Common;
+using FosolHat.Application.Common.Settings;
 using FosolHat.Application.Ordering.Interfaces;
 using FosolHat.Domain.Common;
 using FosolHat.Domain.Ordering;
@@ -13,6 +14,8 @@ public class OrderJobService : IOrderJobService
     private readonly ICycleLookup _cycleLookup;
     private readonly ICatalogLookup _catalogLookup;
     private readonly IOrganizationLookup _organizationLookup;
+    private readonly IBuyerCreditLookup _buyerCreditLookup;
+    private readonly IAppSettings _appSettings;
     private readonly IOrderingUnitOfWork _unitOfWork;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<OrderJobService> _logger;
@@ -23,6 +26,8 @@ public class OrderJobService : IOrderJobService
         ICycleLookup cycleLookup,
         ICatalogLookup catalogLookup,
         IOrganizationLookup organizationLookup,
+        IBuyerCreditLookup buyerCreditLookup,
+        IAppSettings appSettings,
         IOrderingUnitOfWork unitOfWork,
         TimeProvider timeProvider,
         ILogger<OrderJobService> logger)
@@ -32,6 +37,8 @@ public class OrderJobService : IOrderJobService
         _cycleLookup = cycleLookup;
         _catalogLookup = catalogLookup;
         _organizationLookup = organizationLookup;
+        _buyerCreditLookup = buyerCreditLookup;
+        _appSettings = appSettings;
         _unitOfWork = unitOfWork;
         _timeProvider = timeProvider;
         _logger = logger;
@@ -41,9 +48,24 @@ public class OrderJobService : IOrderJobService
     {
         var now = _timeProvider.GetUtcNow();
         var orders = await _orderRepository.ListDraftsPastCutoffAsync(now, cancellationToken);
+        if (orders.Count == 0)
+        {
+            return 0;
+        }
+
+        var holdEnabled = await _appSettings.GetAsync(OrderingRuntimeSettings.PrepaidHoldEnabled, cancellationToken);
+        var holdHours = await _appSettings.GetAsync(OrderingRuntimeSettings.PrepaidHoldHours, cancellationToken);
 
         foreach (var order in orders)
         {
+            if (holdEnabled && order.Lines.Count > 0 && !await IsPaidForAsync(order, cancellationToken))
+            {
+                order.Hold(now, now.AddHours(holdHours));
+                _logger.LogInformation(
+                    "Order {OrderId} put on hold until {HoldUntil}: the wallet doesn't cover {Total}", order.Id, order.HoldUntil, order.Total);
+                continue;
+            }
+
             order.Lock(now);
 
             if (order.Status == OrderStatus.Locked)
@@ -57,12 +79,50 @@ public class OrderJobService : IOrderJobService
         }
 
         // If a buyer saved the same order a moment earlier, this save fails (row version) and the next run, a minute later, retries.
-        if (orders.Count > 0)
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        return orders.Count;
+    }
+
+    public async Task<int> ReleaseHeldOrdersAsync(CancellationToken cancellationToken)
+    {
+        var now = _timeProvider.GetUtcNow();
+        var orders = await _orderRepository.ListOnHoldAsync(cancellationToken);
+        if (orders.Count == 0)
+        {
+            return 0;
+        }
+
+        var changed = 0;
+        foreach (var order in orders)
+        {
+            if (await IsPaidForAsync(order, cancellationToken))
+            {
+                order.Release(now);
+                changed++;
+                _logger.LogInformation("Order {OrderId} released from hold: the wallet now covers it", order.Id);
+            }
+            else if (now >= order.HoldUntil)
+            {
+                order.CancelHold(now);
+                changed++;
+                _logger.LogInformation("Order {OrderId} cancelled: still not paid when the hold ended", order.Id);
+            }
+        }
+
+        if (changed > 0)
         {
             await _unitOfWork.SaveChangesAsync(cancellationToken);
         }
 
-        return orders.Count;
+        return changed;
+    }
+
+    // Buyers on credit are checked while they order (credit limit), so only prepaid buyers need money in the wallet.
+    // The wallet is charged at delivery, so "covered" means the balance is at least the order total.
+    private async Task<bool> IsPaidForAsync(Order order, CancellationToken cancellationToken)
+    {
+        var credit = await _buyerCreditLookup.GetAsync(order.OrganizationId, cancellationToken);
+        return credit.IsOnCredit || credit.Balance >= order.Total;
     }
 
     public async Task<int> CreateOrdersFromStandingOrdersAsync(CancellationToken cancellationToken)

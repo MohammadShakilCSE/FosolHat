@@ -6,6 +6,7 @@
 
 - **Buyers** get an SMS automatically when the driver picks up their order ("on the way", with the driver's number), and when it is delivered (with what they pay).
 - **Buyers** also get an SMS when ops credit or reject their complaint ([Support](support.md)).
+- **Prepaid buyers** get an SMS when their order is put on hold at the cut-off: how much to add to the wallet, and by when ([Ordering](ordering.md)).
 - **Farmers** get an SMS with what to bring to the hub this week. Ops send it from the Allocations page ("SMS farmers").
 
 Messages are not sent straight away. They go into an **outbox** table, and a background job sends them every minute. This way a slow or broken SMS gateway never blocks a delivery or an admin page, and a failed send is **retried** later.
@@ -44,7 +45,7 @@ Login codes (OTP) don't go through the outbox. They are sent immediately by Iden
 
 | Field | Meaning |
 |---|---|
-| `Template` | `DeliveryOnTheWay`, `DeliveryCompleted`, `FarmerAllocation`, `ComplaintResolved` |
+| `Template` | `DeliveryOnTheWay`, `DeliveryCompleted`, `FarmerAllocation`, `ComplaintResolved`, `OrderOnHold` |
 | `RecipientPhone` | The number it goes to, e.g. "+8801712345678" |
 | `Text` | The message, at most 500 characters |
 | `DedupeKey` | Unique per message, so the same message is never queued twice (see below) |
@@ -70,6 +71,7 @@ All texts are in **Bangla**: farmers and most buyers read Bangla, and one short 
 | `FarmerAllocation` | ফসল হাট: এই সপ্তাহে Dhamrai hub-এ আনুন: আলু 50 কেজি, ডিম 10 ডজন। |
 | `ComplaintResolved` (credited) | ফসল হাট: টমেটো নিয়ে আপনার অভিযোগে ৳60 ওয়ালেটে ফেরত দেওয়া হয়েছে। |
 | `ComplaintResolved` (rejected) | ফসল হাট: টমেটো নিয়ে আপনার অভিযোগটি গ্রহণ করা যায়নি। কারণ ওয়েবসাইটে দেখুন। |
+| `OrderOnHold` | ফসল হাট: আপনার অর্ডার অপেক্ষায় আছে। 11/12 10:00-এর মধ্যে ওয়ালেটে ৳300 যোগ করুন, নইলে বাতিল হবে। (date and time in Bangladesh time) |
 
 ### The job (`NotificationJobService`, run by `NotificationJobsBackgroundService` every minute)
 
@@ -82,7 +84,11 @@ All texts are in **Bangla**: farmers and most buyers read Bangla, and one short 
    - Reads complaints resolved in the last 12 hours through `IComplaintLookup`, which Support implements.
    - Sends the message to the organization's contact phone, read through `IOrganizationLookup`.
    - Key: `complaint-resolved:{complaintId}`.
-3. **Send due messages.**
+3. **Queue order-on-hold messages.**
+   - Reads orders put on hold in the last 12 hours and still on hold through `IOrderLookup.ListHeldSinceAsync`, which Ordering implements.
+   - The amount is what is missing **now** (order total − wallet balance, read through `IBuyerCreditLookup` from Money). If it is already paid, no message is sent.
+   - Sends it to the organization's contact phone. Key: `order-on-hold:{orderId}`.
+4. **Send due messages.**
    - Sends up to 50 `Pending` messages whose `NextAttemptAt` has passed, through `ISmsSender`.
    - It saves after **every** message, so if the app stops halfway, messages already sent are not sent twice.
 
@@ -139,6 +145,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Common/IDeliveryLookup.cs`, `FosolHat.Infrastructure/Fulfillment/DeliveryLookup.cs` | How Notifications reads picked-up deliveries (implemented by Fulfillment) |
 | `FosolHat.Application/Common/IAllocationLookup.cs`, `FosolHat.Infrastructure/Supply/AllocationLookup.cs` | How Notifications reads farmers' allocations (implemented by Supply) |
 | `FosolHat.Application/Common/IComplaintLookup.cs` | How Notifications reads resolved complaints (implemented by Support) |
+| `FosolHat.Application/Common/IOrderLookup.cs`, `IBuyerCreditLookup.cs` | How Notifications reads held orders (Ordering) and the wallet balance (Money) |
 | `FosolHat.Infrastructure/Notifications/NotificationsDbContext.cs` | EF Core context for schema `notifications`; also the unit of work |
 | `FosolHat.Infrastructure/Notifications/NotificationRepository.cs`, `NotificationConfiguration.cs` | Queries and the table |
 | `FosolHat.Infrastructure/Notifications/LogSmsSender.cs` | Writes messages to the log when `Sms:Provider` is `Log` |
@@ -162,7 +169,7 @@ Frontend (admin app, `apps/admin/src/`):
 
 - **Delivery reports** from the gateway (delivered to the phone or not), and a low-balance warning for ops.
 - **WhatsApp** for business buyers, through the same outbox with a channel column.
-- **More messages:** cut-off reminders, order confirmations, and payment received.
+- **More messages:** cut-off reminders, order confirmations, payment received, and "your hold ends in an hour".
 - **Language preference** per user, for English messages.
 
 More detail: [docs/architecture.md](../architecture.md), sections 1, 5 and 7.

@@ -247,7 +247,7 @@
     "summaryTitle": "Your order",
     "empty": "Nothing yet. Add products from the list.",
     "total": "Total",
-    "payOnDelivery": "You pay when the order is delivered.",
+    "payOnDelivery": "Paid from your wallet when it is delivered. If you pay in advance, have enough in your wallet by the cut-off.",
     "changeUntil": "You can change your order until {cutoff}.",
     "locked": "The cut-off has passed: your order is final and on its way to the farmers.",
     "cancelled": "You cancelled this week's order. Add a product to order again.",
@@ -261,7 +261,8 @@
     "status": {
       "Draft": "Open for changes",
       "Locked": "Final",
-      "Cancelled": "Cancelled"
+      "Cancelled": "Cancelled",
+      "OnHold": "Waiting for payment"
     },
     "setUpFirst": "Before your first order, tell us about your business or household and where to deliver.",
     "setUpButton": "Set up my business",
@@ -269,7 +270,9 @@
     "fromStandingOrder": "We filled this in from your standing order. Change anything you like before the cut-off.",
     "repeatEveryWeek": "Repeat every week",
     "savedAsStandingOrder": "Saved: we'll fill in this order for you every week.",
-    "manageStandingOrder": "See standing order"
+    "manageStandingOrder": "See standing order",
+    "onHold": "Your wallet doesn't cover this order, so it is waiting for payment. Add money by {until}, or it will be cancelled.",
+    "addMoney": "Add money"
   },
   "Organization": {
     "title": "My business",
@@ -446,7 +449,10 @@
     "accepted": "You accepted {quantity} {unit}",
     "youPay": "You pay",
     "reportProblem": "Something wrong? Report a problem",
-    "view": "Details"
+    "view": "Details",
+    "onHoldTitle": "Waiting for your payment",
+    "onHoldText": "Your wallet doesn't cover this order. Add {amount} to your wallet by {until} and it goes ahead; otherwise it is cancelled.",
+    "addMoney": "Add money to my wallet"
   },
   "Invoices": {
     "title": "My invoices",

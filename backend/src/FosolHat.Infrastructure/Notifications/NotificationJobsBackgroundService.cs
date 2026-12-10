@@ -43,6 +43,7 @@ public class NotificationJobsBackgroundService : BackgroundService
             var jobService = scope.ServiceProvider.GetRequiredService<INotificationJobService>();
             await jobService.QueueDeliveryMessagesAsync(stoppingToken);
             await jobService.QueueComplaintMessagesAsync(stoppingToken);
+            await jobService.QueueOrderOnHoldMessagesAsync(stoppingToken);
             await jobService.SendDueMessagesAsync(stoppingToken);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

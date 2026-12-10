@@ -2953,6 +2953,177 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/orders/{orderId}/release-hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Locks an order that is on hold (a prepaid buyer whose wallet didn't cover it at the cut-off) without waiting for
+         *     payment, e.g. when the buyer will pay the driver. It is then delivered like any locked order.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orderId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrderDto"];
+                        "application/json": components["schemas"]["OrderDto"];
+                        "text/json": components["schemas"]["OrderDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `order.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `order.not_on_hold`: the order isn't on hold (any more); `request.conflict`: the job changed it at the same moment. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/orders/{orderId}/cancel-hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancels an order that is on hold now, without waiting for its hold to end. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    orderId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrderDto"];
+                        "application/json": components["schemas"]["OrderDto"];
+                        "text/json": components["schemas"]["OrderDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `order.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `order.not_on_hold`: the order isn't on hold (any more); `request.conflict`: the job changed it at the same moment. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/orders/demand": {
         parameters: {
             query?: never;
@@ -2961,7 +3132,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * How much of each product buyers ordered in the cycle (draft and locked orders; cancelled ones are left out),
+         * How much of each product buyers ordered in the cycle (draft, on hold and locked orders; cancelled ones are left out),
          *     largest amount first. Before the cut-off the numbers can still change.
          */
         get: {
@@ -10289,7 +10460,7 @@ export interface components {
             organizationName: null | string;
             /** @description Whose prices it uses: Dhaka or HubLocal. */
             market: components["schemas"]["Market"];
-            /** @description Draft, Locked or Cancelled. */
+            /** @description Draft, OnHold, Locked or Cancelled. */
             status: components["schemas"]["OrderStatus"];
             /** @description True when it was filled in automatically from the organization's standing order. */
             fromStandingOrder: boolean;
@@ -10308,6 +10479,11 @@ export interface components {
              * @description When it last changed (UTC).
              */
             updatedAt: string;
+            /**
+             * Format: date-time
+             * @description While on hold: when it is cancelled unless the wallet covers it (UTC); otherwise null.
+             */
+            holdUntil: null | string;
         };
         /** @description What one farmer supplies of one product in one cycle, with what was harvested so far. */
         AllocationDto: {
@@ -11322,7 +11498,7 @@ export interface components {
          * @description Which message it is. The text itself is written when the message is queued.
          * @enum {unknown}
          */
-        NotificationTemplate: "DeliveryOnTheWay" | "DeliveryCompleted" | "FarmerAllocation" | "ComplaintResolved";
+        NotificationTemplate: "DeliveryOnTheWay" | "DeliveryCompleted" | "FarmerAllocation" | "ComplaintResolved" | "OrderOnHold";
         /** @description An online top-up. */
         OnlineTopUpDto: {
             /**
@@ -11412,7 +11588,7 @@ export interface components {
             organizationId: string;
             /** @description Whose prices it uses: Dhaka or HubLocal. */
             market: components["schemas"]["Market"];
-            /** @description Draft (can still change), Locked (final) or Cancelled. */
+            /** @description Draft (can still change), OnHold (waiting for payment), Locked (final) or Cancelled. */
             status: components["schemas"]["OrderStatus"];
             /** @description True when it was filled in automatically from the organization's standing order. */
             fromStandingOrder: boolean;
@@ -11423,7 +11599,7 @@ export interface components {
             cutoffAt: string;
             /**
              * Format: double
-             * @description What the buyer pays (BDT), paid on delivery.
+             * @description What the buyer pays (BDT), taken from the wallet on delivery.
              */
             total: number;
             /** @description The products ordered, by English name. */
@@ -11448,6 +11624,16 @@ export interface components {
              * @description When it was cancelled (UTC), or null.
              */
             cancelledAt: null | string;
+            /**
+             * Format: date-time
+             * @description When it was put on hold (UTC), or null if it never was.
+             */
+            heldAt: null | string;
+            /**
+             * Format: date-time
+             * @description While on hold: when it is cancelled unless the wallet covers it (UTC); otherwise null.
+             */
+            holdUntil: null | string;
             delivery: null | components["schemas"]["OrderDeliveryDto"];
         };
         /** @description One product in an order. */
@@ -11483,7 +11669,7 @@ export interface components {
          * @description Where an order is in its life.
          * @enum {unknown}
          */
-        OrderStatus: "Draft" | "Locked" | "Cancelled";
+        OrderStatus: "Draft" | "Locked" | "Cancelled" | "OnHold";
         /** @description A buyer organization with its members. */
         OrganizationDto: {
             /**

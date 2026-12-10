@@ -41,6 +41,9 @@ export function OrderForm({ organizationName, cycleId, cutoffAt, categories, ini
   const [isSaving, startTransition] = useTransition();
 
   const isLocked = order?.status === "Locked";
+  // On hold: past the cut-off, waiting for money in the wallet. Like a locked order, nothing can change.
+  const isOnHold = order?.status === "OnHold";
+  const isFinal = isLocked || isOnHold;
   const isCancelled = order?.status === "Cancelled";
 
   function quantityOf(productId: string): number {
@@ -112,7 +115,7 @@ export function OrderForm({ organizationName, cycleId, cutoffAt, categories, ini
                   <QuantityControl
                     quantity={quantityOf(product.id)}
                     unit={product.unit}
-                    disabled={isSaving || isLocked}
+                    disabled={isSaving || isFinal}
                     onChange={(quantity) => changeQuantity(product.id, quantity)}
                   />
                 </li>
@@ -133,6 +136,16 @@ export function OrderForm({ organizationName, cycleId, cutoffAt, categories, ini
           <p className="rounded-md bg-secondary-light p-3 text-sm text-text-primary">{t("Order.fromStandingOrder")}</p>
         )}
         {isLocked && <p className="rounded-md bg-primary-light p-3 text-sm text-primary-dark">{t("Order.locked")}</p>}
+        {isOnHold && order.holdUntil && (
+          <p className="rounded-md bg-danger/10 p-3 text-sm text-danger">
+            {t("Order.onHold", {
+              until: format.dateTime(new Date(order.holdUntil), { weekday: "long", hour: "numeric", minute: "2-digit" }),
+            })}{" "}
+            <Link href="/wallet" className="font-semibold underline">
+              {t("Order.addMoney")}
+            </Link>
+          </p>
+        )}
         {isCancelled && <p className="rounded-md bg-surface-secondary p-3 text-sm text-text-secondary">{t("Order.cancelled")}</p>}
         {errorMessage && (
           <p role="alert" className="rounded-md bg-danger/10 p-3 text-sm text-danger">
@@ -166,7 +179,7 @@ export function OrderForm({ organizationName, cycleId, cutoffAt, categories, ini
         </div>
 
         <p className="text-sm text-text-secondary">{t("Order.payOnDelivery")}</p>
-        {!isLocked && <p className="text-sm text-text-secondary">{t("Order.changeUntil", { cutoff: cutoffText })}</p>}
+        {!isFinal && <p className="text-sm text-text-secondary">{t("Order.changeUntil", { cutoff: cutoffText })}</p>}
 
         {order !== null && !isCancelled && order.lines.length > 0 && (
           <button
