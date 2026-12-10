@@ -7,6 +7,7 @@
 - **Buyers** get an SMS automatically when the driver picks up their order ("on the way", with the driver's number), and when it is delivered (with what they pay).
 - **Buyers** also get an SMS when ops credit or reject their complaint ([Support](support.md)).
 - **Prepaid buyers** get an SMS when their order is put on hold at the cut-off: how much to add to the wallet, and by when ([Ordering](ordering.md)).
+- **Buyers on credit** get an SMS when their weekly invoice is issued (amount and last day to pay), and once when it is overdue ([Money](money.md)).
 - **Farmers** get an SMS with what to bring to the hub this week. Ops send it from the Allocations page ("SMS farmers").
 
 Messages are not sent straight away. They go into an **outbox** table, and a background job sends them every minute. This way a slow or broken SMS gateway never blocks a delivery or an admin page, and a failed send is **retried** later.
@@ -45,7 +46,7 @@ Login codes (OTP) don't go through the outbox. They are sent immediately by Iden
 
 | Field | Meaning |
 |---|---|
-| `Template` | `DeliveryOnTheWay`, `DeliveryCompleted`, `FarmerAllocation`, `ComplaintResolved`, `OrderOnHold` |
+| `Template` | `DeliveryOnTheWay`, `DeliveryCompleted`, `FarmerAllocation`, `ComplaintResolved`, `OrderOnHold`, `InvoiceIssued`, `InvoiceOverdue` |
 | `RecipientPhone` | The number it goes to, e.g. "+8801712345678" |
 | `Text` | The message, at most 500 characters |
 | `DedupeKey` | Unique per message, so the same message is never queued twice (see below) |
@@ -72,6 +73,8 @@ All texts are in **Bangla**: farmers and most buyers read Bangla, and one short 
 | `ComplaintResolved` (credited) | ফসল হাট: টমেটো নিয়ে আপনার অভিযোগে ৳60 ওয়ালেটে ফেরত দেওয়া হয়েছে। |
 | `ComplaintResolved` (rejected) | ফসল হাট: টমেটো নিয়ে আপনার অভিযোগটি গ্রহণ করা যায়নি। কারণ ওয়েবসাইটে দেখুন। |
 | `OrderOnHold` | ফসল হাট: আপনার অর্ডার অপেক্ষায় আছে। 11/12 10:00-এর মধ্যে ওয়ালেটে ৳300 যোগ করুন, নইলে বাতিল হবে। (date and time in Bangladesh time) |
+| `InvoiceIssued` | ফসল হাট: আপনার সাপ্তাহিক ইনভয়েস ৳2350। 17/12-এর মধ্যে পরিশোধ করুন। |
+| `InvoiceOverdue` | ফসল হাট: ৳2350-এর ইনভয়েসের সময় পার হয়েছে। অর্ডারে কিছু যোগ করার আগে পরিশোধ করুন। |
 
 ### The job (`NotificationJobService`, run by `NotificationJobsBackgroundService` every minute)
 
@@ -86,9 +89,12 @@ All texts are in **Bangla**: farmers and most buyers read Bangla, and one short 
    - Key: `complaint-resolved:{complaintId}`.
 3. **Queue order-on-hold messages.**
    - Reads orders put on hold in the last 12 hours and still on hold through `IOrderLookup.ListHeldSinceAsync`, which Ordering implements.
-   - The amount is what is missing **now** (order total − wallet balance, read through `IBuyerCreditLookup` from Money). If it is already paid, no message is sent.
+   - The amount is what is missing **now** (`AmountMissing`: the order + the buyer's undelivered orders − the wallet balance, worked out by Ordering). If it is already paid, no message is sent.
    - Sends it to the organization's contact phone. Key: `order-on-hold:{orderId}`.
-4. **Send due messages.**
+4. **Queue invoice messages.**
+   - Reads invoices issued in the last 12 hours that are still open with money due, and open invoices that became overdue in the last 7 days, through `IInvoiceLookup` (Money).
+   - `InvoiceIssued` (key `invoice-issued:{invoiceId}`) and `InvoiceOverdue` (key `invoice-overdue:{invoiceId}`), to the organization's contact phone.
+5. **Send due messages.**
    - Sends up to 50 `Pending` messages whose `NextAttemptAt` has passed, through `ISmsSender`.
    - It saves after **every** message, so if the app stops halfway, messages already sent are not sent twice.
 
@@ -145,7 +151,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Common/IDeliveryLookup.cs`, `FosolHat.Infrastructure/Fulfillment/DeliveryLookup.cs` | How Notifications reads picked-up deliveries (implemented by Fulfillment) |
 | `FosolHat.Application/Common/IAllocationLookup.cs`, `FosolHat.Infrastructure/Supply/AllocationLookup.cs` | How Notifications reads farmers' allocations (implemented by Supply) |
 | `FosolHat.Application/Common/IComplaintLookup.cs` | How Notifications reads resolved complaints (implemented by Support) |
-| `FosolHat.Application/Common/IOrderLookup.cs`, `IBuyerCreditLookup.cs` | How Notifications reads held orders (Ordering) and the wallet balance (Money) |
+| `FosolHat.Application/Common/IOrderLookup.cs`, `IInvoiceLookup.cs` | How Notifications reads held orders (Ordering) and invoices (Money) |
 | `FosolHat.Infrastructure/Notifications/NotificationsDbContext.cs` | EF Core context for schema `notifications`; also the unit of work |
 | `FosolHat.Infrastructure/Notifications/NotificationRepository.cs`, `NotificationConfiguration.cs` | Queries and the table |
 | `FosolHat.Infrastructure/Notifications/LogSmsSender.cs` | Writes messages to the log when `Sms:Provider` is `Log` |

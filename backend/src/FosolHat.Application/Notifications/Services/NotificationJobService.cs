@@ -1,5 +1,6 @@
 using FosolHat.Application.Common;
 using FosolHat.Application.Notifications.Interfaces;
+using FosolHat.Domain.Common;
 using FosolHat.Domain.Notifications;
 using Microsoft.Extensions.Logging;
 
@@ -21,7 +22,7 @@ public class NotificationJobService : INotificationJobService
     private readonly IComplaintLookup _complaintLookup;
     private readonly IOrganizationLookup _organizationLookup;
     private readonly IOrderLookup _orderLookup;
-    private readonly IBuyerCreditLookup _buyerCreditLookup;
+    private readonly IInvoiceLookup _invoiceLookup;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<NotificationJobService> _logger;
 
@@ -34,7 +35,7 @@ public class NotificationJobService : INotificationJobService
         IComplaintLookup complaintLookup,
         IOrganizationLookup organizationLookup,
         IOrderLookup orderLookup,
-        IBuyerCreditLookup buyerCreditLookup,
+        IInvoiceLookup invoiceLookup,
         TimeProvider timeProvider,
         ILogger<NotificationJobService> logger)
     {
@@ -46,7 +47,7 @@ public class NotificationJobService : INotificationJobService
         _complaintLookup = complaintLookup;
         _organizationLookup = organizationLookup;
         _orderLookup = orderLookup;
-        _buyerCreditLookup = buyerCreditLookup;
+        _invoiceLookup = invoiceLookup;
         _timeProvider = timeProvider;
         _logger = logger;
     }
@@ -169,16 +170,14 @@ public class NotificationJobService : INotificationJobService
                 continue;
             }
 
-            // What is missing right now: a buyer who already paid part of it is asked only for the rest.
-            var credit = await _buyerCreditLookup.GetAsync(order.OrganizationId, cancellationToken);
-            var amountToAdd = order.Total - credit.Balance;
-            if (amountToAdd <= 0)
+            // AmountMissing is what is missing right now: a buyer who already paid part of it is asked only for the rest.
+            if (order.AmountMissing <= 0)
             {
                 // Paid in the meantime: the order job releases it within a minute, no message needed.
                 continue;
             }
 
-            var text = SmsTexts.OrderOnHold(amountToAdd, order.HoldUntil);
+            var text = SmsTexts.OrderOnHold(order.AmountMissing, order.HoldUntil);
             Queue(NotificationTemplate.OrderOnHold, organization.ContactPhone, text, OrderOnHoldKey(order.OrderId), now);
             queued++;
         }
@@ -187,6 +186,62 @@ public class NotificationJobService : INotificationJobService
         {
             await _unitOfWork.SaveChangesAsync(cancellationToken);
             _logger.LogInformation("Queued {Count} order-on-hold messages", queued);
+        }
+
+        return queued;
+    }
+
+    public async Task<int> QueueInvoiceMessagesAsync(CancellationToken cancellationToken)
+    {
+        var now = _timeProvider.GetUtcNow();
+        var today = BangladeshTime.LocalDate(now);
+        var issued = await _invoiceLookup.ListIssuedSinceAsync(now - LookBack, cancellationToken);
+        // A week is enough: an invoice overdue for longer has had its message (or ops are already calling).
+        var overdue = await _invoiceLookup.ListOverdueAsync(today, today.AddDays(-7), cancellationToken);
+        if (issued.Count == 0 && overdue.Count == 0)
+        {
+            return 0;
+        }
+
+        var keys = new List<string>();
+        keys.AddRange(issued.Select(i => InvoiceIssuedKey(i.InvoiceId)));
+        keys.AddRange(overdue.Select(i => InvoiceOverdueKey(i.InvoiceId)));
+        var existingKeys = await _notificationRepository.ListExistingKeysAsync(keys, cancellationToken);
+
+        var organizationIds = issued.Concat(overdue).Select(i => i.OrganizationId).Distinct().ToList();
+        var organizations = await _organizationLookup.ListByIdsAsync(organizationIds, cancellationToken);
+
+        var queued = 0;
+        foreach (var invoice in issued)
+        {
+            var organization = organizations.Find(o => o.Id == invoice.OrganizationId);
+            if (existingKeys.Contains(InvoiceIssuedKey(invoice.InvoiceId)) || organization == null)
+            {
+                continue;
+            }
+
+            var text = SmsTexts.InvoiceIssued(invoice.AmountDue, invoice.DueDate);
+            Queue(NotificationTemplate.InvoiceIssued, organization.ContactPhone, text, InvoiceIssuedKey(invoice.InvoiceId), now);
+            queued++;
+        }
+
+        foreach (var invoice in overdue)
+        {
+            var organization = organizations.Find(o => o.Id == invoice.OrganizationId);
+            if (existingKeys.Contains(InvoiceOverdueKey(invoice.InvoiceId)) || organization == null)
+            {
+                continue;
+            }
+
+            var text = SmsTexts.InvoiceOverdue(invoice.AmountDue);
+            Queue(NotificationTemplate.InvoiceOverdue, organization.ContactPhone, text, InvoiceOverdueKey(invoice.InvoiceId), now);
+            queued++;
+        }
+
+        if (queued > 0)
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            _logger.LogInformation("Queued {Count} invoice messages", queued);
         }
 
         return queued;
@@ -228,6 +283,16 @@ public class NotificationJobService : INotificationJobService
     private static string OnTheWayKey(Guid deliveryId)
     {
         return $"delivery-on-the-way:{deliveryId}";
+    }
+
+    private static string InvoiceIssuedKey(Guid invoiceId)
+    {
+        return $"invoice-issued:{invoiceId}";
+    }
+
+    private static string InvoiceOverdueKey(Guid invoiceId)
+    {
+        return $"invoice-overdue:{invoiceId}";
     }
 
     private static string OrderOnHoldKey(Guid orderId)

@@ -15,6 +15,7 @@
 2. **Credit terms and weekly invoices.** A buyer is **prepaid** (the default) or ops put them **on credit** with a credit limit and payment days.
    - Every Monday a background job sends each credit buyer an **invoice for the week before**: the opening balance, every wallet movement of that week, and the amount due.
    - An invoice is **paid** as soon as enough money comes into the wallet after the week ended.
+   - The buyer gets an **SMS** when an invoice with money due is issued, and once when it becomes overdue ([Notifications](notifications.md)). Each invoice can be **printed or saved as PDF** from the website.
    - While an invoice is **overdue**, or when an order would take them over their **credit limit**, a credit buyer can't add to their order ([Ordering](ordering.md)).
 3. **Farmer payouts.** For each cycle, ops build a **payout batch** from the harvests the hub agents weighed. They download a **bKash bulk-payment CSV**, send the money, then **mark the batch paid**.
 
@@ -210,6 +211,7 @@ Rules:
 | POST | `/wallet/top-ups` | Body `{ provider, amount, language: "en" \| "bn" }`. Creates a pending top-up. Returns `{ topUpId, redirectUrl }` |
 | POST | `/wallet/top-ups/{topUpId}/confirm` | Body `{ returnedStatus? }`. Asks the provider and returns the top-up (`status`, `transactionId`). Safe to repeat |
 | GET | `/invoices` | The caller's organization invoices, newest first (at most 52), with their lines |
+| GET | `/invoices/{invoiceId}` | One of them with its lines and the buyer's name, address and phone (`InvoiceDocumentDto`), for the printable invoice. Another buyer's invoice: 404 `invoice.not_found` |
 
 `/wallet` also returns `terms`: `{ terms, creditLimit, paymentDays, availableCredit, hasOverdueInvoice }`.
 
@@ -303,6 +305,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Common/IFarmerEarningsLookup.cs`, `FosolHat.Infrastructure/Supply/FarmerEarningsLookup.cs` | How Money reads farmer earnings (implemented by Supply) |
 | `FosolHat.Application/Common/IComplaintLookup.cs`, `FosolHat.Infrastructure/Support/ComplaintLookup.cs` | How Money reads credited complaints (implemented by Support) |
 | `FosolHat.Application/Common/IBuyerCreditLookup.cs`, `FosolHat.Infrastructure/Money/BuyerCreditLookup.cs` | How Ordering reads a buyer's credit (implemented here) |
+| `FosolHat.Application/Common/IInvoiceLookup.cs`, `FosolHat.Infrastructure/Money/InvoiceLookup.cs` | How Notifications reads issued and overdue invoices (implemented here) |
 | `FosolHat.Application/Common/IOrganizationLookup.cs`, `ICycleLookup.cs` | Buyer names and cycle names |
 | `FosolHat.Infrastructure/Money/MoneyDbContext.cs` | EF Core context for schema `money`; also the unit of work |
 | `FosolHat.Infrastructure/Money/LedgerRepository.cs`, `PayoutBatchRepository.cs`, `*Configuration.cs` | Queries and tables |
@@ -316,7 +319,7 @@ Registration: services in `FosolHat.Application/DependencyInjection.cs`. The DbC
 
 Tests:
 - `backend/tests/FosolHat.Domain.Tests/Money/`: `JournalTests`, `PayoutBatchTests`, `OnlineTopUpTests`, `InvoiceTests`.
-- `backend/tests/FosolHat.Application.Tests/Money/`: `WalletServiceTests`, `AdminWalletServiceTests`, `PayoutServiceTests`, `MoneyJobServiceTests`, `OnlineTopUpServiceTests`, `OnlineTopUpJobServiceTests`, `InvoiceJobServiceTests`.
+- `backend/tests/FosolHat.Application.Tests/Money/`: `WalletServiceTests`, `AdminWalletServiceTests`, `PayoutServiceTests`, `MoneyJobServiceTests`, `OnlineTopUpServiceTests`, `OnlineTopUpJobServiceTests`, `InvoiceJobServiceTests`, `InvoiceServiceTests`.
 - `backend/tests/FosolHat.Infrastructure.Tests/Money/`: `BkashGatewayTests` and `NagadGatewayTests` (fake provider answers; the Nagad test plays Nagad with its own RSA keys).
 
 Frontend:
@@ -330,13 +333,14 @@ Frontend:
   - `/wallet`: balance, or "You owe", plus the history, and "Add money" (amount and a bKash/Nagad button) when a provider is switched on.
   - `/wallet/top-up?id=…&status=…`: where bKash and Nagad send the buyer back. It confirms with the API and shows paid, cancelled, failed, or "we're checking".
   - `/wallet` for a credit buyer also shows the terms, the available credit, an overdue warning and a link to `/invoices`.
-  - `/invoices`: each invoice with its status (To pay, Overdue, Paid), totals, what to pay by when, and its lines.
+  - `/invoices`: each invoice with its status (To pay, Overdue, Paid), totals, what to pay by when, its lines, and "Print or save as PDF".
+  - `/invoices/print?id=…`: the invoice laid out like a paper invoice (Fosol Hat, bill to, week, lines, totals, amount due). "Print / Save as PDF" opens the browser's print dialog; the site header and footer are hidden when printing.
   - The account page shows the balance with a link to `/wallet`.
 
 ## What's next
 
 - **Online top-ups, part 2:** test bKash and Nagad against their sandboxes, add SSLCommerz (cards) or Rocket behind `IPaymentGateway`, handle refunds through the providers' refund APIs, and run a nightly reconciliation against their settlement reports.
-- **Credit, part 2:** count locked but not yet delivered orders against the credit limit; send the invoice by SMS; a printable PDF invoice.
+- **Credit, part 3:** a payment reminder a day before the due date, a printable invoice for ops in the admin app, and an aged-debt report (who owes what, by how long).
 - **Reports:** sales and farmer purchases per cycle, built from the ledger accounts.
 
 More detail: [docs/architecture.md](../architecture.md), sections 5 and 6.

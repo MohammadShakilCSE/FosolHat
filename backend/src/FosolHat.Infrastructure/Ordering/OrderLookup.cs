@@ -1,4 +1,5 @@
 using FosolHat.Application.Common;
+using FosolHat.Application.Ordering.Services;
 using FosolHat.Domain.Ordering;
 using Microsoft.EntityFrameworkCore;
 
@@ -8,10 +9,14 @@ namespace FosolHat.Infrastructure.Ordering;
 public class OrderLookup : IOrderLookup
 {
     private readonly OrderingDbContext _db;
+    private readonly IBuyerCreditLookup _buyerCreditLookup;
+    private readonly UndeliveredOrders _undeliveredOrders;
 
-    public OrderLookup(OrderingDbContext db)
+    public OrderLookup(OrderingDbContext db, IBuyerCreditLookup buyerCreditLookup, UndeliveredOrders undeliveredOrders)
     {
         _db = db;
+        _buyerCreditLookup = buyerCreditLookup;
+        _undeliveredOrders = undeliveredOrders;
     }
 
     public async Task<List<LockedOrderInfo>> ListLockedAsync(Guid cycleId, CancellationToken cancellationToken)
@@ -48,7 +53,11 @@ public class OrderLookup : IOrderLookup
         var result = new List<HeldOrderInfo>();
         foreach (var order in orders)
         {
-            result.Add(new HeldOrderInfo(order.Id, order.OrganizationId, order.Total, order.HoldUntil ?? order.UpdatedAt));
+            // The same sum the order job checks before it releases the order.
+            var credit = await _buyerCreditLookup.GetAsync(order.OrganizationId, cancellationToken);
+            var missing = await _undeliveredOrders.GetAmountMissingAsync(
+                order.OrganizationId, order.Id, order.Total, credit.Balance, cancellationToken);
+            result.Add(new HeldOrderInfo(order.Id, order.OrganizationId, missing, order.HoldUntil ?? order.UpdatedAt));
         }
 
         return result;

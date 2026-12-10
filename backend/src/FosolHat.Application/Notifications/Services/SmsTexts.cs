@@ -46,6 +46,19 @@ public static class SmsTexts
         return $"ফসল হাট: আপনার অর্ডার অপেক্ষায় আছে। {until}-এর মধ্যে ওয়ালেটে ৳{Amount(amountToAdd)} যোগ করুন, নইলে বাতিল হবে।";
     }
 
+    /// <summary>"ফসল হাট: আপনার সাপ্তাহিক ইনভয়েস ৳2350। 17/12-এর মধ্যে পরিশোধ করুন।"</summary>
+    public static string InvoiceIssued(decimal amountDue, DateOnly dueDate)
+    {
+        var due = dueDate.ToString("dd/MM", CultureInfo.InvariantCulture);
+        return $"ফসল হাট: আপনার সাপ্তাহিক ইনভয়েস ৳{Amount(amountDue)}। {due}-এর মধ্যে পরিশোধ করুন।";
+    }
+
+    /// <summary>"ফসল হাট: ৳2350-এর ইনভয়েসের সময় পার হয়েছে। অর্ডারে কিছু যোগ করার আগে পরিশোধ করুন।"</summary>
+    public static string InvoiceOverdue(decimal amountDue)
+    {
+        return $"ফসল হাট: ৳{Amount(amountDue)}-এর ইনভয়েসের সময় পার হয়েছে। অর্ডারে কিছু যোগ করার আগে পরিশোধ করুন।";
+    }
+
     /// <summary>"ফসল হাট: এই সপ্তাহে Dhamrai hub-এ আনুন: আলু 50 কেজি, ডিম 10 ডজন।"</summary>
     public static string FarmerAllocation(FarmerAllocationInfo farmer)
     {

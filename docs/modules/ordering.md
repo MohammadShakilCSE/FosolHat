@@ -40,7 +40,8 @@ Rules:
 - **Credit check** (`OrderService.SetLineAsync`, only when the order's total goes **up**, and only for buyers on credit). Money's terms are read through `IBuyerCreditLookup`:
   - An **overdue invoice** stops it (`order.invoice_overdue`).
   - What they owe now + the new order total may not be more than the **credit limit** (`order.over_credit_limit`; the message says how much they can still order for).
-  - Taking things out or lowering a quantity is always allowed. Orders that are locked but not delivered yet are not counted, because they aren't charged until delivery.
+  - What they owe counts their **undelivered orders** too: locked orders from the last 14 days whose delivery isn't finished (`UndeliveredOrders`). They aren't charged until delivery, but the money is already promised. Older locked orders without a delivery are left out, so an order ops never delivered doesn't block the buyer forever.
+  - Taking things out or lowering a quantity is always allowed.
 - `Lock(now)` is called by the lock job, only for a `Draft` past its cut-off. An order **with lines** becomes `Locked`. An **empty** one becomes `Cancelled`, because there is nothing to deliver.
 
 ### OrderLine (`Domain/Ordering/OrderLine.cs`)
@@ -94,13 +95,13 @@ Saving or resuming a standing order mid-week fills in the current week within a 
 
 Money charges the wallet only when the order is delivered, so a prepaid buyer could order with an empty wallet. At the cut-off:
 
-- **Prepaid buyer, wallet balance below the order total** → `Hold(now, holdUntil)`: status `OnHold`, `HoldUntil` = now + `ordering.prepaid_hold_hours` (default 12). Nothing can change any more (the cut-off has passed). The buyer gets an SMS with the amount missing and the deadline ([Notifications](notifications.md)).
+- **Prepaid buyer whose balance doesn't pay for this order plus their undelivered orders** (same `UndeliveredOrders` sum as the credit check) → `Hold(now, holdUntil)`: status `OnHold`, `HoldUntil` = now + `ordering.prepaid_hold_hours` (default 12). Nothing can change any more (the cut-off has passed). The buyer gets an SMS with the amount missing and the deadline ([Notifications](notifications.md)).
 - **Prepaid buyer with enough money, or a buyer on credit** (checked while ordering instead) → locked as before.
 - The balance and terms come from Money through `IBuyerCreditLookup`.
 
 Then, every minute, `ReleaseHeldOrdersAsync` looks at each held order:
 
-- the wallet now covers it (or ops moved the buyer to credit) → `Release(now)`: `Locked`, delivered as usual;
+- the wallet now covers it and their undelivered orders (or ops moved the buyer to credit) → `Release(now)`: `Locked`, delivered as usual;
 - the hold time has run out → `CancelHold(now)`: `Cancelled`, nothing is delivered;
 - otherwise it keeps waiting.
 
@@ -108,7 +109,7 @@ Ops can also **release** a held order (e.g. the buyer will pay the driver) or **
 
 The whole hold can be switched off with `ordering.prepaid_hold_enabled` ([Settings](settings.md)); then every order is locked at the cut-off, paid or not. Keep the hold shorter than the time between the cut-off and packing: a held order is not in Fulfillment's list of locked orders, so deliveries generated before it is released don't include it (generate again after releasing).
 
-Limitation: the check compares the balance with this order only. A buyer with two locked, not yet delivered orders (two cycles) could pass both checks with money for one.
+What is missing is `UndeliveredOrders.GetAmountMissingAsync`: this order + undelivered orders − balance. The buyer's order page (`amountToPay` on `GET /orders/{orderId}`) and the SMS use the same sum, so adding exactly that amount releases the order.
 
 **Two writers:** a buyer's save that started just before the cut-off and the lock job can touch the same order. The `orders` row has a version (PostgreSQL's `xmin`), and only the first save wins:
 
@@ -209,6 +210,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Ordering/Services/IOrderService.cs`, `OrderService.cs` | Buyer use cases: own orders, set line, cancel; the cycle, price and ownership checks |
 | `FosolHat.Application/Ordering/Services/IAdminOrderService.cs`, `AdminOrderService.cs` | Ops: order list, one order, demand per product, release or cancel a hold |
 | `FosolHat.Application/Ordering/Services/IOrderJobService.cs`, `OrderJobService.cs` | The standing-order job, the lock job (with the prepaid hold) and the release job |
+| `FosolHat.Application/Ordering/Services/UndeliveredOrders.cs` | The total of a buyer's locked, not yet delivered orders, and what a held order still misses (credit check and prepaid hold) |
 | `FosolHat.Application/Ordering/OrderingRuntimeSettings.cs` | `ordering.prepaid_hold_enabled`, `ordering.prepaid_hold_hours` |
 | `FosolHat.Application/Common/ICycleLookup.cs`, `ICatalogLookup.cs`, `IOrganizationLookup.cs`, `IDeliveryLookup.cs`, `IUserLookup.cs`, `IBuyerCreditLookup.cs` | How Ordering reads cycles, prices, organizations, delivery progress, the driver's phone and the buyer's credit (implemented by Cycles, Catalog, Identity, Fulfillment and Money) |
 | `FosolHat.Application/Common/IOrderLookup.cs`, `FosolHat.Infrastructure/Ordering/OrderLookup.cs` | How other areas read orders: Fulfillment lists a cycle's locked orders with their lines; Notifications lists orders put on hold |
@@ -220,7 +222,7 @@ All paths are under `backend/src/`.
 
 Registration: services in `FosolHat.Application/DependencyInjection.cs`; DbContext, unit of work, repository, lookups and the background job in `FosolHat.Infrastructure/DependencyInjection.cs`.
 
-Tests: `backend/tests/FosolHat.Domain.Tests/Ordering/` (`OrderTests`, `StandingOrderTests`) and `backend/tests/FosolHat.Application.Tests/Ordering/` (`OrderServiceTests`, `StandingOrderServiceTests`, `AdminOrderServiceTests`, `OrderJobServiceTests`).
+Tests: `backend/tests/FosolHat.Domain.Tests/Ordering/` (`OrderTests`, `StandingOrderTests`) and `backend/tests/FosolHat.Application.Tests/Ordering/` (`OrderServiceTests`, `StandingOrderServiceTests`, `AdminOrderServiceTests`, `OrderJobServiceTests`, `UndeliveredOrdersTests`).
 
 Frontends:
 - buyer website: `apps/web/src/app/[locale]/order/` ("Repeat every week" in the summary), `apps/web/src/app/[locale]/standing-order/`, and the "My orders" list on `/account`; an order on hold shows "Waiting for payment" with the amount missing, the deadline and a link to the wallet (`/orders?id=…`);
@@ -230,6 +232,6 @@ Frontends:
 
 - **Farm box subscriptions** for households: like a standing order, but the box's contents are chosen by ops each week.
 - **Editing a standing order line by line** (today it is replaced from an order) and an **admin list of standing orders**, if ops need them.
-- **Prepaid hold, part 2:** count every locked, not yet delivered order against the balance; remind the buyer an hour before the hold ends.
+- **Prepaid hold, part 2:** remind the buyer an hour before the hold ends.
 
 More detail: [docs/architecture.md](../architecture.md), sections 4.3, 4.4 and 5.

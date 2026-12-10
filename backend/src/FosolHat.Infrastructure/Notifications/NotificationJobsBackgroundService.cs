@@ -44,6 +44,7 @@ public class NotificationJobsBackgroundService : BackgroundService
             await jobService.QueueDeliveryMessagesAsync(stoppingToken);
             await jobService.QueueComplaintMessagesAsync(stoppingToken);
             await jobService.QueueOrderOnHoldMessagesAsync(stoppingToken);
+            await jobService.QueueInvoiceMessagesAsync(stoppingToken);
             await jobService.SendDueMessagesAsync(stoppingToken);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

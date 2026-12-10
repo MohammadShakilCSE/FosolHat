@@ -7899,6 +7899,107 @@
         }
       }
     },
+    "/invoices/{invoiceId}": {
+      "get": {
+        "tags": [
+          "Invoices"
+        ],
+        "summary": "One invoice with its lines and the buyer's name and address, for the printable invoice page.",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceDocumentDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceDocumentDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceDocumentDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`invoice.not_found` (also another buyer's invoice), or `wallet.no_organization`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/wallet": {
       "get": {
         "tags": [
@@ -16997,6 +17098,39 @@
         "type": "string",
         "format": "binary"
       },
+      "InvoiceDocumentDto": {
+        "required": [
+          "invoice",
+          "organizationName",
+          "deliveryAddress",
+          "area",
+          "contactPhone"
+        ],
+        "type": "object",
+        "properties": {
+          "invoice": {
+            "description": "The invoice with its lines.",
+            "$ref": "#/components/schemas/InvoiceDto"
+          },
+          "organizationName": {
+            "type": "string",
+            "description": "The buyer's business or household name."
+          },
+          "deliveryAddress": {
+            "type": "string",
+            "description": "The buyer's address."
+          },
+          "area": {
+            "type": "string",
+            "description": "The buyer's area, e.g. \"Gulshan\"."
+          },
+          "contactPhone": {
+            "type": "string",
+            "description": "The buyer's contact phone."
+          }
+        },
+        "description": "One invoice ready to print: the invoice with its lines, and who it is addressed to."
+      },
       "InvoiceDto": {
         "required": [
           "id",
@@ -17308,7 +17442,9 @@
           "DeliveryCompleted",
           "FarmerAllocation",
           "ComplaintResolved",
-          "OrderOnHold"
+          "OrderOnHold",
+          "InvoiceIssued",
+          "InvoiceOverdue"
         ],
         "description": "Which message it is. The text itself is written when the message is queued."
       },
@@ -17470,6 +17606,7 @@
           "cancelledAt",
           "heldAt",
           "holdUntil",
+          "amountToPay",
           "delivery"
         ],
         "type": "object",
@@ -17559,6 +17696,14 @@
             ],
             "description": "While on hold: when it is cancelled unless the wallet covers it (UTC); otherwise null.",
             "format": "date-time"
+          },
+          "amountToPay": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "On the buyer's pages, while on hold: what to add to the wallet so it goes ahead (BDT); otherwise null.",
+            "format": "double"
           },
           "delivery": {
             "oneOf": [

@@ -16,9 +16,9 @@ public interface IOrderLookup
 /// <summary>An order waiting for a prepaid buyer's payment.</summary>
 /// <param name="OrderId">Order id.</param>
 /// <param name="OrganizationId">The buyer organization.</param>
-/// <param name="Total">The order total (BDT).</param>
+/// <param name="AmountMissing">What the buyer still has to add to the wallet right now (BDT); 0 if already paid.</param>
 /// <param name="HoldUntil">When it is cancelled unless the wallet covers it (UTC).</param>
-public record HeldOrderInfo(Guid OrderId, Guid OrganizationId, decimal Total, DateTimeOffset HoldUntil);
+public record HeldOrderInfo(Guid OrderId, Guid OrganizationId, decimal AmountMissing, DateTimeOffset HoldUntil);
 
 /// <summary>A locked order, as other business areas see it.</summary>
 /// <param name="Id">Order id.</param>

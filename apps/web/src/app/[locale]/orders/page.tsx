@@ -72,13 +72,6 @@ async function OrderDetails({
 
   const canComplain = delivery?.deliveredAt != null && isWithinComplaintWindow(delivery.deliveredAt);
 
-  // On hold: say how much is still missing from the wallet (the wallet is read only for held orders).
-  let amountToAdd = 0;
-  if (order.status === "OnHold") {
-    const { data: wallet } = await apiClient.GET("/wallet", { headers: bearer(accessToken) });
-    amountToAdd = Math.max(0, order.total - (wallet?.balance ?? 0));
-  }
-
   return (
     <div className="space-y-6">
       <div>
@@ -96,7 +89,7 @@ async function OrderDetails({
           <h2 className="text-lg font-bold text-danger">{t("OrderDetails.onHoldTitle")}</h2>
           <p className="mt-2">
             {t("OrderDetails.onHoldText", {
-              amount: taka(amountToAdd),
+              amount: taka(order.amountToPay ?? 0),
               until: format.dateTime(new Date(order.holdUntil), dateTime),
             })}
           </p>
