@@ -78,7 +78,8 @@ field/                    the hub agents' and drivers' pages at /field, made for
 ├── FieldLayout.tsx       who is working, Log out; agents get Harvest / Packing / Farmers tabs
 ├── FieldHomePage.tsx     /field: the harvest page for agents, the deliveries page for drivers
 ├── FieldHarvestPage.tsx  this week's allocations per farmer; LogHarvestModal weighs or corrects,
-│                         HarvestPhotoButton takes a photo of a weighing
+│                         HarvestPhotoButton takes a photo of a weighing; without a connection, weighings wait
+│                         on the phone (weighingQueue.ts, PendingWeighings, useOnline)
 ├── FieldPackingPage.tsx  one card per buyer: scan crate codes, "Packing done", reopen
 ├── FieldFarmersPage.tsx  search, register and edit the hub's farmers (FieldFarmerFormModal)
 └── FieldDeliveriesPage.tsx  the driver's route: pick up, deliver (CompleteDeliveryModal: accepted quantities,
