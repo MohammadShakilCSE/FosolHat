@@ -1,13 +1,13 @@
 # Identity module
 
-**Status:** login, tokens, roles, admin user management and buyer organizations (businesses and households with staff) are done. Payment terms (prepaid or credit) are kept by [Money](money.md).
+**Status:** login (phone number + password, plus an SMS code while OTP is on), tokens, roles, admin user management and buyer organizations (businesses and households with staff) are done. Payment terms (prepaid or credit) are kept by [Money](money.md).
 
 ## What it does
 
 Identity answers two questions for the whole API: **who is calling** and **what may they do**.
 
-- **Login without passwords.** A user types their mobile number, receives a 6-digit code by SMS, and sends it back. The first login of a number creates the account automatically.
-- **Tokens.** After login the app gets a short-lived **access token** (JWT, 15 minutes) for API calls and a long-lived **refresh token** (30 days) to get new access tokens without another SMS.
+- **Login with phone number and password**, plus a 6-digit SMS code while OTP is switched on (always in production; see below). A new account, a first password for an older account, and a forgotten password all go the same way: prove the number with an SMS code, then choose a password. Too many wrong passwords lock the account for a while.
+- **Tokens.** After login the app gets a short-lived **access token** (JWT, 15 minutes) for API calls and a long-lived **refresh token** (30 days) to get new access tokens without logging in again.
 - **Roles.** Every user has one role: `Buyer`, `HubAgent`, `Driver`, `Ops` or `Admin`. Controllers check it with `[Authorize(Roles = Roles.X)]`.
   A role doesn't say *which* records someone may touch; the services check that. **Hub agents** work at one hub and only see and change their hub's farmers, allocations, weighings and deliveries ([Supply](supply.md), [Fulfillment](fulfillment.md): `*.not_in_your_hub`, `field.no_hub`). **Drivers** only handle the deliveries assigned to them (`delivery.not_yours`). **Buyers** only see their organization's orders, wallet and invoices.
 - **Admin user management.** Admins list users, change roles, and block or unblock accounts.
@@ -19,10 +19,15 @@ Identity answers two questions for the whole API: **who is calling** and **what 
 
 ```
 App                                   API
- │ POST /auth/otp/request {phone}  →   creates a code, stores its hash, sends SMS
+ │ POST /auth/login/start {phone, password} →  checks the password, then creates a code and sends it by SMS
  │ ← 202 {otpRequired: true, expiresInSeconds: 300, resendAfterSeconds: 60}
- │ POST /auth/otp/verify {phone, code} →  checks the code; creates the user on first login
+ │ POST /auth/login {phone, password, code} →  checks the password again and the code
  │ ← 200 {accessToken, refreshToken, user}
+ │
+ │ New account, no password yet, or forgot it:
+ │ POST /auth/otp/request {phone}    →  sends a code
+ │ POST /auth/password/set {phone, code, newPassword} →  checks the code, creates the user if new,
+ │ ← 200 {accessToken, ...}              sets the password, logs out the user's other devices
  │
  │ GET /anything  Authorization: Bearer <accessToken>
  │ ... 15 minutes later the access token expires (401) ...
@@ -41,15 +46,16 @@ App                                   API
 ### Switching OTP off (Development only)
 
 An admin can set the runtime setting `identity.otp.enabled` to `false` (`PUT /admin/settings/identity.otp.enabled`, see [Settings](settings.md)). Then:
-- `/auth/otp/request` sends nothing and answers `{ "otpRequired": false, ... }`. The app skips the code screen.
-- `/auth/otp/verify` accepts a request **without** `code`. Anyone who types a phone number is logged in as that user.
-- Every such login is logged as a warning: `User <id> logged in WITHOUT an SMS code`.
+- `/auth/login/start` and `/auth/otp/request` send nothing and answer `{ "otpRequired": false, ... }`. The app skips the code screen.
+- `/auth/login` needs only the phone number and **password** (the password is always required).
+- `/auth/password/set` accepts a request **without** `code`: anyone can set a new password for any number, and so log in as that user.
+- Every such login or password change is logged as a warning: `User <id> logged in WITHOUT an SMS code`.
 
 **Safety lock:** this only works on servers where `Identity:AllowLoginWithoutOtp` is `true` in appsettings (Development). Everywhere else the code is always required, whatever the setting says, so one wrong click in the admin app cannot open every account in production.
 
 ### Admin in Development
 
-The number `01700000000` becomes **Admin** on its first login (setting `Identity:AdminPhoneNumbers` in `appsettings.Development.json`), so you can try the admin endpoints locally. In Scalar, paste the `accessToken` into the **Authentication → Bearer** box.
+The number `01700000000` becomes **Admin** when its account is created (its first password) (setting `Identity:AdminPhoneNumbers` in `appsettings.Development.json`), so you can try the admin endpoints locally. In Scalar, paste the `accessToken` into the **Authentication → Bearer** box.
 
 ## Entities and rules
 
@@ -62,11 +68,19 @@ The number `01700000000` becomes **Admin** on its first login (setting `Identity
 | `Role` | `Buyer`, `HubAgent`, `Driver`, `Ops`, `Admin` | Stored and sent as text |
 | `IsActive` | bool | False = blocked by an admin |
 | `CreatedAt` | time | First login |
-| `LastLoginAt` | time, nullable | Last SMS login (refresh does not count) |
+| `LastLoginAt` | time, nullable | Last login or password change (refresh does not count) |
+| `PasswordHash` | text, max 200, nullable | PBKDF2-SHA256, 600,000 iterations, random salt: `pbkdf2-sha256$iterations$salt$hash` (`Domain/Identity/Passwords.cs`). Null = no password yet (accounts from before passwords) |
+| `PasswordChangedAt` | time, nullable | When the password was last set |
+| `FailedPasswordAttempts` | int | Wrong passwords in a row |
+| `LockedUntil` | time, nullable | Password login is refused until then |
 
 **Rules:**
 - **Phone numbers are normalized** (`Domain/Common/PhoneNumber.cs`, shared because Supply stores farmers' numbers too): `01712345678`, `8801712345678` and `+880 1712-345678` are the same user. Only Bangladeshi mobile numbers (`013`–`019`) are accepted.
 - A new user is a **Buyer**, unless their number is in `Identity:AdminPhoneNumbers` (then **Admin**). The setting only matters on first login; afterwards roles change through `/admin/users`.
+- **Passwords:** 8 to 128 characters (`password.invalid_length`). Only the hash is kept; passwords are never logged.
+- **Same answer for every login failure:** a wrong password, an unknown number and an account without a password all get `auth.invalid_credentials`, and take about as long (a dummy hash is checked), so nobody can find out which numbers have an account. The message points to "set a password".
+- **Lock-out:** after 5 wrong passwords in a row the account is locked for 15 minutes (`password.locked`, 429), even for the right password. Setting a new password by SMS lifts the lock. Both numbers are runtime settings.
+- **Setting a password logs out every other device** (all refresh tokens revoked): if someone knew the old password, they are out.
 - **Users are never deleted**, because orders and payments will point to them. Block them instead.
 - A blocked user cannot log in or refresh (`user.deactivated`). Blocking also revokes all their refresh tokens, so they are out within 15 minutes (when the access token expires).
 - An admin cannot change their own role or block themselves (`user.cannot_change_self`), so nobody locks themselves out by accident.
@@ -80,7 +94,7 @@ The number `01700000000` becomes **Admin** on its first login (setting `Identity
 | `CodeHash` | text, 64 | SHA-256 of `phone:code`. **The code itself is never stored** |
 | `CreatedAt`, `ExpiresAt` | time | Valid for **5 minutes** |
 | `FailedAttempts` | int | Wrong guesses so far |
-| `UsedAt` | time, nullable | Set when the code logs someone in |
+| `UsedAt` | time, nullable | Set when the code is used (login or setting a password) |
 
 **Rules** (the numbers are defaults; admins can change them at runtime, see [Runtime settings](#runtime-settings)):
 - Only the **latest** code for a number counts. Asking for a new code makes the previous one useless.
@@ -101,7 +115,7 @@ The number `01700000000` becomes **Admin** on its first login (setting `Identity
 
 **Rules:**
 - **Rotation:** each refresh token works **once**. `/auth/refresh` revokes it and returns a new one. The app must always store the newest.
-- **Reuse detection:** if a revoked token is used again, someone probably copied it. Identity then revokes **all** of the user's refresh tokens (logged out on every device) and returns `token.revoked`. The real user logs in again with SMS.
+- **Reuse detection:** if a revoked token is used again, someone probably copied it. Identity then revokes **all** of the user's refresh tokens (logged out on every device) and returns `token.revoked`. The real user logs in again.
 - Logout is idempotent: unknown or already revoked tokens still return 204.
 
 ### Organization (`Domain/Identity/Organization.cs`) and OrganizationMember (`OrganizationMember.cs`)
@@ -130,8 +144,10 @@ Rules:
 
 | Method | Path | Who | What it does | Success | Errors |
 |---|---|---|---|---|---|
-| POST | `/auth/otp/request` | anyone | Send a login code | 202 | 400, 429 |
-| POST | `/auth/otp/verify` | anyone | Log in with the code | 200 | 400, 401, 403, 409 |
+| POST | `/auth/login/start` | anyone | Check phone + password, send the SMS code | 202 | 400, 401, 403, 429, 503 |
+| POST | `/auth/login` | anyone | Phone + password + code → tokens | 200 | 400, 401, 403, 409, 429 |
+| POST | `/auth/otp/request` | anyone | Send a code for setting a password | 202 | 400, 429, 503 |
+| POST | `/auth/password/set` | anyone | Code + new password → tokens; creates the account for a new number | 200 | 400, 401, 403, 409 |
 | POST | `/auth/refresh` | anyone with a refresh token | New token pair | 200 | 400, 401, 403, 409 |
 | POST | `/auth/logout` | anyone with a refresh token | Revoke the refresh token | 204 | 400 |
 | GET | `/auth/me` | logged in | The current user | 200 | 401 |
@@ -162,10 +178,10 @@ Rules:
 **Example: log in**
 
 ```http
-POST /auth/otp/verify
+POST /auth/login
 Content-Type: application/json
 
-{ "phoneNumber": "01712345678", "code": "042917" }
+{ "phoneNumber": "01712345678", "password": "green-mango-42", "code": "042917" }
 ```
 
 ```json
@@ -182,7 +198,10 @@ Content-Type: application/json
 
 | Code (`title` in the response) | HTTP | Meaning |
 |---|---|---|
-| `otp.code_required` | 400 | `/auth/otp/verify` without `code` while OTP is required |
+| `otp.code_required` | 400 | `/auth/login` or `/auth/password/set` without `code` while OTP is required |
+| `auth.invalid_credentials` | 401 | Wrong phone number or password, or the account has no password yet |
+| `password.locked` | 429 | Too many wrong passwords: locked for 15 minutes, or set a new password by SMS |
+| `password.invalid_length` | 409 | New password shorter than 8 or longer than 128 characters (the request validation normally catches this as 400) |
 | `otp.too_soon` | 429 | A code was sent less than 60 seconds ago |
 | `otp.too_many_requests` | 429 | 5 codes were sent to this number in the last hour |
 | `otp.sms_failed` | 503 | The SMS gateway refused the code or couldn't be reached (logged as an error for ops). The code is already saved, so the user can ask again after the 60-second wait |
@@ -216,7 +235,7 @@ Schema **`identity`**. Migrations are in `FosolHat.Infrastructure/Identity/Migra
 
 | Table | Columns | Keys and indexes |
 |---|---|---|
-| `identity.users` | `id`, `phone_number`, `role`, `is_active`, `created_at`, `last_login_at` | PK `id`; **unique** `phone_number` |
+| `identity.users` | `id`, `phone_number`, `role`, `is_active`, `created_at`, `last_login_at`, `password_hash`, `password_changed_at`, `failed_password_attempts`, `locked_until` | PK `id`; **unique** `phone_number` |
 | `identity.otp_codes` | `id`, `phone_number`, `code_hash`, `created_at`, `expires_at`, `failed_attempts`, `used_at` | PK `id`; index (`phone_number`, `created_at`); version = PostgreSQL's hidden `xmin` column |
 | `identity.refresh_tokens` | `id`, `user_id`, `token_hash`, `created_at`, `expires_at`, `revoked_at` | PK `id`; **unique** `token_hash`; FK `user_id → users.id` (restrict); version = `xmin` |
 | `identity.organizations` | `id`, `name`, `type`, `contact_phone`, `delivery_address`, `area`, `market`, `created_at`, `updated_at` | PK `id`; version = `xmin` |
@@ -250,11 +269,13 @@ Changed by admins through `/admin/settings` without a restart (declared in `Iden
 
 | Key | Default | Allowed | What it does |
 |---|---|---|---|
-| `identity.otp.enabled` | `true` | true/false | Require an SMS code (off only works with `AllowLoginWithoutOtp`) |
+| `identity.otp.enabled` | `true` | true/false | Require an SMS code at login and to set a password (off only works with `AllowLoginWithoutOtp`) |
 | `identity.otp.lifetime_minutes` | 5 | 1–30 | How long a code works |
 | `identity.otp.resend_wait_seconds` | 60 | 0–3600 | Wait before another code |
 | `identity.otp.max_codes_per_hour` | 5 | 1–50 | Codes per number per hour |
 | `identity.otp.max_wrong_attempts` | 5 | 1–10 | Wrong guesses per code |
+| `identity.password.max_wrong_attempts` | 5 | 3–20 | Wrong passwords in a row before the account is locked |
+| `identity.password.lockout_minutes` | 15 | 1–1440 | How long the lock lasts |
 
 A change applies to new codes and new checks. A code already sent keeps the lifetime it was created with.
 
@@ -271,9 +292,9 @@ All paths are under `backend/src/`.
 
 | File | Purpose |
 |---|---|
-| `FosolHat.Domain/Identity/User.cs`, `UserRole.cs`, `OtpCode.cs`, `RefreshToken.cs` | The business objects and rules |
+| `FosolHat.Domain/Identity/User.cs`, `UserRole.cs`, `OtpCode.cs`, `RefreshToken.cs`, `PasswordCheckResult.cs` | The business objects and rules |
 | `FosolHat.Domain/Common/PhoneNumber.cs`, `FosolHat.Application/Common/BangladeshMobileNumberAttribute.cs` | Phone number normalizing and validation, shared with other areas |
-| `FosolHat.Domain/Identity/Secrets.cs` | Random codes and tokens; SHA-256 hashing |
+| `FosolHat.Domain/Identity/Secrets.cs`, `Passwords.cs` | Random codes and tokens; SHA-256 hashing; password hashing (PBKDF2) |
 | `FosolHat.Application/Identity/Services/IIdentityCleanupService.cs`, `IdentityCleanupService.cs`, `FosolHat.Infrastructure/Identity/IdentityCleanupBackgroundService.cs` | The hourly cleanup of old login codes and refresh tokens |
 | `FosolHat.Domain/Identity/Organization.cs`, `OrganizationMember.cs`, `OrganizationInvitation.cs`, `OrganizationType.cs`, `OrganizationRole.cs` | Buyer organizations and their members |
 | `FosolHat.Application/Identity/Dtos/OrganizationDtos.cs` | Organization shapes with validation |
@@ -283,7 +304,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Common/IUserLookup.cs`, `FosolHat.Infrastructure/Identity/UserLookup.cs` | How other areas read users |
 | `FosolHat.Api/Controllers/Identity/OrganizationsController.cs`, `AdminOrganizationsController.cs` | `/organizations/*`, `/admin/organizations/*` |
 | `FosolHat.Application/Identity/IdentitySettings.cs`, `IdentityClaims.cs` | The `Identity` settings section; claim names in the token |
-| `FosolHat.Application/Identity/IdentityRuntimeSettings.cs` | The OTP settings admins can change at runtime |
+| `FosolHat.Application/Identity/IdentityRuntimeSettings.cs` | The OTP and password settings admins can change at runtime |
 | `FosolHat.Application/Identity/Dtos/AuthDtos.cs`, `UserDtos.cs` | API shapes with validation |
 | `FosolHat.Application/Identity/Interfaces/I*Repository.cs`, `IIdentityUnitOfWork.cs` | Interfaces the services use for the database |
 | `FosolHat.Application/Identity/Interfaces/ITokenService.cs`, `IOtpSender.cs` | Interfaces for creating tokens and sending codes |
@@ -301,6 +322,8 @@ All paths are under `backend/src/`.
 
 Tests: `backend/tests/FosolHat.Domain.Tests/Identity/` (`PhoneNumberTests`, `OtpCodeTests`, `RefreshTokenTests`, `OrganizationTests`) and `backend/tests/FosolHat.Application.Tests/Identity/` (`AuthServiceTests`, `UserAdminServiceTests`, `OrganizationServiceTests`, `IdentityCleanupServiceTests` with fake repositories; `RolesTests` keeps `Roles` and `UserRole` in sync).
 ## What's next
+
+- **Change password while logged in** (current + new password) on the account pages; today users use "forgot password" with an SMS code.
 
 - **More than one organization per user** (e.g. a chef who orders for two restaurants) would need a way to pick the active organization; today a user belongs to one.
 - **Deploying behind a proxy:** configure forwarded headers, or the per-IP limit sees every user as the proxy's IP.

@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { Schema } from "@fosolhat/api-client";
 
-/** The logged-in user and their tokens, as returned by /auth/otp/verify and /auth/refresh. */
+/** The logged-in user and their tokens, as returned by /auth/login, /auth/password/set and /auth/refresh. */
 export type Session = Schema<"AuthTokensDto">;
 
 // Kept in localStorage so a page reload keeps you logged in.

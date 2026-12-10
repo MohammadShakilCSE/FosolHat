@@ -8626,7 +8626,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Sends a 6-digit login code by SMS. In development the code is written to the API log instead. */
+        /**
+         * Sends a 6-digit code by SMS, to set a password (sign-up, first password, forgotten password).
+         *     In development the code is written to the API log instead. Sends nothing when OTP is switched off.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -8642,7 +8645,7 @@ export interface paths {
                 };
             };
             responses: {
-                /** @description The code was sent. It works for 5 minutes. */
+                /** @description The code was sent (or, with otpRequired = false, none is needed). */
                 202: {
                     headers: {
                         [name: string]: unknown;
@@ -8694,7 +8697,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/auth/otp/verify": {
+    "/auth/login/start": {
         parameters: {
             query?: never;
             header?: never;
@@ -8703,7 +8706,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Logs in with the SMS code. The first login of a phone number creates the account (as Buyer). */
+        /** Login step 1: checks the phone number and password, then sends an SMS code when OTP is switched on. */
         post: {
             parameters: {
                 query?: never;
@@ -8713,9 +8716,108 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["VerifyOtpRequest"];
-                    "text/json": components["schemas"]["VerifyOtpRequest"];
-                    "application/*+json": components["schemas"]["VerifyOtpRequest"];
+                    "application/json": components["schemas"]["StartLoginRequest"];
+                    "text/json": components["schemas"]["StartLoginRequest"];
+                    "application/*+json": components["schemas"]["StartLoginRequest"];
+                };
+            };
+            responses: {
+                /** @description Password right. otpRequired = true: a code was sent; false: call /auth/login without a code. */
+                202: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OtpRequestedDto"];
+                        "application/json": components["schemas"]["OtpRequestedDto"];
+                        "text/json": components["schemas"]["OtpRequestedDto"];
+                    };
+                };
+                /** @description Not a Bangladeshi mobile number, or no password. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description `auth.invalid_credentials`: wrong number or password, or the account has no password yet. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `user.deactivated`. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `password.locked` (too many wrong passwords), `otp.too_soon`, `otp.too_many_requests`, or too many requests from this IP. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `otp.sms_failed`. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Login step 2: phone number, password and (when OTP is on) the SMS code → tokens. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LoginRequest"];
+                    "text/json": components["schemas"]["LoginRequest"];
+                    "application/*+json": components["schemas"]["LoginRequest"];
                 };
             };
             responses: {
@@ -8730,7 +8832,7 @@ export interface paths {
                         "text/json": components["schemas"]["AuthTokensDto"];
                     };
                 };
-                /** @description Not a Bangladeshi mobile number, or the code is not 6 digits. */
+                /** @description Validation failed, or `otp.code_required`. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -8741,7 +8843,7 @@ export interface paths {
                         "text/json": components["schemas"]["ValidationProblemDetails"];
                     };
                 };
-                /** @description `otp.invalid`, `otp.expired` or `otp.too_many_attempts` (5 wrong codes: ask for a new one). */
+                /** @description `auth.invalid_credentials`, `otp.invalid`, `otp.expired` or `otp.too_many_attempts`. */
                 401: {
                     headers: {
                         [name: string]: unknown;
@@ -8752,7 +8854,7 @@ export interface paths {
                         "text/json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description `user.deactivated`: the account is blocked. */
+                /** @description `user.deactivated`. */
                 403: {
                     headers: {
                         [name: string]: unknown;
@@ -8764,6 +8866,108 @@ export interface paths {
                     };
                 };
                 /** @description `request.conflict`: the same code was checked twice at the same moment. Try again. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `password.locked`, or too many requests from this IP. */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/password/set": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sets a password with the SMS code from /auth/otp/request (when OTP is on) and logs in. Works for a new number
+         *     (creates a Buyer account), an account without a password, and a forgotten password. Other devices are logged out.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SetPasswordRequest"];
+                    "text/json": components["schemas"]["SetPasswordRequest"];
+                    "application/*+json": components["schemas"]["SetPasswordRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AuthTokensDto"];
+                        "application/json": components["schemas"]["AuthTokensDto"];
+                        "text/json": components["schemas"]["AuthTokensDto"];
+                    };
+                };
+                /** @description Validation failed (password must be 8–128 characters), or `otp.code_required`. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description `otp.invalid`, `otp.expired` or `otp.too_many_attempts`. */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `user.deactivated`. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `request.conflict`. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -14746,7 +14950,7 @@ export interface components {
             refreshToken: string;
             /**
              * Format: date-time
-             * @description When the user must log in with SMS again.
+             * @description When the user must log in again.
              */
             refreshTokenExpiresAt: string;
             /** @description The logged-in user. */
@@ -16223,6 +16427,15 @@ export interface components {
             /** @description Optional, at most 300 characters. */
             note: null | string;
         };
+        /** @description Body for logging in. */
+        LoginRequest: {
+            /** @description A Bangladeshi mobile number. */
+            phoneNumber: string;
+            /** @description The user's password. */
+            password: string;
+            /** @description The 6-digit SMS code. Leave it out only when /auth/login/start answered otpRequired = false. */
+            code: null | string;
+        };
         /**
          * @description Where produce is sold. Each market has its own price list per cycle (Catalog), and each buyer organization
          *     buys in one market (Identity). Shared by several business areas, so it lives in Common.
@@ -16580,7 +16793,7 @@ export interface components {
         OtpRequestedDto: {
             /**
              * @description True: a code was sent; show the code screen. False: OTP is switched off (Development only), no code was sent;
-             *     call /auth/otp/verify straight away without a code.
+             *     go on (/auth/login or /auth/password/set) without a code.
              */
             otpRequired: boolean;
             /**
@@ -16881,7 +17094,7 @@ export interface components {
             /** @description Why, shown to the buyer (2–500 characters). */
             note: string;
         };
-        /** @description Body for asking an SMS login code. */
+        /** @description Body for asking an SMS code (before setting a password). */
         RequestOtpRequest: {
             /** @description A Bangladeshi mobile number, e.g. "01712345678" or "+8801712345678". */
             phoneNumber: string;
@@ -17066,6 +17279,18 @@ export interface components {
              */
             quantity: number;
         };
+        /**
+         * @description Body for setting a password: for a new account (sign-up), a user who has none yet, or a forgotten one.
+         *     The phone is proven with an SMS code from /auth/otp/request when OTP is on.
+         */
+        SetPasswordRequest: {
+            /** @description A Bangladeshi mobile number. */
+            phoneNumber: string;
+            /** @description The 6-digit SMS code. Leave it out only when /auth/otp/request answered otpRequired = false. */
+            code: null | string;
+            /** @description 8 to 128 characters. */
+            newPassword: string;
+        };
         /** @description Body for setting one product's prices in a draft price list. */
         SetPriceItemRequest: {
             /**
@@ -17240,6 +17465,13 @@ export interface components {
              */
             quantity: number;
         };
+        /** @description Body for the first step of login: the password is checked, then an SMS code is sent if OTP is on. */
+        StartLoginRequest: {
+            /** @description A Bangladeshi mobile number. */
+            phoneNumber: string;
+            /** @description The user's password. */
+            password: string;
+        };
         /** @description A buyer wants to pay into their wallet online. */
         StartTopUpRequest: {
             /** @description Bkash or Nagad. */
@@ -17392,13 +17624,6 @@ export interface components {
             errors?: {
                 [key: string]: string[];
             };
-        };
-        /** @description Body for logging in with the SMS code. */
-        VerifyOtpRequest: {
-            /** @description The same number the code was sent to. */
-            phoneNumber: string;
-            /** @description The 6-digit code from the SMS. Leave it out only when /auth/otp/request answered otpRequired = false. */
-            code: null | string;
         };
         /** @description A buyer organization's wallet: the balance and the latest movements. */
         WalletDto: {

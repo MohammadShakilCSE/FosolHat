@@ -11,8 +11,9 @@ using Microsoft.AspNetCore.RateLimiting;
 namespace FosolHat.Api.Controllers.Identity;
 
 /// <summary>
-/// Login with phone number and SMS code (no passwords).
-/// Flow: POST otp/request → user receives a code → POST otp/verify → tokens.
+/// Login with phone number and password, plus an SMS code while OTP is switched on.
+/// Login: POST login/start (password checked, code sent) → POST login (password + code) → tokens.
+/// New account, first password or forgotten password: POST otp/request → POST password/set (code + new password) → tokens.
 /// Every endpoint here except "me" is limited per IP address (429 when exceeded).
 /// </summary>
 [ApiController]
@@ -29,8 +30,11 @@ public class AuthController : ControllerBase
         _currentUser = currentUser;
     }
 
-    /// <summary>Sends a 6-digit login code by SMS. In development the code is written to the API log instead.</summary>
-    /// <response code="202">The code was sent. It works for 5 minutes.</response>
+    /// <summary>
+    /// Sends a 6-digit code by SMS, to set a password (sign-up, first password, forgotten password).
+    /// In development the code is written to the API log instead. Sends nothing when OTP is switched off.
+    /// </summary>
+    /// <response code="202">The code was sent (or, with otpRequired = false, none is needed).</response>
     /// <response code="400">Not a Bangladeshi mobile number.</response>
     /// <response code="429">`otp.too_soon` (wait 60 seconds), `otp.too_many_requests` (5 codes per hour), or too many requests from this IP.</response>
     /// <response code="503">`otp.sms_failed`: the SMS gateway refused the code or couldn't be reached. Try again in a minute.</response>
@@ -45,20 +49,64 @@ public class AuthController : ControllerBase
         return Accepted(result);
     }
 
-    /// <summary>Logs in with the SMS code. The first login of a phone number creates the account (as Buyer).</summary>
-    /// <response code="400">Not a Bangladeshi mobile number, or the code is not 6 digits.</response>
-    /// <response code="401">`otp.invalid`, `otp.expired` or `otp.too_many_attempts` (5 wrong codes: ask for a new one).</response>
-    /// <response code="403">`user.deactivated`: the account is blocked.</response>
+    /// <summary>
+    /// Login step 1: checks the phone number and password, then sends an SMS code when OTP is switched on.
+    /// </summary>
+    /// <response code="202">Password right. otpRequired = true: a code was sent; false: call /auth/login without a code.</response>
+    /// <response code="400">Not a Bangladeshi mobile number, or no password.</response>
+    /// <response code="401">`auth.invalid_credentials`: wrong number or password, or the account has no password yet.</response>
+    /// <response code="403">`user.deactivated`.</response>
+    /// <response code="429">`password.locked` (too many wrong passwords), `otp.too_soon`, `otp.too_many_requests`, or too many requests from this IP.</response>
+    /// <response code="503">`otp.sms_failed`.</response>
+    [HttpPost("login/start")]
+    [ProducesResponseType<OtpRequestedDto>(StatusCodes.Status202Accepted)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
+    public async Task<ActionResult<OtpRequestedDto>> StartLogin(StartLoginRequest request, CancellationToken cancellationToken)
+    {
+        var result = await _authService.StartLoginAsync(request, cancellationToken);
+        return Accepted(result);
+    }
+
+    /// <summary>Login step 2: phone number, password and (when OTP is on) the SMS code → tokens.</summary>
+    /// <response code="400">Validation failed, or `otp.code_required`.</response>
+    /// <response code="401">`auth.invalid_credentials`, `otp.invalid`, `otp.expired` or `otp.too_many_attempts`.</response>
+    /// <response code="403">`user.deactivated`.</response>
     /// <response code="409">`request.conflict`: the same code was checked twice at the same moment. Try again.</response>
-    [HttpPost("otp/verify")]
+    /// <response code="429">`password.locked`, or too many requests from this IP.</response>
+    [HttpPost("login")]
     [ProducesResponseType<AuthTokensDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
-    public async Task<ActionResult<AuthTokensDto>> VerifyOtp(VerifyOtpRequest request, CancellationToken cancellationToken)
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<AuthTokensDto>> Login(LoginRequest request, CancellationToken cancellationToken)
     {
-        var tokens = await _authService.VerifyOtpAsync(request, cancellationToken);
+        var tokens = await _authService.LoginAsync(request, cancellationToken);
+        return Ok(tokens);
+    }
+
+    /// <summary>
+    /// Sets a password with the SMS code from /auth/otp/request (when OTP is on) and logs in. Works for a new number
+    /// (creates a Buyer account), an account without a password, and a forgotten password. Other devices are logged out.
+    /// </summary>
+    /// <response code="400">Validation failed (password must be 8–128 characters), or `otp.code_required`.</response>
+    /// <response code="401">`otp.invalid`, `otp.expired` or `otp.too_many_attempts`.</response>
+    /// <response code="403">`user.deactivated`.</response>
+    /// <response code="409">`request.conflict`.</response>
+    [HttpPost("password/set")]
+    [ProducesResponseType<AuthTokensDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<AuthTokensDto>> SetPassword(SetPasswordRequest request, CancellationToken cancellationToken)
+    {
+        var tokens = await _authService.SetPasswordAsync(request, cancellationToken);
         return Ok(tokens);
     }
 

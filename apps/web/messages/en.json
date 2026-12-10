@@ -119,7 +119,7 @@
   },
   "Login": {
     "title": "Log in",
-    "intro": "No password needed. We send a code to your phone by SMS.",
+    "intro": "Log in with your mobile number and password. We also send a code to your phone by SMS.",
     "phoneLabel": "Mobile number",
     "sendCode": "Send code",
     "codeSentTo": "Enter the 6-digit code we sent to {phone}.",
@@ -127,7 +127,15 @@
     "codeLabel": "Code",
     "logIn": "Log in",
     "otherNumber": "Use another number",
-    "pleaseWait": "Please wait…"
+    "pleaseWait": "Please wait…",
+    "passwordLabel": "Password",
+    "noPassword": "New here, or forgot your password?",
+    "setPasswordTitle": "Set your password",
+    "setPasswordIntro": "For a new account, an account without a password yet, or a forgotten password. We send a code to your phone to check it's yours.",
+    "newPasswordLabel": "New password",
+    "passwordRule": "At least 8 characters.",
+    "savePassword": "Save password and log in",
+    "backToLogin": "Back to log in"
   },
   "Account": {
     "title": "My account",
@@ -233,6 +241,13 @@
     "farm_box_subscription": {
       "none": "You don't have a farm box.",
       "has_standing_order": "You already have a standing order. Delete it first: you can have a standing order or a farm box, not both."
+    },
+    "auth": {
+      "invalid_credentials": "The mobile number or password is wrong. New here, or no password yet? Tap “New here, or forgot your password?”."
+    },
+    "password": {
+      "locked": "Too many wrong passwords. Try again in a few minutes, or set a new password with an SMS code.",
+      "invalid_length": "The password must be 8 to 128 characters."
     }
   },
   "NotFound": {

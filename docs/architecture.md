@@ -337,7 +337,7 @@ All jobs are idempotent (safe to run twice).
 ## 8. API surface (first cut)
 
 ```
-Auth        POST /auth/otp/request · /auth/otp/verify · /auth/refresh
+Auth        POST /auth/login/start · /auth/login · /auth/otp/request · /auth/password/set · /auth/refresh
 Catalog     GET  /catalog?cycleId=&market=
 Cycles      GET  /cycles/current
 Ordering    GET|PUT /standing-order

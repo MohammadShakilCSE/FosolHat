@@ -13,7 +13,7 @@ The same rule as the rest of the repo: **a developer with about 2 years of exper
 1. Start PostgreSQL and the API (see [docs/backend/README.md](../../docs/backend/README.md) section 1). The API must run on http://localhost:5080.
 2. Once, in the repo root: `npm install`.
 3. In the repo root: `npm run web`. Open http://localhost:3000 (English) or http://localhost:3000/bn (Bangla).
-4. To log in, use any Bangladeshi mobile number, e.g. `01700000000`. No SMS is sent in Development: the code is in the API console, `Login code for +8801700000000: 123456`.
+4. To log in the first time, tap **New here, or forgot your password?**, enter any Bangladeshi mobile number (e.g. `01788888888`) and choose a password. No SMS is sent in Development: the code is in the API console, `Login code for +8801788888888: 123456` (or no code is asked when OTP is switched off). Then log in with the number and password.
 
 The API address comes from the `API_URL` environment variable (default `http://localhost:5080`). The browser never calls the API itself: only the Next.js server does (see "Login" below).
 
@@ -41,7 +41,7 @@ src/
 │   └── [locale]/           every page, once per language
 │       ├── layout.tsx      <html>, fonts, header and footer
 │       ├── page.tsx        the landing page: puts the sections from components/home/ in order
-│       ├── login/          phone → SMS code → logged in
+│       ├── login/          phone + password (→ SMS code) → logged in; or set a password with an SMS code
 │       ├── account/        the logged-in buyer's details, wallet balance, latest orders, "Log out"
 │       ├── order/          this week's order: OrderForm (products + summary + delivery time), QuantityControl (Add, −, +)
 │       ├── organization/   the buyer's business: OrganizationManager, OrganizationForm (set up / edit), StaffList (invite, cancel, remove, leave), InvitationList (join or decline)
@@ -71,7 +71,7 @@ src/
 │   ├── actions.ts          server actions: createOrganization, updateOrganization, inviteStaff, cancelInvitation, removeStaff, acceptInvitation, declineInvitation, leaveOrganization
 │   └── load.ts             loadMyOrganization(token): found / none / logged out / team account; loadMyInvitations(token)
 ├── auth/
-│   ├── actions.ts          server actions: requestCode, logIn, logOut
+│   ├── actions.ts          server actions: startLogin, logIn, requestCode, setPassword, logOut
 │   ├── cookies.ts          the two login cookies and how they are saved
 │   └── refresh.ts          renews tokens, at most once per refresh token
 └── lib/
@@ -108,7 +108,7 @@ The cycles and produce list are loaded fresh on every visit, so changes in the a
 
 ## Ordering
 
-Orders belong to the buyer's **business or household** (organization). Before the first order, `/order` sends the buyer to `/organization` to set it up: type, name, phone for deliveries, address and area. There the owner also adds **staff** by phone number (Bangla digits are fine); staff log in with their own number and see and change the same order. Only the owner edits the details and staff.
+Orders belong to the buyer's **business or household** (organization). Before the first order, `/order` sends the buyer to `/organization` to set it up: type, name, phone for deliveries, address and area. There the owner also **invites staff** by phone number (Bangla digits are fine); the invited person logs in with their own number, sees the invitation on the same page and joins or declines. Staff see and change the same order and can leave. Only the owner edits the details, invites and removes staff.
 
 `/order` (login needed) shows this week's products and prices for the organization's **market** (Dhaka, or village hub prices; ops decide in the admin app). Next to them (below on phones) is the organization's order.
 
@@ -125,13 +125,13 @@ Orders belong to the buyer's **business or household** (organization). Before th
 
 ## Login
 
-1. `/login` asks for the mobile number (Bangla digits are fine), then the SMS code. The form calls the **server actions** in `auth/actions.ts`, which call the API.
+1. `/login` asks for the mobile number (Bangla digits are fine) and password, then the SMS code while codes are switched on. **New here, or forgot your password?** sets a password with an SMS code (this also creates the account for a new number). The form calls the **server actions** in `auth/actions.ts`, which call the API.
 2. On success the API's tokens are saved in two **httpOnly cookies** (`fh_access`, 15 minutes; `fh_refresh`, longer). JavaScript in the browser can't read them, so a malicious script can't steal the login.
 3. When the access cookie has expired, `proxy.ts` uses the refresh cookie to get new tokens before the page renders. Each refresh token works only once, and the API logs the user out everywhere if one is reused, so `auth/refresh.ts` makes sure parallel requests with the same token share a single refresh. This relies on one website server process; with several, the refresh would need a shared store (for example Redis).
 4. Pages that need the user (`account/page.tsx`) read the access cookie and call the API with `bearer(accessToken)`. No cookie means not logged in: redirect to `/login`.
 5. "Log out" tells the API to forget the refresh token and deletes both cookies.
 
-Any phone number can log in. New numbers become **Buyer** accounts.
+Any phone number can sign up by setting a password. New numbers become **Buyer** accounts.
 
 ## Design
 

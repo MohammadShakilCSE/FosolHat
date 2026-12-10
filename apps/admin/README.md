@@ -11,7 +11,7 @@ The same rule as the backend: **a developer with about 2 years of experience mus
 1. Start PostgreSQL and the API (see [docs/backend/README.md](../../docs/backend/README.md) section 1). The API must run on http://localhost:5080.
 2. Once, in the repo root: `npm install`.
 3. In the repo root: `npm run admin`. Open http://localhost:5173.
-4. Log in with `01700000000` (Admin in Development). No SMS is sent: the code is in the API console, `Login code for +8801700000000: 123456`.
+4. Log in with `01700000000` (Admin in Development). The first time, click **No password yet, or forgot it?** and choose a password. No SMS is sent: the code is in the API console, `Login code for +8801700000000: 123456` (no code is asked while OTP is switched off).
 
 The app calls `/api/...`. Vite forwards those calls to http://localhost:5080 (see `vite.config.ts`), so no CORS setup is needed. In production the reverse proxy does the same.
 
@@ -32,7 +32,7 @@ src/
 ├── api.ts                the API client: adds the token to every call, refreshes it before it expires
 ├── auth/
 │   ├── session.ts        the logged-in user and tokens (localStorage); useSession(), isAdmin(), isTeamMember(), isHubAgent(), isDriver(), isFieldUser()
-│   ├── LoginPage.tsx     phone number → SMS code → logged in
+│   ├── LoginPage.tsx     phone + password (→ SMS code) → logged in; or set a password with an SMS code
 │   ├── RequireTeamMember.tsx   sends anyone who isn't Ops or Admin to /login
 │   └── RequireFieldUser.tsx    the same for the /field pages (HubAgent and Driver roles)
 ├── layout/
