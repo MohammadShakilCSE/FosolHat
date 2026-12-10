@@ -23,6 +23,9 @@ namespace FosolHat.Application.Fulfillment.Dtos;
 /// <param name="Note">The driver's note at delivery, or null.</param>
 /// <param name="Lines">The products, in English name order.</param>
 /// <param name="Crates">The packed crates, in packing order.</param>
+/// <param name="HasProofPhoto">True when the driver took a photo at the door (GET .../photo returns it).</param>
+/// <param name="DeliveredLatitude">Where the driver's phone was at hand-over (GPS), or null.</param>
+/// <param name="DeliveredLongitude">See <paramref name="DeliveredLatitude"/>.</param>
 /// <param name="PackedAt">When packing was finished (UTC), or null.</param>
 /// <param name="PickedUpAt">When the driver picked it up (UTC), or null.</param>
 /// <param name="DeliveredAt">When it was handed over (UTC), or null.</param>
@@ -48,6 +51,9 @@ public record DeliveryDto(
     string? Note,
     List<DeliveryLineDto> Lines,
     List<CrateDto> Crates,
+    bool HasProofPhoto,
+    decimal? DeliveredLatitude,
+    decimal? DeliveredLongitude,
     DateTimeOffset? PackedAt,
     DateTimeOffset? PickedUpAt,
     DateTimeOffset? DeliveredAt,
@@ -72,6 +78,7 @@ public record DeliveryDto(
             delivery.Id, delivery.CycleId, delivery.OrderId, delivery.OrganizationId, delivery.OrganizationName, delivery.ContactPhone,
             delivery.DeliveryAddress, delivery.Area, delivery.HubId, hubName, delivery.DriverUserId, driverPhoneNumber, delivery.Status,
             delivery.OrderedTotal, delivery.DeliveredTotal, delivery.ReceiverName, delivery.Note, lines, crates,
+            delivery.ProofPhotoFileName != null, delivery.DeliveredLatitude, delivery.DeliveredLongitude,
             delivery.PackedAt, delivery.PickedUpAt, delivery.DeliveredAt, delivery.CreatedAt, delivery.UpdatedAt);
     }
 }
@@ -131,10 +138,14 @@ public record AddCrateRequest([Required, StringLength(50, MinimumLength = 3)] st
 /// <param name="ReceiverName">Who received it.</param>
 /// <param name="Lines">How much of every product the buyer accepted.</param>
 /// <param name="Note">Optional, e.g. why something was refused.</param>
+/// <param name="Latitude">Where the driver's phone is (GPS), or null when the driver didn't share it. Send both or neither.</param>
+/// <param name="Longitude">See <paramref name="Latitude"/>.</param>
 public record CompleteDeliveryRequest(
     [Required, StringLength(100, MinimumLength = 2)] string ReceiverName,
     [Required] List<AcceptedLineRequest> Lines,
-    [StringLength(300)] string? Note);
+    [StringLength(300)] string? Note,
+    [Range(-90, 90)] decimal? Latitude = null,
+    [Range(-180, 180)] decimal? Longitude = null);
 
 /// <summary>How much of one product the buyer accepted.</summary>
 /// <param name="ProductId">The product.</param>
@@ -145,3 +156,8 @@ public record AcceptedLineRequest(Guid ProductId, [Range(0, 10000)] decimal Acce
 /// <param name="UserId">User id.</param>
 /// <param name="PhoneNumber">Their phone number.</param>
 public record DriverDto(Guid UserId, string PhoneNumber);
+
+/// <summary>A proof-of-delivery photo file.</summary>
+/// <param name="Content">The image bytes.</param>
+/// <param name="ContentType">"image/jpeg", "image/png" or "image/webp".</param>
+public record DeliveryPhoto(byte[] Content, string ContentType);

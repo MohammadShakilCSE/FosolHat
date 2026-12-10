@@ -71,6 +71,17 @@ public class AdminDeliveriesController : ControllerBase
         return Ok(delivery);
     }
 
+    /// <summary>The driver's photo at the buyer's door (proof of delivery).</summary>
+    /// <response code="404">`delivery.not_found` or `delivery.no_photo`.</response>
+    [HttpGet("{deliveryId:guid}/photo")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, "image/jpeg", "image/png", "image/webp")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetPhoto(Guid deliveryId, CancellationToken cancellationToken)
+    {
+        var photo = await _deliveryService.GetProofPhotoAsync(deliveryId, cancellationToken);
+        return File(photo.Content, photo.ContentType);
+    }
+
     /// <summary>Active users with the Driver role, to choose from.</summary>
     /// <param name="cancellationToken">Cancelled when the caller disconnects.</param>
     [HttpGet("drivers")]

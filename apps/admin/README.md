@@ -58,8 +58,8 @@ src/
     ├── farmers/          FarmersPage (hub filter in the address ?hubId=, search, show inactive), FarmerFormModal
     ├── allocations/      AllocationsPage (pick cycle + hub: ordered vs planned per product, allocations, "SMS farmers"),
     │                     AllocationFormModal (plan or change), supplyRows.ts (puts demand and allocations side by side)
-    ├── deliveries/       DeliveriesPage (pick cycle + hub, create deliveries, status counts), DeliveryDetails,
-    │                     AssignDeliveryModal (packing hub and driver)
+    ├── deliveries/       DeliveriesPage (pick cycle + hub, create deliveries, status counts), DeliveryDetails
+    │                     (with the proof photo in DeliveryPhotoModal and a map link), AssignDeliveryModal (packing hub and driver)
     ├── wallets/          WalletsPage (balances, lowest first), WalletDrawer (history, credit terms), TopUpModal,
     │                     AdjustWalletModal, CreditTermsModal (prepaid or credit: limit and payment days)
     ├── invoices/         InvoicesPage (weekly invoices of credit buyers, overdue filter, issue now), InvoiceDrawer
@@ -74,7 +74,8 @@ field/                    the hub agents' and drivers' pages at /field, made for
 ├── FieldHarvestPage.tsx  this week's allocations per farmer; LogHarvestModal weighs or corrects
 ├── FieldPackingPage.tsx  one card per buyer: scan crate codes, "Packing done", reopen
 ├── FieldFarmersPage.tsx  search, register and edit the hub's farmers (FieldFarmerFormModal)
-└── FieldDeliveriesPage.tsx  the driver's route: pick up, deliver (CompleteDeliveryModal: accepted quantities)
+└── FieldDeliveriesPage.tsx  the driver's route: pick up, deliver (CompleteDeliveryModal: accepted quantities,
+                          photo at the door, GPS position)
 ```
 
 ## How a page works

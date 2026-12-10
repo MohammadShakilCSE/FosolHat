@@ -94,6 +94,16 @@ namespace FosolHat.Infrastructure.Fulfillment.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("delivered_at");
 
+                    b.Property<decimal?>("DeliveredLatitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasColumnName("delivered_latitude");
+
+                    b.Property<decimal?>("DeliveredLongitude")
+                        .HasPrecision(9, 6)
+                        .HasColumnType("numeric(9,6)")
+                        .HasColumnName("delivered_longitude");
+
                     b.Property<string>("DeliveryAddress")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -134,6 +144,11 @@ namespace FosolHat.Infrastructure.Fulfillment.Migrations
                     b.Property<DateTimeOffset?>("PickedUpAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("picked_up_at");
+
+                    b.Property<string>("ProofPhotoFileName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("proof_photo_file_name");
 
                     b.Property<string>("ReceiverName")
                         .HasMaxLength(100)

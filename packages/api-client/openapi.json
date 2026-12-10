@@ -11012,6 +11012,107 @@
         }
       }
     },
+    "/admin/deliveries/{deliveryId}/photo": {
+      "get": {
+        "tags": [
+          "AdminDeliveries"
+        ],
+        "summary": "The driver's photo at the buyer's door (proof of delivery).",
+        "parameters": [
+          {
+            "name": "deliveryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileContentResult"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileContentResult"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileContentResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`delivery.not_found` or `delivery.no_photo`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/deliveries/drivers": {
       "get": {
         "tags": [
@@ -11297,6 +11398,7 @@
           "FieldDeliveries"
         ],
         "summary": "Hands the delivery over: who received it, and how much of every product they accepted (the rest goes back).\r\nThe buyer pays for the accepted quantities only.",
+        "description": "Send the phone's GPS position as `latitude` and `longitude` when the driver allows it (both or neither).\r\nWhen the setting `fulfillment.proof_photo_required` is on, add the photo first (POST .../photo).",
         "parameters": [
           {
             "name": "deliveryId",
@@ -11350,7 +11452,7 @@
             }
           },
           "400": {
-            "description": "Receiver name missing, a quantity below 0, or note too long.",
+            "description": "Receiver name missing, a quantity below 0, note too long, a coordinate out of range, or `delivery.location_incomplete`.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -11430,7 +11532,262 @@
             }
           },
           "409": {
-            "description": "`delivery.not_out_for_delivery`, `delivery.receiver_required`, `delivery.line_missing`, `delivery_line.not_found`,\r\n`delivery_line.invalid_quantity` (more than ordered), `delivery_line.whole_units_only`.",
+            "description": "`delivery.not_out_for_delivery`, `delivery.photo_required`, `delivery.invalid_location`, `delivery.receiver_required`, `delivery.line_missing`, `delivery_line.not_found`,\r\n`delivery_line.invalid_quantity` (more than ordered), `delivery_line.whole_units_only`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/field/deliveries/{deliveryId}/photo": {
+      "post": {
+        "tags": [
+          "FieldDeliveries"
+        ],
+        "summary": "Adds the photo at the buyer's door (proof of delivery), or replaces it: multipart/form-data with the image\r\n(JPEG, PNG or WebP, at most 5 MB) in a field named \"photo\". Allowed after pick-up, also after delivery.",
+        "parameters": [
+          {
+            "name": "deliveryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "photo": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliveryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "No photo, `delivery.photo_invalid` or `delivery.photo_too_large`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`delivery.not_yours`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`delivery.not_found`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`delivery.not_out_for_delivery`: not picked up yet.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "FieldDeliveries"
+        ],
+        "summary": "The photo at the door of one of the driver's deliveries.",
+        "parameters": [
+          {
+            "name": "deliveryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileContentResult"
+                }
+              },
+              "image/png": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileContentResult"
+                }
+              },
+              "image/webp": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileContentResult"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`delivery.not_yours`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`delivery.not_found` or `delivery.no_photo`.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -16184,6 +16541,22 @@
               "string"
             ],
             "description": "Optional, e.g. why something was refused."
+          },
+          "latitude": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Where the driver's phone is (GPS), or null when the driver didn't share it. Send both or neither.",
+            "format": "double"
+          },
+          "longitude": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "See Latitude.",
+            "format": "double"
           }
         },
         "description": "Hands a delivery over."
@@ -16544,6 +16917,9 @@
           "note",
           "lines",
           "crates",
+          "hasProofPhoto",
+          "deliveredLatitude",
+          "deliveredLongitude",
           "packedAt",
           "pickedUpAt",
           "deliveredAt",
@@ -16662,6 +17038,26 @@
               "$ref": "#/components/schemas/CrateDto"
             },
             "description": "The packed crates, in packing order."
+          },
+          "hasProofPhoto": {
+            "type": "boolean",
+            "description": "True when the driver took a photo at the door (GET .../photo returns it)."
+          },
+          "deliveredLatitude": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Where the driver's phone was at hand-over (GPS), or null.",
+            "format": "double"
+          },
+          "deliveredLongitude": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "See DeliveredLatitude.",
+            "format": "double"
           },
           "packedAt": {
             "type": [

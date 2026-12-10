@@ -1,6 +1,8 @@
 import type { Schema } from "@fosolhat/api-client";
-import { Descriptions, Table, Tag, type TableColumnsType } from "antd";
+import { Button, Descriptions, Table, Tag, type TableColumnsType } from "antd";
+import { useState } from "react";
 import { formatDateTime, formatTaka } from "../../common/format";
+import { DeliveryPhotoModal } from "./DeliveryPhotoModal";
 
 type Delivery = Schema<"DeliveryDto">;
 type DeliveryLine = Schema<"DeliveryLineDto">;
@@ -23,6 +25,8 @@ const lineColumns: TableColumnsType<DeliveryLine> = [
 
 /** The opened row of the deliveries table: address, crates, products and the hand-over. */
 export function DeliveryDetails({ delivery }: { delivery: Delivery }) {
+  const [showPhoto, setShowPhoto] = useState(false);
+
   return (
     <>
       <Descriptions size="small" column={{ xs: 1, md: 2 }} style={{ marginBottom: 12 }}>
@@ -37,7 +41,26 @@ export function DeliveryDetails({ delivery }: { delivery: Delivery }) {
           {delivery.deliveredAt === null ? "-" : `${formatDateTime(delivery.deliveredAt)} to ${delivery.receiverName}`}
         </Descriptions.Item>
         {delivery.note && <Descriptions.Item label="Driver's note">{delivery.note}</Descriptions.Item>}
+        {delivery.hasProofPhoto && (
+          <Descriptions.Item label="Photo">
+            <Button size="small" onClick={() => setShowPhoto(true)}>
+              Show photo
+            </Button>
+          </Descriptions.Item>
+        )}
+        {delivery.deliveredLatitude !== null && delivery.deliveredLongitude !== null && (
+          <Descriptions.Item label="Handed over at">
+            <a
+              href={`https://www.google.com/maps?q=${delivery.deliveredLatitude},${delivery.deliveredLongitude}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Open in Google Maps
+            </a>
+          </Descriptions.Item>
+        )}
       </Descriptions>
+      {showPhoto && <DeliveryPhotoModal deliveryId={delivery.id} onClose={() => setShowPhoto(false)} />}
       <Table<DeliveryLine> rowKey="productId" size="small" columns={lineColumns} dataSource={delivery.lines} pagination={false} />
     </>
   );

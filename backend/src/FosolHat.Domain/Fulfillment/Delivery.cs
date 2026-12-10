@@ -88,6 +88,15 @@ public class Delivery : Entity
     /// <summary>The driver's note at delivery (e.g. "2 kg tomatoes refused: soft"), or null.</summary>
     public string? Note { get; private set; }
 
+    /// <summary>The file name of the driver's photo at the door (proof of delivery), or null.</summary>
+    public string? ProofPhotoFileName { get; private set; }
+
+    /// <summary>Where the driver's phone was when the delivery was handed over (GPS), or null when it wasn't shared.</summary>
+    public decimal? DeliveredLatitude { get; private set; }
+
+    /// <inheritdoc cref="DeliveredLatitude"/>
+    public decimal? DeliveredLongitude { get; private set; }
+
     public DateTimeOffset? PackedAt { get; private set; }
     public DateTimeOffset? PickedUpAt { get; private set; }
     public DateTimeOffset? DeliveredAt { get; private set; }
@@ -201,14 +210,53 @@ public class Delivery : Entity
     }
 
     /// <summary>
+    /// Keeps the driver's photo at the door (proof of delivery). Allowed while out for delivery (before handing over)
+    /// and after delivery (a photo added later or retaken). Returns the previous file name, or null.
+    /// </summary>
+    public string? SetProofPhoto(string fileName, DateTimeOffset now)
+    {
+        if (Status != DeliveryStatus.OutForDelivery && Status != DeliveryStatus.Delivered)
+        {
+            throw new BusinessRuleException("delivery.not_out_for_delivery", "Pick up the delivery before adding a photo.");
+        }
+
+        var previousFileName = ProofPhotoFileName;
+        ProofPhotoFileName = fileName;
+        UpdatedAt = now;
+        return previousFileName;
+    }
+
+    /// <summary>
     /// Hands the delivery over. <paramref name="acceptedQuantities"/> gives, for every product, how much the buyer accepted
     /// (0 up to the ordered quantity); the rest goes back. The buyer pays only for what they accepted.
     /// </summary>
-    public void Complete(string receiverName, IReadOnlyDictionary<Guid, decimal> acceptedQuantities, string? note, DateTimeOffset now)
+    /// <param name="receiverName">Who received it (2–100 characters).</param>
+    /// <param name="acceptedQuantities">The accepted quantity per product id; every product must be there.</param>
+    /// <param name="note">Optional, e.g. why something was refused.</param>
+    /// <param name="location">Where the driver's phone was (GPS), or null when it wasn't shared.</param>
+    /// <param name="photoRequired">When true, a proof photo must have been added first (a runtime setting).</param>
+    /// <param name="now">The current time (UTC).</param>
+    public void Complete(
+        string receiverName,
+        IReadOnlyDictionary<Guid, decimal> acceptedQuantities,
+        string? note,
+        DeliveryLocation? location,
+        bool photoRequired,
+        DateTimeOffset now)
     {
         if (Status != DeliveryStatus.OutForDelivery)
         {
             throw new BusinessRuleException("delivery.not_out_for_delivery", "Pick up the delivery before completing it.");
+        }
+
+        if (photoRequired && ProofPhotoFileName == null)
+        {
+            throw new BusinessRuleException("delivery.photo_required", "Take a photo of the delivery at the door first.");
+        }
+
+        if (location != null && !location.IsValid())
+        {
+            throw new BusinessRuleException("delivery.invalid_location", "The GPS location is not a valid place on Earth.");
         }
 
         var receiver = receiverName.Trim();
@@ -238,6 +286,8 @@ public class Delivery : Entity
         var trimmedNote = note?.Trim();
         Note = string.IsNullOrEmpty(trimmedNote) ? null : trimmedNote;
         ReceiverName = receiver;
+        DeliveredLatitude = location?.Latitude;
+        DeliveredLongitude = location?.Longitude;
         Status = DeliveryStatus.Delivered;
         DeliveredAt = now;
         UpdatedAt = now;

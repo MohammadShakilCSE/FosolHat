@@ -15,9 +15,19 @@ public interface IDriverService
     Task<DeliveryDto> PickUpAsync(Guid deliveryId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Hands the delivery over with the accepted quantity of every product. Throws BusinessRuleException
-    /// (delivery.not_out_for_delivery, delivery.receiver_required, delivery.line_missing, delivery_line.not_found,
-    /// delivery_line.invalid_quantity, delivery_line.whole_units_only).
+    /// Hands the delivery over with the accepted quantity of every product, and the GPS location if shared.
+    /// Throws BadRequestException (delivery.location_incomplete) and BusinessRuleException
+    /// (delivery.not_out_for_delivery, delivery.photo_required, delivery.invalid_location, delivery.receiver_required,
+    /// delivery.line_missing, delivery_line.not_found, delivery_line.invalid_quantity, delivery_line.whole_units_only).
     /// </summary>
     Task<DeliveryDto> CompleteAsync(Guid deliveryId, CompleteDeliveryRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Adds (or replaces) the photo at the door, after pick-up. Throws BadRequestException (delivery.photo_too_large,
+    /// delivery.photo_invalid) and BusinessRuleException (delivery.not_out_for_delivery).
+    /// </summary>
+    Task<DeliveryDto> AddProofPhotoAsync(Guid deliveryId, Stream photo, CancellationToken cancellationToken);
+
+    /// <summary>The photo at the door of one of the driver's deliveries. Throws NotFoundException (delivery.no_photo).</summary>
+    Task<DeliveryPhoto> GetProofPhotoAsync(Guid deliveryId, CancellationToken cancellationToken);
 }

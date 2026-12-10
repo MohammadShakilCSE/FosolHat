@@ -33,6 +33,7 @@ Settings lets admins **switch features on or off and change limits while the API
 | `cycles.auto_lock_enabled` | Boolean | `true` | | Lock cycles automatically at their cut-off |
 | `ordering.prepaid_hold_enabled` | Boolean | `true` | | Put a prepaid buyer's order on hold at the cut-off when their wallet doesn't cover it ([Ordering](ordering.md)) |
 | `ordering.prepaid_hold_hours` | Integer | 12 | 1–72 | How long a held order waits for payment before it is cancelled |
+| `fulfillment.proof_photo_required` | Boolean | `false` | | Drivers must add a photo at the door before marking a delivery delivered ([Fulfillment](fulfillment.md)) |
 | `notifications.cutoff_reminder_hours` | Integer | 3 | 0–24 | How many hours before the cut-off buyers with a draft order get a reminder SMS; 0 = none ([Notifications](notifications.md)) |
 
 Keep this table up to date when a business area adds a setting.

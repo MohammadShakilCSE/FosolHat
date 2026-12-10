@@ -7534,6 +7534,79 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/deliveries/{deliveryId}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The driver's photo at the buyer's door (proof of delivery). */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    deliveryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/jpeg": components["schemas"]["FileContentResult"];
+                        "image/png": components["schemas"]["FileContentResult"];
+                        "image/webp": components["schemas"]["FileContentResult"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `delivery.not_found` or `delivery.no_photo`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/deliveries/drivers": {
         parameters: {
             query?: never;
@@ -7750,6 +7823,8 @@ export interface paths {
         /**
          * Hands the delivery over: who received it, and how much of every product they accepted (the rest goes back).
          *     The buyer pays for the accepted quantities only.
+         * @description Send the phone's GPS position as `latitude` and `longitude` when the driver allows it (both or neither).
+         *     When the setting `fulfillment.proof_photo_required` is on, add the photo first (POST .../photo).
          */
         post: {
             parameters: {
@@ -7779,7 +7854,7 @@ export interface paths {
                         "text/json": components["schemas"]["DeliveryDto"];
                     };
                 };
-                /** @description Receiver name missing, a quantity below 0, or note too long. */
+                /** @description Receiver name missing, a quantity below 0, note too long, a coordinate out of range, or `delivery.location_incomplete`. */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -7824,9 +7899,170 @@ export interface paths {
                     };
                 };
                 /**
-                 * @description `delivery.not_out_for_delivery`, `delivery.receiver_required`, `delivery.line_missing`, `delivery_line.not_found`,
+                 * @description `delivery.not_out_for_delivery`, `delivery.photo_required`, `delivery.invalid_location`, `delivery.receiver_required`, `delivery.line_missing`, `delivery_line.not_found`,
                  *     `delivery_line.invalid_quantity` (more than ordered), `delivery_line.whole_units_only`.
                  */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field/deliveries/{deliveryId}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The photo at the door of one of the driver's deliveries. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    deliveryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/jpeg": components["schemas"]["FileContentResult"];
+                        "image/png": components["schemas"]["FileContentResult"];
+                        "image/webp": components["schemas"]["FileContentResult"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `delivery.not_yours`. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `delivery.not_found` or `delivery.no_photo`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Adds the photo at the buyer's door (proof of delivery), or replaces it: multipart/form-data with the image
+         *     (JPEG, PNG or WebP, at most 5 MB) in a field named "photo". Allowed after pick-up, also after delivery.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    deliveryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        photo?: components["schemas"]["IFormFile"];
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DeliveryDto"];
+                        "application/json": components["schemas"]["DeliveryDto"];
+                        "text/json": components["schemas"]["DeliveryDto"];
+                    };
+                };
+                /** @description No photo, `delivery.photo_invalid` or `delivery.photo_too_large`. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `delivery.not_yours`. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `delivery.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `delivery.not_out_for_delivery`: not picked up yet. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -10892,6 +11128,16 @@ export interface components {
             lines: components["schemas"]["AcceptedLineRequest"][];
             /** @description Optional, e.g. why something was refused. */
             note: null | string;
+            /**
+             * Format: double
+             * @description Where the driver's phone is (GPS), or null when the driver didn't share it. Send both or neither.
+             */
+            latitude?: null | number;
+            /**
+             * Format: double
+             * @description See Latitude.
+             */
+            longitude?: null | number;
         };
         /** @description The buyer came back from the provider. */
         ConfirmTopUpRequest: {
@@ -11148,6 +11394,18 @@ export interface components {
             lines: components["schemas"]["DeliveryLineDto"][];
             /** @description The packed crates, in packing order. */
             crates: components["schemas"]["CrateDto"][];
+            /** @description True when the driver took a photo at the door (GET .../photo returns it). */
+            hasProofPhoto: boolean;
+            /**
+             * Format: double
+             * @description Where the driver's phone was at hand-over (GPS), or null.
+             */
+            deliveredLatitude: null | number;
+            /**
+             * Format: double
+             * @description See DeliveredLatitude.
+             */
+            deliveredLongitude: null | number;
             /**
              * Format: date-time
              * @description When packing was finished (UTC), or null.
