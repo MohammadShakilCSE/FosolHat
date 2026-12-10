@@ -6,7 +6,7 @@ using Microsoft.Extensions.Logging;
 namespace FosolHat.Infrastructure.Notifications;
 
 /// <summary>
-/// Once a minute while the API is running: queues the SMS about deliveries, then sends the messages that are due.
+/// Once a minute while the API is running: queues the SMS about deliveries and complaints, then sends the messages that are due.
 /// Each message has a dedupe key, so a delay or a repeated run never sends a message twice.
 /// </summary>
 public class NotificationJobsBackgroundService : BackgroundService
@@ -42,6 +42,7 @@ public class NotificationJobsBackgroundService : BackgroundService
             using var scope = _scopeFactory.CreateScope();
             var jobService = scope.ServiceProvider.GetRequiredService<INotificationJobService>();
             await jobService.QueueDeliveryMessagesAsync(stoppingToken);
+            await jobService.QueueComplaintMessagesAsync(stoppingToken);
             await jobService.SendDueMessagesAsync(stoppingToken);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

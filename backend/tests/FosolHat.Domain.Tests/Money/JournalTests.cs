@@ -77,4 +77,18 @@ public class JournalTests
         var exception = Assert.Throws<BusinessRuleException>(() => Journal.Adjustment(_organizationId, 0, "Nothing", _userId, Now));
         Assert.Equal("money.invalid_amount", exception.Code);
     }
+
+    [Fact]
+    public void A_complaint_credit_adds_to_the_wallet_from_refunds()
+    {
+        var complaintId = Guid.NewGuid();
+
+        var journal = Journal.ComplaintCredit(_organizationId, complaintId, 120, "Complaint credit: Tomato", Now);
+
+        Assert.Equal(JournalType.ComplaintCredit, journal.Type);
+        Assert.Equal(complaintId, journal.ReferenceId);
+        Assert.Equal(120, WalletChange(journal));
+        Assert.Equal(-120, journal.Entries.Single(e => e.Account == LedgerAccount.Refunds).Amount);
+        Assert.Equal(0, journal.Entries.Sum(e => e.Amount));
+    }
 }

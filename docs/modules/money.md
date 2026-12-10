@@ -9,6 +9,7 @@
    - When a delivery is **delivered**, a background job **charges** its delivered total. The buyer pays only for what they accepted at the door, so no refund step is needed.
    - A negative balance means the buyer owes us.
    - Ops can **adjust** a wallet by hand, for example a goodwill credit or a correction, and must give a reason.
+   - When ops **credit a complaint** ([Support](support.md)), a background job puts the credit into the wallet.
 2. **Farmer payouts.** For each cycle, ops build a **payout batch** from the harvests the hub agents weighed. They download a **bKash bulk-payment CSV**, send the money, then **mark the batch paid**.
 
 Everything is written to a **double-entry ledger**:
@@ -22,8 +23,8 @@ Everything is written to a **double-entry ledger**:
 
 | Field | Meaning |
 |---|---|
-| `Type` | `TopUp`, `DeliveryCharge`, `FarmerPayout`, `Adjustment` |
-| `ReferenceId` | What it is about: the delivery for a charge, the payout for a farmer payout, otherwise null |
+| `Type` | `TopUp`, `DeliveryCharge`, `FarmerPayout`, `Adjustment`, `ComplaintCredit` |
+| `ReferenceId` | What it is about: the delivery for a charge, the payout for a farmer payout, the complaint for a complaint credit, otherwise null |
 | `Description` | Shown in the wallet history, e.g. "bKash · TX8F3K2L", "Delivery on 9 Dec 2026", or the adjustment reason |
 | `CreatedByUserId` | The ops user who recorded it; null for the background job |
 | `Entries` | Two `LedgerEntry` rows: `Account`, `OwnerId` (the organization or farmer, or null), `Amount` (negative = out, positive = in) |
@@ -37,13 +38,14 @@ The accounts (`LedgerAccount`) and the movements each journal type makes:
 | `FarmerPayout` | `PaymentsSent` | `FarmerPurchases` (farmer) |
 | `Adjustment` (positive) | `Adjustments` | `BuyerWallet` (organization) |
 | `Adjustment` (negative) | `BuyerWallet` (organization) | `Adjustments` |
+| `ComplaintCredit` | `Refunds` | `BuyerWallet` (organization) |
 
 A wallet balance is the sum of the `BuyerWallet` entries with that organization as owner. Over the whole ledger, all entries add up to 0.
 
 Rules:
 
 - **Amounts** must be above 0, at most 10,000,000 and have at most 2 decimals (`money.invalid_amount`). An adjustment can be negative but not 0, and needs a reason of 2–200 characters (`money.reason_required`).
-- Journals are created only through the static methods `Journal.TopUp`, `DeliveryCharge`, `FarmerPayout` and `Adjustment`, so every journal balances.
+- Journals are created only through the static methods `Journal.TopUp`, `DeliveryCharge`, `FarmerPayout`, `Adjustment` and `ComplaintCredit`, so every journal balances.
 - **One journal per thing.** `(type, reference_id)` is unique, so a delivery can't be charged twice and a payout can't be paid twice, even if the job runs twice at once.
 
 ### Delivery charges (`MoneyJobService.ChargeDeliveredOrdersAsync`)
@@ -52,6 +54,12 @@ Rules:
 - It reads the deliveries delivered in the **last 30 days** through `IDeliveryLookup`, which Fulfillment implements.
 - It charges each one that has no `DeliveryCharge` journal yet. Deliveries with a delivered total of 0 are skipped.
 - The description is "Delivery on d MMM yyyy", using the delivery date in Bangladesh time.
+
+### Complaint credits (`MoneyJobService.CreditComplaintsAsync`)
+
+- The same background job, every minute.
+- It reads complaints resolved in the **last 30 days** through `IComplaintLookup`, which Support implements.
+- It books each **credited** complaint that has no `ComplaintCredit` journal yet, with the description "Complaint credit: {product}".
 
 ### PayoutBatch and Payout (`Domain/Money/PayoutBatch.cs`, `Payout.cs`)
 
@@ -146,10 +154,11 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Money/Services/IMoneyJobService.cs`, `MoneyJobService.cs` | The job that charges delivered orders |
 | `FosolHat.Application/Common/IDeliveryLookup.cs`, `FosolHat.Infrastructure/Fulfillment/DeliveryLookup.cs` | How Money reads delivered orders (implemented by Fulfillment) |
 | `FosolHat.Application/Common/IFarmerEarningsLookup.cs`, `FosolHat.Infrastructure/Supply/FarmerEarningsLookup.cs` | How Money reads farmer earnings (implemented by Supply) |
+| `FosolHat.Application/Common/IComplaintLookup.cs`, `FosolHat.Infrastructure/Support/ComplaintLookup.cs` | How Money reads credited complaints (implemented by Support) |
 | `FosolHat.Application/Common/IOrganizationLookup.cs`, `ICycleLookup.cs` | Buyer names and cycle names |
 | `FosolHat.Infrastructure/Money/MoneyDbContext.cs` | EF Core context for schema `money`; also the unit of work |
 | `FosolHat.Infrastructure/Money/LedgerRepository.cs`, `PayoutBatchRepository.cs`, `*Configuration.cs` | Queries and tables |
-| `FosolHat.Infrastructure/Money/MoneyJobsBackgroundService.cs` | Runs the charge job every minute |
+| `FosolHat.Infrastructure/Money/MoneyJobsBackgroundService.cs` | Runs the charge and complaint-credit jobs every minute |
 | `FosolHat.Api/Controllers/Money/WalletController.cs`, `AdminWalletsController.cs`, `AdminPayoutBatchesController.cs` | The endpoints above |
 
 Registration: services in `FosolHat.Application/DependencyInjection.cs`. The DbContext, unit of work, repositories, lookups and background service are in `FosolHat.Infrastructure/DependencyInjection.cs`.
@@ -171,7 +180,6 @@ Frontend:
 
 - **Online top-ups** through bKash, Nagad and SSLCommerz: payment intents, provider webhooks behind an interface, and a nightly reconciliation.
 - **Credit terms and weekly invoices** for `Credit7` buyers, with a credit limit checked when the order locks.
-- **Complaint credits** from Support.
 - **Reports:** sales and farmer purchases per cycle, built from the ledger accounts.
 
 More detail: [docs/architecture.md](../architecture.md), sections 5 and 6.

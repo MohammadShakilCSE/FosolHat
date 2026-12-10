@@ -7,7 +7,7 @@ namespace FosolHat.Application.Notifications.Services;
 
 public class NotificationJobService : INotificationJobService
 {
-    // Messages about older deliveries are not worth sending any more ("your order is on the way" a day later).
+    // Messages about older events are not worth sending any more ("your order is on the way" a day later).
     private static readonly TimeSpan LookBack = TimeSpan.FromHours(12);
 
     // At most this many messages per run, so one run stays short; the rest go a minute later.
@@ -18,6 +18,8 @@ public class NotificationJobService : INotificationJobService
     private readonly ISmsSender _smsSender;
     private readonly IDeliveryLookup _deliveryLookup;
     private readonly IUserLookup _userLookup;
+    private readonly IComplaintLookup _complaintLookup;
+    private readonly IOrganizationLookup _organizationLookup;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<NotificationJobService> _logger;
 
@@ -27,6 +29,8 @@ public class NotificationJobService : INotificationJobService
         ISmsSender smsSender,
         IDeliveryLookup deliveryLookup,
         IUserLookup userLookup,
+        IComplaintLookup complaintLookup,
+        IOrganizationLookup organizationLookup,
         TimeProvider timeProvider,
         ILogger<NotificationJobService> logger)
     {
@@ -35,6 +39,8 @@ public class NotificationJobService : INotificationJobService
         _smsSender = smsSender;
         _deliveryLookup = deliveryLookup;
         _userLookup = userLookup;
+        _complaintLookup = complaintLookup;
+        _organizationLookup = organizationLookup;
         _timeProvider = timeProvider;
         _logger = logger;
     }
@@ -93,6 +99,46 @@ public class NotificationJobService : INotificationJobService
         return queued;
     }
 
+    public async Task<int> QueueComplaintMessagesAsync(CancellationToken cancellationToken)
+    {
+        var now = _timeProvider.GetUtcNow();
+        var complaints = await _complaintLookup.ListResolvedAsync(now - LookBack, cancellationToken);
+        if (complaints.Count == 0)
+        {
+            return 0;
+        }
+
+        var keys = complaints.Select(c => ComplaintKey(c.ComplaintId)).ToList();
+        var existingKeys = await _notificationRepository.ListExistingKeysAsync(keys, cancellationToken);
+
+        var organizationIds = complaints.Select(c => c.OrganizationId).Distinct().ToList();
+        var organizations = await _organizationLookup.ListByIdsAsync(organizationIds, cancellationToken);
+
+        var queued = 0;
+        foreach (var complaint in complaints)
+        {
+            var organization = organizations.Find(o => o.Id == complaint.OrganizationId);
+            if (existingKeys.Contains(ComplaintKey(complaint.ComplaintId)) || organization == null)
+            {
+                continue;
+            }
+
+            var text = complaint.IsCredited
+                ? SmsTexts.ComplaintCredited(complaint.ProductNameBn, complaint.CreditAmount ?? 0)
+                : SmsTexts.ComplaintRejected(complaint.ProductNameBn);
+            Queue(NotificationTemplate.ComplaintResolved, organization.ContactPhone, text, ComplaintKey(complaint.ComplaintId), now);
+            queued++;
+        }
+
+        if (queued > 0)
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            _logger.LogInformation("Queued {Count} complaint messages", queued);
+        }
+
+        return queued;
+    }
+
     public async Task<int> SendDueMessagesAsync(CancellationToken cancellationToken)
     {
         var due = await _notificationRepository.ListDueAsync(_timeProvider.GetUtcNow(), SendBatchSize, cancellationToken);
@@ -129,6 +175,11 @@ public class NotificationJobService : INotificationJobService
     private static string OnTheWayKey(Guid deliveryId)
     {
         return $"delivery-on-the-way:{deliveryId}";
+    }
+
+    private static string ComplaintKey(Guid complaintId)
+    {
+        return $"complaint-resolved:{complaintId}";
     }
 
     private static string CompletedKey(Guid deliveryId)

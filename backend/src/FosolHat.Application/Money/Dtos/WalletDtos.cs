@@ -12,7 +12,7 @@ public record WalletDto(Guid OrganizationId, string? OrganizationName, decimal B
 
 /// <summary>One movement in a wallet.</summary>
 /// <param name="JournalId">The ledger journal.</param>
-/// <param name="Type">TopUp, DeliveryCharge or Adjustment.</param>
+/// <param name="Type">TopUp, DeliveryCharge, Adjustment or ComplaintCredit.</param>
 /// <param name="Description">E.g. "bKash · TX 8F3K2L" or "Delivery on 12 Dec 2026".</param>
 /// <param name="Amount">BDT. Positive = money in, negative = money out.</param>
 /// <param name="CreatedAt">When it was recorded (UTC).</param>

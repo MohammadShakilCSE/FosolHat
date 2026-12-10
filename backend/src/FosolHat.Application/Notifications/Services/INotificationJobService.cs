@@ -9,6 +9,12 @@ public interface INotificationJobService
     /// </summary>
     Task<int> QueueDeliveryMessagesAsync(CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Queues an SMS to the buyer when ops credit or reject their complaint. Each complaint gets one message.
+    /// Returns how many were queued.
+    /// </summary>
+    Task<int> QueueComplaintMessagesAsync(CancellationToken cancellationToken);
+
     /// <summary>Sends the pending messages that are due; failures are retried later. Returns how many were sent.</summary>
     Task<int> SendDueMessagesAsync(CancellationToken cancellationToken);
 }

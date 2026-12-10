@@ -26,6 +26,18 @@ public static class SmsTexts
         return $"ফসল হাট: আপনার অর্ডার পৌঁছেছে। মোট ৳{Amount(deliveredTotal)}। ধন্যবাদ!";
     }
 
+    /// <summary>"ফসল হাট: টমেটো নিয়ে আপনার অভিযোগে ৳60 ওয়ালেটে ফেরত দেওয়া হয়েছে।"</summary>
+    public static string ComplaintCredited(string productNameBn, decimal amount)
+    {
+        return $"ফসল হাট: {productNameBn} নিয়ে আপনার অভিযোগে ৳{Amount(amount)} ওয়ালেটে ফেরত দেওয়া হয়েছে।";
+    }
+
+    /// <summary>"ফসল হাট: টমেটো নিয়ে আপনার অভিযোগটি গ্রহণ করা যায়নি। কারণ ওয়েবসাইটে দেখুন।"</summary>
+    public static string ComplaintRejected(string productNameBn)
+    {
+        return $"ফসল হাট: {productNameBn} নিয়ে আপনার অভিযোগটি গ্রহণ করা যায়নি। কারণ ওয়েবসাইটে দেখুন।";
+    }
+
     /// <summary>"ফসল হাট: এই সপ্তাহে Dhamrai hub-এ আনুন: আলু 50 কেজি, ডিম 10 ডজন।"</summary>
     public static string FarmerAllocation(FarmerAllocationInfo farmer)
     {

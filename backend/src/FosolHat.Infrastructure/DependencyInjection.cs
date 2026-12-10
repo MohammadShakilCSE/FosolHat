@@ -6,6 +6,7 @@ using FosolHat.Application.Identity;
 using FosolHat.Application.Identity.Interfaces;
 using FosolHat.Application.Money.Interfaces;
 using FosolHat.Application.Notifications.Interfaces;
+using FosolHat.Application.Support.Interfaces;
 using FosolHat.Application.Ordering.Interfaces;
 using FosolHat.Application.Settings.Interfaces;
 using FosolHat.Application.Supply.Interfaces;
@@ -15,6 +16,7 @@ using FosolHat.Infrastructure.Fulfillment;
 using FosolHat.Infrastructure.Identity;
 using FosolHat.Infrastructure.Money;
 using FosolHat.Infrastructure.Notifications;
+using FosolHat.Infrastructure.Support;
 using FosolHat.Infrastructure.Ordering;
 using FosolHat.Infrastructure.Settings;
 using FosolHat.Infrastructure.Supply;
@@ -142,7 +144,7 @@ public static class DependencyInjection
         services.AddScoped<IFulfillmentUnitOfWork>(provider => provider.GetRequiredService<FulfillmentDbContext>());
         services.AddScoped<IDeliveryRepository, DeliveryRepository>();
 
-        // How other business areas (Money: charging buyers; Notifications: SMS to buyers) read deliveries.
+        // How other business areas (Money: charging buyers; Notifications: SMS to buyers; Support: complaints) read deliveries.
         services.AddScoped<IDeliveryLookup, DeliveryLookup>();
 
         // ---------- Money ----------
@@ -171,6 +173,19 @@ public static class DependencyInjection
         // Queues delivery SMS and sends the messages that are due, every minute.
         services.AddHostedService<NotificationJobsBackgroundService>();
 
+        // ---------- Support ----------
+        services.AddDbContext<SupportDbContext>(options => options
+            .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", SupportDbContext.Schema))
+            .UseSnakeCaseNamingConvention());
+
+        services.AddScoped<ISupportUnitOfWork>(provider => provider.GetRequiredService<SupportDbContext>());
+        services.AddScoped<IComplaintRepository, ComplaintRepository>();
+        services.Configure<ComplaintPhotoSettings>(configuration.GetSection(ComplaintPhotoSettings.SectionName));
+        services.AddSingleton<IComplaintPhotoStorage, LocalComplaintPhotoStorage>();
+
+        // How other business areas (Money: credits; Notifications: SMS to buyers) read resolved complaints.
+        services.AddScoped<IComplaintLookup, ComplaintLookup>();
+
         // ---------- Settings ----------
         services.AddDbContext<SettingsDbContext>(options => options
             .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", SettingsDbContext.Schema))
@@ -195,6 +210,7 @@ public static class DependencyInjection
         await scope.ServiceProvider.GetRequiredService<FulfillmentDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<MoneyDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<NotificationsDbContext>().Database.MigrateAsync();
+        await scope.ServiceProvider.GetRequiredService<SupportDbContext>().Database.MigrateAsync();
     }
 
     // Without it, photo URLs would have no host, and the website (on another address) couldn't load them.

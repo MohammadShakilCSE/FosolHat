@@ -37,6 +37,658 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/complaints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Complaints, at most 200: open ones oldest first, others newest first. */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Only Open, Credited or Rejected complaints. */
+                    status?: components["schemas"]["ComplaintStatus"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ComplaintDto"][];
+                        "application/json": components["schemas"]["ComplaintDto"][];
+                        "text/json": components["schemas"]["ComplaintDto"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/complaints/{complaintId}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The complaint's photo. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    complaintId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/jpeg": components["schemas"]["FileContentResult"];
+                        "image/png": components["schemas"]["FileContentResult"];
+                        "image/webp": components["schemas"]["FileContentResult"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `complaint.not_found` or `complaint.no_photo`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/complaints/{complaintId}/credit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Credits money back to the buyer's wallet. Returns the complaint. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    complaintId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreditComplaintRequest"];
+                    "text/json": components["schemas"]["CreditComplaintRequest"];
+                    "application/*+json": components["schemas"]["CreditComplaintRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ComplaintDto"];
+                        "application/json": components["schemas"]["ComplaintDto"];
+                        "text/json": components["schemas"]["ComplaintDto"];
+                    };
+                };
+                /** @description Amount missing or out of range, or note too long. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `complaint.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `complaint.already_resolved`, `complaint.invalid_credit` (above the claimed amount), or `request.conflict`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/complaints/{complaintId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rejects the complaint with a note the buyer sees. Returns the complaint. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    complaintId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RejectComplaintRequest"];
+                    "text/json": components["schemas"]["RejectComplaintRequest"];
+                    "application/*+json": components["schemas"]["RejectComplaintRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ComplaintDto"];
+                        "application/json": components["schemas"]["ComplaintDto"];
+                        "text/json": components["schemas"]["ComplaintDto"];
+                    };
+                };
+                /** @description Note missing, shorter than 2 or longer than 500 characters. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `complaint.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `complaint.already_resolved` or `request.conflict`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/complaints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The organization's complaints, newest first. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ComplaintDto"][];
+                        "application/json": components["schemas"]["ComplaintDto"][];
+                        "text/json": components["schemas"]["ComplaintDto"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `complaint.no_organization`: no business or household set up yet. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Reports a problem with a delivered product: multipart/form-data with the request fields and an optional
+         *     photo (JPEG, PNG or WebP, at most 5 MB) in a field named "photo".
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description What happened; required for Other (up to 500 characters). */
+            requestBody: {
+                content: {
+                    "multipart/form-data": {
+                        /** Format: uuid */
+                        DeliveryId?: string;
+                        /** Format: uuid */
+                        ProductId?: string;
+                        Reason?: components["schemas"]["ComplaintReason"];
+                        /** Format: double */
+                        Quantity?: number;
+                        Description?: string;
+                    } & {
+                        photo?: components["schemas"]["IFormFile"];
+                    };
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ComplaintDto"];
+                        "application/json": components["schemas"]["ComplaintDto"];
+                        "text/json": components["schemas"]["ComplaintDto"];
+                    };
+                };
+                /** @description A field missing or out of range, `complaint.photo_invalid` or `complaint.photo_too_large`. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `delivery.not_yours`. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `complaint.no_organization`, `delivery.not_found` or `delivery_line.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /**
+                 * @description `complaint.already_reported`, `complaint.window_closed`, `complaint.invalid_quantity`, `complaint.whole_units_only`,
+                 *     `complaint.description_required` or `complaint.description_too_long`.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/complaints/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The organization's deliveries of the last 3 days, with their products and the complaint deadline. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ComplaintDeliveryDto"][];
+                        "application/json": components["schemas"]["ComplaintDeliveryDto"][];
+                        "text/json": components["schemas"]["ComplaintDeliveryDto"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `complaint.no_organization`: no business or household set up yet. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/complaints/{complaintId}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The photo of one of the organization's complaints. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    complaintId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "image/jpeg": components["schemas"]["FileContentResult"];
+                        "image/png": components["schemas"]["FileContentResult"];
+                        "image/webp": components["schemas"]["FileContentResult"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `complaint.not_yours`. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `complaint.no_organization`, `complaint.not_found` or `complaint.no_photo`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/allocations": {
         parameters: {
             query?: never;
@@ -9094,6 +9746,135 @@ export interface components {
             /** @description Buyer, HubAgent, Driver, Ops or Admin. */
             role: components["schemas"]["UserRole"];
         };
+        /** @description A recent delivery the buyer can complain about. */
+        ComplaintDeliveryDto: {
+            /**
+             * Format: uuid
+             * @description Delivery id.
+             */
+            deliveryId: string;
+            /**
+             * Format: date-time
+             * @description When it was handed over (UTC).
+             */
+            deliveredAt: string;
+            /**
+             * Format: date-time
+             * @description Until when problems can be reported (UTC).
+             */
+            complaintDeadline: string;
+            /** @description True while the deadline has not passed. */
+            canComplain: boolean;
+            /** @description The delivered products. */
+            lines: components["schemas"]["ComplaintDeliveryLineDto"][];
+        };
+        /** @description One delivered product. */
+        ComplaintDeliveryLineDto: {
+            /**
+             * Format: uuid
+             * @description The product.
+             */
+            productId: string;
+            /** @description Name in Bangla. */
+            productNameBn: string;
+            /** @description Name in English. */
+            productNameEn: string;
+            /** @description "Kg", "Piece" or "Dozen". */
+            unit: string;
+            /**
+             * Format: double
+             * @description What was accepted at the door.
+             */
+            acceptedQuantity: number;
+            /**
+             * Format: double
+             * @description Price per unit (BDT).
+             */
+            unitPrice: number;
+            /** @description True when a complaint about this product already exists. */
+            alreadyReported: boolean;
+        };
+        /** @description A complaint, for the buyer and for ops. */
+        ComplaintDto: {
+            /**
+             * Format: uuid
+             * @description Complaint id.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The buyer organization.
+             */
+            organizationId: string;
+            /** @description Its name (ops only; null for the buyer's own list or if it no longer exists). */
+            organizationName: null | string;
+            /**
+             * Format: uuid
+             * @description The delivery.
+             */
+            deliveryId: string;
+            /**
+             * Format: date-time
+             * @description When the delivery was handed over (UTC).
+             */
+            deliveredAt: string;
+            /**
+             * Format: uuid
+             * @description The product.
+             */
+            productId: string;
+            /** @description Name in Bangla. */
+            productNameBn: string;
+            /** @description Name in English. */
+            productNameEn: string;
+            /** @description "Kg", "Piece" or "Dozen". */
+            unit: string;
+            /** @description BadQuality, Damaged, ShortWeight or Other. */
+            reason: components["schemas"]["ComplaintReason"];
+            /**
+             * Format: double
+             * @description How much was bad.
+             */
+            quantity: number;
+            /**
+             * Format: double
+             * @description What that cost the buyer (BDT): the most that can be credited.
+             */
+            claimedAmount: number;
+            /** @description The buyer's words, or null. */
+            description: null | string;
+            /** @description True when a photo was attached (load it from the photo endpoint). */
+            hasPhoto: boolean;
+            /** @description Open, Credited or Rejected. */
+            status: components["schemas"]["ComplaintStatus"];
+            /**
+             * Format: double
+             * @description The money given back (BDT), or null.
+             */
+            creditAmount: null | number;
+            /** @description Ops' note to the buyer, or null. */
+            resolutionNote: null | string;
+            /**
+             * Format: date-time
+             * @description When it was reported (UTC).
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When ops decided (UTC), or null.
+             */
+            resolvedAt: null | string;
+        };
+        /**
+         * @description What was wrong with the product.
+         * @enum {unknown}
+         */
+        ComplaintReason: "BadQuality" | "Damaged" | "ShortWeight" | "Other";
+        /**
+         * @description Open until ops decide: credited (money back to the wallet) or rejected.
+         * @enum {unknown}
+         */
+        ComplaintStatus: "Open" | "Credited" | "Rejected";
         /** @description Hands a delivery over. */
         CompleteDeliveryRequest: {
             /** @description Who received it. */
@@ -9158,6 +9939,16 @@ export interface components {
              * @description Optional: another price list (e.g. last week's) to copy the prices from. Products that are no longer active are left out.
              */
             copyFromPriceListId: null | string;
+        };
+        /** @description Gives money back to the buyer's wallet. */
+        CreditComplaintRequest: {
+            /**
+             * Format: double
+             * @description BDT, above 0 and at most the claimed amount.
+             */
+            amount: number;
+            /** @description Optional note to the buyer. */
+            note: null | string;
         };
         /** @description A weekly cycle. */
         CycleDto: {
@@ -9401,6 +10192,10 @@ export interface components {
             /** @description Their phone number. */
             phoneNumber: string;
         };
+        EntityTagHeaderValue: {
+            tag?: components["schemas"]["StringSegment"];
+            isWeak?: boolean;
+        };
         /** @description A farmer who supplies a hub. */
         FarmerDto: {
             /**
@@ -9435,6 +10230,16 @@ export interface components {
              * @description When the record last changed (UTC).
              */
             updatedAt: string;
+        };
+        FileContentResult: {
+            /** Format: byte */
+            fileContents?: string;
+            contentType?: null | string;
+            fileDownloadName?: null | string;
+            /** Format: date-time */
+            lastModified?: null | string;
+            entityTag?: null | components["schemas"]["EntityTagHeaderValue"];
+            enableRangeProcessing?: boolean;
         };
         /** @description Creates a delivery for every locked order of the cycle that doesn't have one yet. */
         GenerateDeliveriesRequest: {
@@ -9538,7 +10343,7 @@ export interface components {
          * @description Why money moved. Each type always moves money between the same two kinds of account.
          * @enum {unknown}
          */
-        JournalType: "TopUp" | "DeliveryCharge" | "FarmerPayout" | "Adjustment";
+        JournalType: "TopUp" | "DeliveryCharge" | "FarmerPayout" | "Adjustment" | "ComplaintCredit";
         /** @description Body for logging one weighing. */
         LogHarvestRequest: {
             /**
@@ -9614,7 +10419,7 @@ export interface components {
          * @description Which message it is. The text itself is written when the message is queued.
          * @enum {unknown}
          */
-        NotificationTemplate: "DeliveryOnTheWay" | "DeliveryCompleted" | "FarmerAllocation";
+        NotificationTemplate: "DeliveryOnTheWay" | "DeliveryCompleted" | "FarmerAllocation" | "ComplaintResolved";
         /** @description A buyer organization's order for one cycle, with its lines. */
         OrderDto: {
             /**
@@ -10031,6 +10836,11 @@ export interface components {
             /** @description The refresh token from the last login or refresh. */
             refreshToken: string;
         };
+        /** @description Turns a complaint down. */
+        RejectComplaintRequest: {
+            /** @description Why, shown to the buyer (2–500 characters). */
+            note: string;
+        };
         /** @description Body for asking an SMS login code. */
         RequestOtpRequest: {
             /** @description A Bangladeshi mobile number, e.g. "01712345678" or "+8801712345678". */
@@ -10270,6 +11080,15 @@ export interface components {
              */
             quantity: number;
         };
+        StringSegment: {
+            buffer?: null | string;
+            /** Format: int32 */
+            offset?: number;
+            /** Format: int32 */
+            length?: number;
+            value?: null | string;
+            hasValue?: boolean;
+        };
         /**
          * @description How a buyer paid money into their wallet.
          * @enum {unknown}
@@ -10364,7 +11183,7 @@ export interface components {
              * @description The ledger journal.
              */
             journalId: string;
-            /** @description TopUp, DeliveryCharge or Adjustment. */
+            /** @description TopUp, DeliveryCharge, Adjustment or ComplaintCredit. */
             type: components["schemas"]["JournalType"];
             /** @description E.g. "bKash · TX 8F3K2L" or "Delivery on 12 Dec 2026". */
             description: string;

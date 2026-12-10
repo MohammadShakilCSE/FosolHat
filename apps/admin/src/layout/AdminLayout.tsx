@@ -4,6 +4,7 @@ import {
   CalendarOutlined,
   CarOutlined,
   CarryOutOutlined,
+  CustomerServiceOutlined,
   DollarOutlined,
   EnvironmentOutlined,
   HomeOutlined,
@@ -57,6 +58,9 @@ export function AdminLayout() {
     ] },
     { type: "group", label: "Notifications", children: [
       { key: "/admin/notifications", icon: <MessageOutlined />, label: "SMS messages" },
+    ] },
+    { type: "group", label: "Support", children: [
+      { key: "/admin/complaints", icon: <CustomerServiceOutlined />, label: "Complaints" },
     ] },
     { type: "group", label: "Cycles", children: [
       { key: "/admin/cycles", icon: <CalendarOutlined />, label: "Cycles" },

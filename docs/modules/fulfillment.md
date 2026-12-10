@@ -133,7 +133,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Fulfillment/Services/DeliveryDtoBuilder.cs` | Builds `DeliveryDto`s with hub names and driver phone numbers (shared by the three services) |
 | `FosolHat.Application/Common/IOrderLookup.cs`, `IHubLookup.cs` | How Fulfillment reads locked orders (implemented by Ordering) and hubs (implemented by Supply) |
 | `FosolHat.Application/Common/IOrganizationLookup.cs`, `IUserLookup.cs` | Buyers' addresses and drivers (implemented by Identity) |
-| `FosolHat.Infrastructure/Fulfillment/DeliveryLookup.cs` | Implements `IDeliveryLookup` (`Application/Common`): how Money reads delivered orders to charge them, and how Notifications reads picked-up deliveries to SMS buyers |
+| `FosolHat.Infrastructure/Fulfillment/DeliveryLookup.cs` | Implements `IDeliveryLookup` (`Application/Common`): how Money reads delivered orders to charge them, how Notifications reads picked-up deliveries to SMS buyers, and how Support reads a buyer's delivered products for complaints |
 | `FosolHat.Infrastructure/Fulfillment/FulfillmentDbContext.cs` | EF Core context for schema `fulfillment`; also the unit of work |
 | `FosolHat.Infrastructure/Fulfillment/DeliveryRepository.cs`, `*Configuration.cs` | Queries and tables |
 | `FosolHat.Api/Controllers/Fulfillment/AdminDeliveriesController.cs`, `FieldPackingController.cs`, `FieldDeliveriesController.cs` | The endpoints above |

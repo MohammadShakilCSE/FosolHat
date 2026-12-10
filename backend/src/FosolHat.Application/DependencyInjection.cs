@@ -6,6 +6,7 @@ using FosolHat.Application.Identity;
 using FosolHat.Application.Identity.Services;
 using FosolHat.Application.Money.Services;
 using FosolHat.Application.Notifications.Services;
+using FosolHat.Application.Support.Services;
 using FosolHat.Application.Ordering.Services;
 using FosolHat.Application.Fulfillment.Services;
 using FosolHat.Application.Supply.Services;
@@ -70,6 +71,12 @@ public static class DependencyInjection
         // Notifications
         services.AddScoped<INotificationJobService, NotificationJobService>();
         services.AddScoped<IAdminNotificationService, AdminNotificationService>();
+
+        // Support
+        services.AddScoped<IComplaintService, ComplaintService>();
+        services.AddScoped<IAdminComplaintService, AdminComplaintService>();
+        // A helper class shared by the two complaint services, not a boundary: no interface needed.
+        services.AddScoped<ComplaintPhotoReader>();
 
         // Settings
         services.AddMemoryCache();

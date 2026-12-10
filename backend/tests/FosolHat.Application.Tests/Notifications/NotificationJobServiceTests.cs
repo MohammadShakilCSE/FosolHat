@@ -1,6 +1,7 @@
 using FosolHat.Application.Common;
 using FosolHat.Application.Notifications.Interfaces;
 using FosolHat.Application.Notifications.Services;
+using FosolHat.Domain.Common;
 using FosolHat.Domain.Notifications;
 using Microsoft.Extensions.Logging.Abstractions;
 using NSubstitute;
@@ -16,13 +17,15 @@ public class NotificationJobServiceTests
     private readonly ISmsSender _smsSender = Substitute.For<ISmsSender>();
     private readonly IDeliveryLookup _deliveryLookup = Substitute.For<IDeliveryLookup>();
     private readonly IUserLookup _userLookup = Substitute.For<IUserLookup>();
+    private readonly IComplaintLookup _complaintLookup = Substitute.For<IComplaintLookup>();
+    private readonly IOrganizationLookup _organizationLookup = Substitute.For<IOrganizationLookup>();
     private readonly FixedTimeProvider _timeProvider = new();
     private readonly NotificationJobService _service;
 
     public NotificationJobServiceTests()
     {
         _service = new NotificationJobService(
-            _notificationRepository, _unitOfWork, _smsSender, _deliveryLookup, _userLookup, _timeProvider,
+            _notificationRepository, _unitOfWork, _smsSender, _deliveryLookup, _userLookup, _complaintLookup, _organizationLookup, _timeProvider,
             NullLogger<NotificationJobService>.Instance);
         _userLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
         _notificationRepository.ListExistingKeysAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>()).Returns([]);
@@ -74,6 +77,26 @@ public class NotificationJobServiceTests
         Assert.Equal(0, queued);
         _notificationRepository.DidNotReceive().Add(Arg.Any<Notification>());
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_resolved_complaint_gets_one_message_to_the_buyer()
+    {
+        var organization = new OrganizationInfo(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5", "Dhanmondi");
+        var credited = new ResolvedComplaintInfo(Guid.NewGuid(), organization.Id, true, 60, "টমেটো", "Tomato", _timeProvider.Now);
+        var rejected = new ResolvedComplaintInfo(Guid.NewGuid(), organization.Id, false, null, "আলু", "Potato", _timeProvider.Now);
+        _complaintLookup.ListResolvedAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([credited, rejected]);
+        _organizationLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([organization]);
+
+        var queued = await _service.QueueComplaintMessagesAsync(CancellationToken.None);
+
+        Assert.Equal(2, queued);
+        _notificationRepository.Received(1).Add(Arg.Is<Notification>(n =>
+            n.Template == NotificationTemplate.ComplaintResolved
+            && n.RecipientPhone == "+8801711111111"
+            && n.Text.Contains("৳60")
+            && n.DedupeKey == $"complaint-resolved:{credited.ComplaintId}"));
+        _notificationRepository.Received(1).Add(Arg.Is<Notification>(n => n.Text.Contains("আলু") && n.Text.Contains("গ্রহণ করা যায়নি")));
     }
 
     [Fact]

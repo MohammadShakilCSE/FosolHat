@@ -100,8 +100,8 @@ public class AdminProductsController : ControllerBase
     [HttpPut("{productId:guid}/image")]
     [Consumes("multipart/form-data")]
     // A little room above the photo limit for the rest of the form, so a 5 MB photo isn't cut off.
-    [RequestSizeLimit(ProductImageFormat.MaxSizeInBytes + 100_000)]
-    [RequestFormLimits(MultipartBodyLengthLimit = ProductImageFormat.MaxSizeInBytes + 100_000)]
+    [RequestSizeLimit(ImageFormat.MaxSizeInBytes + 100_000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = ImageFormat.MaxSizeInBytes + 100_000)]
     [ProducesResponseType<ProductDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
