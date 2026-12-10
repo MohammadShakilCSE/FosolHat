@@ -3,7 +3,7 @@
 import type { Schema } from "@fosolhat/api-client/fetch";
 import { useTranslations } from "next-intl";
 import { useState, useTransition, type FormEvent } from "react";
-import { addStaff, removeStaff, type OrganizationResult } from "@/organizations/actions";
+import { cancelInvitation, inviteStaff, leaveOrganization, removeStaff, type OrganizationResult } from "@/organizations/actions";
 
 type Organization = Schema<"OrganizationDto">;
 
@@ -12,10 +12,15 @@ interface StaffListProps {
   /** Only the owner adds and removes staff. */
   isOwner: boolean;
   onChanged: (organization: Organization) => void;
+  /** Called after a staff member left the business. */
+  onLeft: () => void;
 }
 
-/** Everyone who orders for the organization. The owner adds staff by phone number and removes them. */
-export function StaffList({ organization, isOwner, onChanged }: StaffListProps) {
+/**
+ * Everyone who orders for the organization. The owner invites staff by phone number (they join by accepting),
+ * cancels invitations and removes staff. Staff can leave.
+ */
+export function StaffList({ organization, isOwner, onChanged, onLeft }: StaffListProps) {
   const t = useTranslations();
   const [phoneNumber, setPhoneNumber] = useState("");
   const [errorCode, setErrorCode] = useState<string | null>(null);
@@ -32,9 +37,21 @@ export function StaffList({ organization, isOwner, onChanged }: StaffListProps) 
     });
   }
 
-  function add(event: FormEvent) {
+  function invite(event: FormEvent) {
     event.preventDefault();
-    save(() => addStaff(phoneNumber), () => setPhoneNumber(""));
+    save(() => inviteStaff(phoneNumber), () => setPhoneNumber(""));
+  }
+
+  function leave() {
+    if (window.confirm(t("Organization.leaveConfirm", { name: organization.name }))) {
+      startTransition(async () => {
+        const error = await leaveOrganization();
+        setErrorCode(error);
+        if (error === null) {
+          onLeft();
+        }
+      });
+    }
   }
 
   function remove(userId: string, memberPhone: string) {
@@ -71,8 +88,32 @@ export function StaffList({ organization, isOwner, onChanged }: StaffListProps) 
         ))}
       </ul>
 
+      {isOwner && organization.invitations.length > 0 && (
+        <>
+          <h3 className="mt-5 text-sm font-semibold text-text-secondary">{t("Organization.invitations")}</h3>
+          <ul className="mt-1 divide-y divide-border-light">
+            {organization.invitations.map((invitation) => (
+              <li key={invitation.id} className="flex items-center justify-between gap-4 py-2.5">
+                <div>
+                  <p className="font-medium">{invitation.phoneNumber}</p>
+                  <p className="text-sm text-text-secondary">{t("Organization.invitationWaiting")}</p>
+                </div>
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={() => save(() => cancelInvitation(invitation.id))}
+                  className="rounded-md border border-border px-3 py-1.5 text-sm font-semibold transition-colors duration-200 hover:border-danger hover:text-danger disabled:opacity-60"
+                >
+                  {t("Organization.cancelInvitation")}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
       {isOwner && (
-        <form onSubmit={add} className="mt-4 flex flex-wrap gap-2">
+        <form onSubmit={invite} className="mt-4 flex flex-wrap gap-2">
           <input
             required
             inputMode="tel"
@@ -87,9 +128,21 @@ export function StaffList({ organization, isOwner, onChanged }: StaffListProps) 
             disabled={isSaving}
             className="rounded-md bg-primary px-5 py-2.5 font-semibold text-text-on-primary transition-colors duration-200 hover:bg-primary-hover disabled:opacity-60"
           >
-            {t("Organization.addStaff")}
+            {t("Organization.inviteStaff")}
           </button>
         </form>
+      )}
+      {isOwner && <p className="mt-2 text-sm text-text-secondary">{t("Organization.inviteHelp")}</p>}
+
+      {!isOwner && (
+        <button
+          type="button"
+          disabled={isSaving}
+          onClick={leave}
+          className="mt-4 rounded-md border border-border px-4 py-2 text-sm font-semibold transition-colors duration-200 hover:border-danger hover:text-danger disabled:opacity-60"
+        >
+          {t("Organization.leave")}
+        </button>
       )}
 
       {errorMessage && (

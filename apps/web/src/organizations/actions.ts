@@ -60,15 +60,15 @@ export async function updateOrganization(values: SaveOrganizationRequest): Promi
   }
 }
 
-/** Adds a staff member by phone number. Owner only. */
-export async function addStaff(phoneNumber: string): Promise<OrganizationResult> {
+/** Invites a phone number to join as staff. They join only when they accept. Owner only. */
+export async function inviteStaff(phoneNumber: string): Promise<OrganizationResult> {
   const accessToken = (await cookies()).get(ACCESS_TOKEN_COOKIE)?.value;
   if (accessToken === undefined) {
     return { organization: null, errorCode: "session_expired" };
   }
 
   try {
-    const { data, error, response } = await apiClient.POST("/organizations/mine/members", {
+    const { data, error, response } = await apiClient.POST("/organizations/mine/invitations", {
       body: { phoneNumber: toEnglishDigits(phoneNumber) },
       headers: bearer(accessToken),
     });
@@ -78,6 +78,81 @@ export async function addStaff(phoneNumber: string): Promise<OrganizationResult>
     return { organization: data, errorCode: null };
   } catch {
     return { organization: null, errorCode: "network" };
+  }
+}
+
+/** Takes back an invitation nobody has answered yet. Owner only. */
+export async function cancelInvitation(invitationId: string): Promise<OrganizationResult> {
+  const accessToken = (await cookies()).get(ACCESS_TOKEN_COOKIE)?.value;
+  if (accessToken === undefined) {
+    return { organization: null, errorCode: "session_expired" };
+  }
+
+  try {
+    const { data, error, response } = await apiClient.DELETE("/organizations/mine/invitations/{invitationId}", {
+      params: { path: { invitationId } },
+      headers: bearer(accessToken),
+    });
+    if (data === undefined) {
+      return { organization: null, errorCode: getErrorCode(response.status, error) };
+    }
+    return { organization: data, errorCode: null };
+  } catch {
+    return { organization: null, errorCode: "network" };
+  }
+}
+
+/** Joins the business that sent the invitation, as staff. */
+export async function acceptInvitation(invitationId: string): Promise<OrganizationResult> {
+  const accessToken = (await cookies()).get(ACCESS_TOKEN_COOKIE)?.value;
+  if (accessToken === undefined) {
+    return { organization: null, errorCode: "session_expired" };
+  }
+
+  try {
+    const { data, error, response } = await apiClient.POST("/organizations/invitations/{invitationId}/accept", {
+      params: { path: { invitationId } },
+      headers: bearer(accessToken),
+    });
+    if (data === undefined) {
+      return { organization: null, errorCode: getErrorCode(response.status, error) };
+    }
+    return { organization: data, errorCode: null };
+  } catch {
+    return { organization: null, errorCode: "network" };
+  }
+}
+
+/** Says no to an invitation. Returns an error code, or null when it worked. */
+export async function declineInvitation(invitationId: string): Promise<string | null> {
+  const accessToken = (await cookies()).get(ACCESS_TOKEN_COOKIE)?.value;
+  if (accessToken === undefined) {
+    return "session_expired";
+  }
+
+  try {
+    const { error, response } = await apiClient.POST("/organizations/invitations/{invitationId}/decline", {
+      params: { path: { invitationId } },
+      headers: bearer(accessToken),
+    });
+    return response.ok ? null : getErrorCode(response.status, error);
+  } catch {
+    return "network";
+  }
+}
+
+/** Staff leave the business. Returns an error code, or null when it worked. */
+export async function leaveOrganization(): Promise<string | null> {
+  const accessToken = (await cookies()).get(ACCESS_TOKEN_COOKIE)?.value;
+  if (accessToken === undefined) {
+    return "session_expired";
+  }
+
+  try {
+    const { error, response } = await apiClient.POST("/organizations/mine/leave", { headers: bearer(accessToken) });
+    return response.ok ? null : getErrorCode(response.status, error);
+  } catch {
+    return "network";
   }
 }
 

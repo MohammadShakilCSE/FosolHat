@@ -6,7 +6,7 @@ import { Notice } from "@/components/Notice";
 import { ACCESS_TOKEN_COOKIE } from "@/auth/cookies";
 import { redirect } from "@/i18n/navigation";
 import { apiClient, bearer } from "@/lib/api";
-import { loadMyOrganization } from "@/organizations/load";
+import { loadMyInvitations, loadMyOrganization } from "@/organizations/load";
 import { OrganizationManager } from "./OrganizationManager";
 
 /** The buyer's business or household: set it up the first time, later see and change it and its staff. */
@@ -50,11 +50,14 @@ async function MyOrganization({ locale }: { locale: string }) {
 
   // The buyer's own number is the usual contact phone, so the set-up form starts with it.
   const { data: user } = await apiClient.GET("/auth/me", { headers: bearer(accessToken) });
+  // Someone without a business may have been invited to join one: they choose before setting up their own.
+  const invitations = result.kind === "none" ? await loadMyInvitations(accessToken) : [];
 
   return (
     <OrganizationManager
       initialOrganization={result.kind === "found" ? result.organization : null}
       myPhoneNumber={user?.phoneNumber ?? ""}
+      invitations={invitations}
     />
   );
 }

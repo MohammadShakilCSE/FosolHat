@@ -11,7 +11,7 @@ Identity answers two questions for the whole API: **who is calling** and **what 
 - **Roles.** Every user has one role: `Buyer`, `HubAgent`, `Driver`, `Ops` or `Admin`. Controllers check it with `[Authorize(Roles = Roles.X)]`.
   A role doesn't say *which* records someone may touch; the services check that. **Hub agents** work at one hub and only see and change their hub's farmers, allocations, weighings and deliveries ([Supply](supply.md), [Fulfillment](fulfillment.md): `*.not_in_your_hub`, `field.no_hub`). **Drivers** only handle the deliveries assigned to them (`delivery.not_yours`). **Buyers** only see their organization's orders, wallet and invoices.
 - **Admin user management.** Admins list users, change roles, and block or unblock accounts.
-- **Organizations.** A buyer sets up their business or household (restaurant, shop or household) with a delivery address. They become its **owner** and can add **staff** by phone number. Orders belong to the organization, so every member sees and changes the same weekly order. Ops decide which **market's prices** (Dhaka or HubLocal) each organization orders at.
+- **Organizations.** A buyer sets up their business or household (restaurant, shop or household) with a delivery address. They become its **owner** and can **invite staff** by phone number; the invited person joins only by accepting after they log in, and staff can leave. Orders belong to the organization, so every member sees and changes the same weekly order. Ops decide which **market's prices** (Dhaka or HubLocal) each organization orders at.
 
 **Who uses it:** every app (buyer website, hub agent app, driver app, admin app). Other modules never call Identity's services or tables. They get the caller through `ICurrentUser` and protect endpoints with the `Roles` constants (both in `FosolHat.Application.Common`).
 
@@ -61,8 +61,8 @@ The number `01700000000` becomes **Admin** on its first login (setting `Identity
 | `PhoneNumber` | text, max 20 | Always `+8801XXXXXXXXX`, **unique** |
 | `Role` | `Buyer`, `HubAgent`, `Driver`, `Ops`, `Admin` | Stored and sent as text |
 | `IsActive` | bool | False = blocked by an admin |
-| `CreatedAt` | time | First login, or when an organization owner added the number as staff |
-| `LastLoginAt` | time, nullable | Last SMS login (refresh does not count). Null for staff an owner added who haven't logged in yet |
+| `CreatedAt` | time | First login |
+| `LastLoginAt` | time, nullable | Last SMS login (refresh does not count) |
 
 **Rules:**
 - **Phone numbers are normalized** (`Domain/Common/PhoneNumber.cs`, shared because Supply stores farmers' numbers too): `01712345678`, `8801712345678` and `+880 1712-345678` are the same user. Only Bangladeshi mobile numbers (`013`–`019`) are accepted.
@@ -115,12 +115,13 @@ The number `01700000000` becomes **Admin** on its first login (setting `Identity
 | `Area` | text, 2–100 | Neighbourhood, e.g. "Gulshan"; for planning delivery runs |
 | `Market` | `Dhaka`, `HubLocal` | Whose prices it orders at. **Dhaka for every new organization; only ops change it.** The `Market` enum is shared with Catalog, so it lives in `Domain/Common` |
 | `Members` | `UserId`, `Role` (`Owner`/`Staff`), `AddedAt` | Exactly one owner |
+| `Invitations` | `PhoneNumber`, `InvitedAt` | Waiting invitations; removed when accepted, declined or cancelled. At most 20 |
 
 Rules:
 
-- **A user belongs to at most one organization**: enforced by a unique index on `organization_members.user_id`. Creating a second one gives `organization.already_member`; adding someone who is in another organization gives `organization.user_in_other_organization`.
-- The creator is the **owner**. Only the owner edits the details and adds or removes staff (`organization.not_owner`). The owner can't be removed (`organization.cannot_remove_owner`).
-- **Adding staff by phone:** if nobody has logged in with the number yet, a `Buyer` user is created for it, so the person can log in and order straight away. Numbers of the Fosol Hat team are refused (`organization.member_not_buyer`): users with another role, and the `AdminPhoneNumbers` from the settings (they would otherwise become a buyer before their first login made them Admin).
+- **A user belongs to at most one organization**: enforced by a unique index on `organization_members.user_id`. Creating a second one, or accepting an invitation while in one, gives `organization.already_member`.
+- The creator is the **owner**. Only the owner edits the details, invites and removes staff (`organization.not_owner`). The owner can't be removed (`organization.cannot_remove_owner`) and can't leave (`organization.owner_cannot_leave`); staff can leave.
+- **Staff join by invitation, never without consent.** The owner invites a phone number; no account is created and nothing is looked up, so the answer never tells the owner whether the number has an account, is in another business, or belongs to the Fosol Hat team. The invited person sees the invitation after logging in with that number (`GET /organizations/invitations`) and accepts or declines. Only the user logged in with the invited number can see or answer it; for anyone else it is `organization.invitation_not_found` (404). Team accounts can't accept, since the endpoints are for buyers only. One waiting invitation per number per organization (`organization.already_invited`), at most 20 at once (`organization.too_many_invitations`). (This replaced "add staff by phone", which put people into an organization without asking them; found in the pre-launch security review.)
 - **Default delivery slot:** households get `Afternoon` (2–8 pm), restaurants and shops `Morning` (6–10 am) (`Organization.DefaultDeliverySlotFor`). New orders start with it; buyers change it per order. `IOrganizationLookup` gives it to Ordering as `DefaultDeliverySlot`.
 - **Market changes** apply to orders started afterwards. An order already started this week keeps the market it began with (see [Ordering](ordering.md)).
 - The `organizations` row has a version (`xmin`). If the owner and an admin save at the same moment, the second save gets `request.conflict`.
@@ -139,10 +140,15 @@ Rules:
 | PUT | `/admin/users/{id}/role` | Admin | Change role | 200 | 400, 401, 403, 404, 409 |
 | POST | `/admin/users/{id}/deactivate` | Admin | Block + revoke refresh tokens | 204 | 401, 403, 404, 409 |
 | POST | `/admin/users/{id}/activate` | Admin | Unblock | 204 | 401, 403, 404 |
-| GET | `/organizations/mine` | Buyer | The caller's organization with members and `myRole` | 200 | 401, 403, 404 |
+| GET | `/organizations/mine` | Buyer | The caller's organization with members, `myRole` and (owner only) waiting `invitations` | 200 | 401, 403, 404 |
 | POST | `/organizations` | Buyer | Create one; the caller becomes owner | 201 | 400, 401, 403, 409 |
 | PUT | `/organizations/mine` | Buyer (owner) | Change name, type, contact phone, address, area | 200 | 400, 401, 403, 404, 409 |
-| POST | `/organizations/mine/members` | Buyer (owner) | Add staff by `phoneNumber` | 200 | 400, 401, 403, 404, 409 |
+| POST | `/organizations/mine/invitations` | Buyer (owner) | Invite staff by `phoneNumber`; returns the organization with `invitations` | 200 | 400, 401, 403, 404, 409 |
+| DELETE | `/organizations/mine/invitations/{invitationId}` | Buyer (owner) | Cancel an invitation | 200 | 401, 403, 404, 409 |
+| POST | `/organizations/mine/leave` | Buyer (staff) | Leave the organization | 204 | 401, 403, 404, 409 |
+| GET | `/organizations/invitations` | Buyer | Invitations waiting for the caller's phone number: organization name, type, area | 200 | 401, 403 |
+| POST | `/organizations/invitations/{invitationId}/accept` | Buyer | Join as staff | 200 | 401, 403, 404, 409 |
+| POST | `/organizations/invitations/{invitationId}/decline` | Buyer | Say no; the invitation is removed | 204 | 401, 403, 404, 409 |
 | DELETE | `/organizations/mine/members/{userId}` | Buyer (owner) | Remove staff | 200 | 401, 403, 404, 409 |
 | GET | `/admin/organizations` | Ops, Admin | List, newest first (max 500) | 200 | 401, 403 |
 | GET | `/admin/organizations/{id}` | Ops, Admin | One organization with members | 200 | 401, 403, 404 |
@@ -195,9 +201,11 @@ Content-Type: application/json
 | `organization.not_found` | 404 | No organization with this id (admin) |
 | `organization.not_owner` | 403 | Only the owner may change the organization or its staff |
 | `organization.already_member` | 409 | The caller already belongs to an organization, or the person is already a member |
-| `organization.user_in_other_organization` | 409 | The person to add belongs to another organization |
-| `organization.member_not_buyer` | 409 | The number belongs to the Fosol Hat team |
 | `organization.not_member` | 409 | Removing someone who isn't a member |
+| `organization.already_invited` | 409 | This number already has a waiting invitation from the organization |
+| `organization.too_many_invitations` | 409 | 20 invitations are already waiting |
+| `organization.invitation_not_found` | 404 / 409 | The invitation was cancelled or answered, or is for another number (404 to the invited side, 409 when the owner cancels) |
+| `organization.owner_cannot_leave` | 409 | The owner tried to leave |
 | `organization.cannot_remove_owner` | 409 | Removing the owner |
 | *(validation)* | 400 | Phone number or code format, missing refresh token, unknown role |
 | *(no body)* | 429 | More than 20 requests per minute from this IP |
@@ -212,6 +220,7 @@ Schema **`identity`**. Migrations are in `FosolHat.Infrastructure/Identity/Migra
 | `identity.otp_codes` | `id`, `phone_number`, `code_hash`, `created_at`, `expires_at`, `failed_attempts`, `used_at` | PK `id`; index (`phone_number`, `created_at`); version = PostgreSQL's hidden `xmin` column |
 | `identity.refresh_tokens` | `id`, `user_id`, `token_hash`, `created_at`, `expires_at`, `revoked_at` | PK `id`; **unique** `token_hash`; FK `user_id → users.id` (restrict); version = `xmin` |
 | `identity.organizations` | `id`, `name`, `type`, `contact_phone`, `delivery_address`, `area`, `market`, `created_at`, `updated_at` | PK `id`; version = `xmin` |
+| `identity.organization_invitations` | `id`, `organization_id`, `phone_number`, `invited_at` | PK `id`; FK `organization_id → organizations.id` (cascade); **unique** (`phone_number`, `organization_id`) |
 | `identity.organization_members` | `id`, `organization_id`, `user_id`, `role`, `added_at` | PK `id`; FK `organization_id → organizations.id` (cascade); FK `user_id → users.id` (restrict); **unique** `user_id` (one organization per user) |
 
 **Cleanup job.** `IdentityCleanupBackgroundService` runs `IIdentityCleanupService.CleanUpAsync` at startup and then every hour:
@@ -266,9 +275,9 @@ All paths are under `backend/src/`.
 | `FosolHat.Domain/Common/PhoneNumber.cs`, `FosolHat.Application/Common/BangladeshMobileNumberAttribute.cs` | Phone number normalizing and validation, shared with other areas |
 | `FosolHat.Domain/Identity/Secrets.cs` | Random codes and tokens; SHA-256 hashing |
 | `FosolHat.Application/Identity/Services/IIdentityCleanupService.cs`, `IdentityCleanupService.cs`, `FosolHat.Infrastructure/Identity/IdentityCleanupBackgroundService.cs` | The hourly cleanup of old login codes and refresh tokens |
-| `FosolHat.Domain/Identity/Organization.cs`, `OrganizationMember.cs`, `OrganizationType.cs`, `OrganizationRole.cs` | Buyer organizations and their members |
+| `FosolHat.Domain/Identity/Organization.cs`, `OrganizationMember.cs`, `OrganizationInvitation.cs`, `OrganizationType.cs`, `OrganizationRole.cs` | Buyer organizations and their members |
 | `FosolHat.Application/Identity/Dtos/OrganizationDtos.cs` | Organization shapes with validation |
-| `FosolHat.Application/Identity/Services/IOrganizationService.cs`, `OrganizationService.cs` | The buyer's own organization: create, edit, add and remove staff |
+| `FosolHat.Application/Identity/Services/IOrganizationService.cs`, `OrganizationService.cs` | The buyer's own organization: create, edit, invite and remove staff, accept or decline invitations, leave |
 | `FosolHat.Application/Identity/Services/IOrganizationAdminService.cs`, `OrganizationAdminService.cs` | Ops: list, view, edit, change market |
 | `FosolHat.Application/Common/IOrganizationLookup.cs`, `FosolHat.Infrastructure/Identity/OrganizationLookup.cs` | How other areas read organizations |
 | `FosolHat.Application/Common/IUserLookup.cs`, `FosolHat.Infrastructure/Identity/UserLookup.cs` | How other areas read users |

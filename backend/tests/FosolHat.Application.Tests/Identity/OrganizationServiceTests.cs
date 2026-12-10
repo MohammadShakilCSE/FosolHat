@@ -1,11 +1,9 @@
 using FosolHat.Application.Common;
-using FosolHat.Application.Identity;
 using FosolHat.Application.Identity.Dtos;
 using FosolHat.Application.Identity.Interfaces;
 using FosolHat.Application.Identity.Services;
 using FosolHat.Domain.Common;
 using FosolHat.Domain.Identity;
-using Microsoft.Extensions.Options;
 using NSubstitute;
 using Xunit;
 
@@ -18,7 +16,6 @@ public class OrganizationServiceTests
     private readonly IIdentityUnitOfWork _unitOfWork = Substitute.For<IIdentityUnitOfWork>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly FixedTimeProvider _timeProvider = new();
-    private readonly IdentitySettings _settings = new() { AdminPhoneNumbers = ["01900000000"] };
     private readonly OrganizationService _service;
 
     private readonly User _owner;
@@ -29,10 +26,10 @@ public class OrganizationServiceTests
     {
         _owner = new User("+8801711111111", UserRole.Buyer, _timeProvider.Now);
         _currentUser.UserId.Returns(_owner.Id);
+        _userRepository.GetByIdAsync(_owner.Id, Arg.Any<CancellationToken>()).Returns(_owner);
         _userRepository.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([_owner]);
 
-        _service = new OrganizationService(
-            _organizationRepository, _userRepository, _unitOfWork, _currentUser, _timeProvider, Options.Create(_settings));
+        _service = new OrganizationService(_organizationRepository, _userRepository, _unitOfWork, _currentUser, _timeProvider);
     }
 
     private Organization ExistingOrganization()
@@ -76,46 +73,106 @@ public class OrganizationServiceTests
     }
 
     [Fact]
-    public async Task AddStaff_creates_an_account_for_a_new_number()
+    public async Task Inviting_creates_no_account_and_looks_up_nobody()
     {
         var organization = ExistingOrganization();
 
-        await _service.AddStaffAsync(new AddStaffRequest("01722222222"), CancellationToken.None);
+        var result = await _service.InviteStaffAsync(new InviteStaffRequest("01722222222"), CancellationToken.None);
 
-        _userRepository.Received(1).Add(Arg.Is<User>(u => u.PhoneNumber == "+8801722222222" && u.Role == UserRole.Buyer));
-        Assert.Equal(2, organization.Members.Count);
+        // Looking the number up could tell the owner whether it has an account: the service must not do it.
+        await _userRepository.DidNotReceive().GetByPhoneNumberAsync(Arg.Any<string>(), Arg.Any<CancellationToken>());
+        _userRepository.DidNotReceive().Add(Arg.Any<User>());
+        Assert.Single(organization.Members);
+        Assert.Equal("+8801722222222", Assert.Single(result.Invitations).PhoneNumber);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 
     [Fact]
-    public async Task AddStaff_refuses_someone_in_another_organization()
+    public async Task Inviting_a_current_member_is_refused()
     {
         ExistingOrganization();
-        var other = new User("+8801733333333", UserRole.Buyer, _timeProvider.Now);
-        _userRepository.GetByPhoneNumberAsync(other.PhoneNumber, Arg.Any<CancellationToken>()).Returns(other);
-        _organizationRepository.GetForUserAsync(other.Id, Arg.Any<CancellationToken>()).Returns(new Organization(
-            "Other", OrganizationType.Shop, "+8801733333333", "Somewhere 1", "Banani", other.Id, _timeProvider.Now));
 
         var exception = await Assert.ThrowsAsync<BusinessRuleException>(() =>
-            _service.AddStaffAsync(new AddStaffRequest("01733333333"), CancellationToken.None));
+            _service.InviteStaffAsync(new InviteStaffRequest("01711111111"), CancellationToken.None));
 
-        Assert.Equal("organization.user_in_other_organization", exception.Code);
+        Assert.Equal("organization.already_member", exception.Code);
     }
 
-    [Theory]
-    [InlineData("01900000000")]
-    [InlineData("01744444444")]
-    public async Task AddStaff_refuses_team_numbers(string phoneNumber)
+    // The invited person, logged in, with an invitation from the owner's organization waiting.
+    private (Organization Organization, User Invited, Guid InvitationId) InvitedUser(UserRole role = UserRole.Buyer)
     {
-        ExistingOrganization();
-        // 01900000000 is an admin number in the settings; 01744444444 already has an Ops account.
-        var ops = new User("+8801744444444", UserRole.Ops, _timeProvider.Now);
-        _userRepository.GetByPhoneNumberAsync(ops.PhoneNumber, Arg.Any<CancellationToken>()).Returns(ops);
+        var organization = ExistingOrganization();
+        var invited = new User("+8801722222222", role, _timeProvider.Now);
+        var invitation = organization.Invite(invited.PhoneNumber, _timeProvider.Now);
+        _currentUser.UserId.Returns(invited.Id);
+        _userRepository.GetByIdAsync(invited.Id, Arg.Any<CancellationToken>()).Returns(invited);
+        _organizationRepository.GetByInvitationIdAsync(invitation.Id, Arg.Any<CancellationToken>()).Returns(organization);
+        return (organization, invited, invitation.Id);
+    }
+
+    [Fact]
+    public async Task Accepting_joins_the_organization_as_staff()
+    {
+        var (organization, invited, invitationId) = InvitedUser();
+
+        await _service.AcceptInvitationAsync(invitationId, CancellationToken.None);
+
+        Assert.Equal(OrganizationRole.Staff, organization.RoleOf(invited.Id));
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Accepting_while_in_another_organization_is_refused()
+    {
+        var (organization, invited, invitationId) = InvitedUser();
+        var other = new Organization("Other", OrganizationType.Shop, "+8801755555555", "Road 1, Banani", "Banani", invited.Id, _timeProvider.Now);
+        _organizationRepository.GetForUserAsync(invited.Id, Arg.Any<CancellationToken>()).Returns(other);
 
         var exception = await Assert.ThrowsAsync<BusinessRuleException>(() =>
-            _service.AddStaffAsync(new AddStaffRequest(phoneNumber), CancellationToken.None));
+            _service.AcceptInvitationAsync(invitationId, CancellationToken.None));
 
-        Assert.Equal("organization.member_not_buyer", exception.Code);
+        Assert.Equal("organization.already_member", exception.Code);
+        Assert.Null(organization.RoleOf(invited.Id));
+    }
+
+    [Fact]
+    public async Task Someone_else_cannot_accept_or_see_the_invitation()
+    {
+        var (_, _, invitationId) = InvitedUser();
+        var stranger = new User("+8801799999999", UserRole.Buyer, _timeProvider.Now);
+        _currentUser.UserId.Returns(stranger.Id);
+        _userRepository.GetByIdAsync(stranger.Id, Arg.Any<CancellationToken>()).Returns(stranger);
+
+        var exception = await Assert.ThrowsAsync<NotFoundException>(() =>
+            _service.AcceptInvitationAsync(invitationId, CancellationToken.None));
+
+        Assert.Equal("organization.invitation_not_found", exception.Code);
+    }
+
+    [Fact]
+    public async Task My_invitations_lists_the_inviting_organizations()
+    {
+        var (organization, invited, invitationId) = InvitedUser();
+        _organizationRepository.ListInvitingAsync(invited.PhoneNumber, Arg.Any<CancellationToken>()).Returns([organization]);
+
+        var invitations = await _service.ListMyInvitationsAsync(CancellationToken.None);
+
+        var invitation = Assert.Single(invitations);
+        Assert.Equal(invitationId, invitation.Id);
+        Assert.Equal("Spice Garden", invitation.OrganizationName);
+    }
+
+    [Fact]
+    public async Task Staff_do_not_see_the_invitations()
+    {
+        var (organization, invited, invitationId) = InvitedUser();
+        await _service.AcceptInvitationAsync(invitationId, CancellationToken.None);
+        organization.Invite("+8801733333333", _timeProvider.Now);
+        _organizationRepository.GetForUserAsync(invited.Id, Arg.Any<CancellationToken>()).Returns(organization);
+
+        var result = await _service.GetMineAsync(CancellationToken.None);
+
+        Assert.Empty(result.Invitations);
     }
 
     [Fact]
@@ -123,7 +180,8 @@ public class OrganizationServiceTests
     {
         var organization = ExistingOrganization();
         var staffId = Guid.NewGuid();
-        organization.AddStaff(staffId, _timeProvider.Now);
+        var invitation = organization.Invite("+8801722222222", _timeProvider.Now);
+        organization.AcceptInvitation(invitation.Id, staffId, "+8801722222222", _timeProvider.Now);
         _currentUser.UserId.Returns(staffId);
         _organizationRepository.GetForUserAsync(staffId, Arg.Any<CancellationToken>()).Returns(organization);
 

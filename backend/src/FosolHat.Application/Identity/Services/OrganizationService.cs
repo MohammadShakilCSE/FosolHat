@@ -3,7 +3,6 @@ using FosolHat.Application.Identity.Dtos;
 using FosolHat.Application.Identity.Interfaces;
 using FosolHat.Domain.Common;
 using FosolHat.Domain.Identity;
-using Microsoft.Extensions.Options;
 
 namespace FosolHat.Application.Identity.Services;
 
@@ -14,22 +13,19 @@ public class OrganizationService : IOrganizationService
     private readonly IIdentityUnitOfWork _unitOfWork;
     private readonly ICurrentUser _currentUser;
     private readonly TimeProvider _timeProvider;
-    private readonly IdentitySettings _settings;
 
     public OrganizationService(
         IOrganizationRepository organizationRepository,
         IUserRepository userRepository,
         IIdentityUnitOfWork unitOfWork,
         ICurrentUser currentUser,
-        TimeProvider timeProvider,
-        IOptions<IdentitySettings> settings)
+        TimeProvider timeProvider)
     {
         _organizationRepository = organizationRepository;
         _userRepository = userRepository;
         _unitOfWork = unitOfWork;
         _currentUser = currentUser;
         _timeProvider = timeProvider;
-        _settings = settings.Value;
     }
 
     public async Task<OrganizationDto> GetMineAsync(CancellationToken cancellationToken)
@@ -71,44 +67,86 @@ public class OrganizationService : IOrganizationService
         return await ToDtoAsync(organization, cancellationToken);
     }
 
-    public async Task<OrganizationDto> AddStaffAsync(AddStaffRequest request, CancellationToken cancellationToken)
+    public async Task<OrganizationDto> InviteStaffAsync(InviteStaffRequest request, CancellationToken cancellationToken)
     {
         var organization = await LoadMineAsOwnerAsync(cancellationToken);
-        var now = _timeProvider.GetUtcNow();
         var phoneNumber = NormalizePhone(request.PhoneNumber);
 
-        // Admin numbers from the settings become Admin at their first login. Don't make them a buyer here first.
-        if (IsAdminPhoneNumber(phoneNumber))
+        // We deliberately don't look up who owns the number: the answer must not tell the owner whether the number
+        // has an account, is in another business or belongs to the Fosol Hat team. Those checks happen on accept.
+        var memberIds = organization.Members.Select(m => m.UserId).ToList();
+        var members = await _userRepository.ListByIdsAsync(memberIds, cancellationToken);
+        if (members.Exists(u => u.PhoneNumber == phoneNumber))
         {
-            throw new BusinessRuleException("organization.member_not_buyer", "This number belongs to the Fosol Hat team; it can't be staff.");
+            throw new BusinessRuleException("organization.already_member", "This person is already a member of your organization.");
         }
 
-        var user = await _userRepository.GetByPhoneNumberAsync(phoneNumber, cancellationToken);
-        if (user == null)
-        {
-            // Not registered yet: create the account now, so they can log in and order straight away.
-            user = new User(phoneNumber, UserRole.Buyer, now);
-            _userRepository.Add(user);
-        }
-        else
-        {
-            if (user.Role != UserRole.Buyer)
-            {
-                throw new BusinessRuleException("organization.member_not_buyer", "This number belongs to the Fosol Hat team; it can't be staff.");
-            }
-
-            var otherOrganization = await _organizationRepository.GetForUserAsync(user.Id, cancellationToken);
-            if (otherOrganization != null && otherOrganization.Id != organization.Id)
-            {
-                throw new BusinessRuleException(
-                    "organization.user_in_other_organization", "This person already belongs to another organization.");
-            }
-        }
-
-        organization.AddStaff(user.Id, now);
+        organization.Invite(phoneNumber, _timeProvider.GetUtcNow());
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return await ToDtoAsync(organization, cancellationToken);
+    }
+
+    public async Task<OrganizationDto> CancelInvitationAsync(Guid invitationId, CancellationToken cancellationToken)
+    {
+        var organization = await LoadMineAsOwnerAsync(cancellationToken);
+
+        organization.CancelInvitation(invitationId, _timeProvider.GetUtcNow());
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return await ToDtoAsync(organization, cancellationToken);
+    }
+
+    public async Task<List<MyInvitationDto>> ListMyInvitationsAsync(CancellationToken cancellationToken)
+    {
+        var caller = await LoadCallerAsync(cancellationToken);
+        var organizations = await _organizationRepository.ListInvitingAsync(caller.PhoneNumber, cancellationToken);
+
+        var result = new List<MyInvitationDto>();
+        foreach (var organization in organizations)
+        {
+            var invitation = organization.Invitations.First(i => i.PhoneNumber == caller.PhoneNumber);
+            result.Add(new MyInvitationDto(
+                invitation.Id, organization.Id, organization.Name, organization.Type, organization.Area, invitation.InvitedAt));
+        }
+
+        return result.OrderBy(i => i.InvitedAt).ToList();
+    }
+
+    public async Task<OrganizationDto> AcceptInvitationAsync(Guid invitationId, CancellationToken cancellationToken)
+    {
+        var caller = await LoadCallerAsync(cancellationToken);
+
+        // A user belongs to one organization only. (The unique index on members also stops two at the same moment.)
+        var current = await _organizationRepository.GetForUserAsync(caller.Id, cancellationToken);
+        if (current != null)
+        {
+            throw new BusinessRuleException(
+                "organization.already_member", "You already belong to a business. Leave it first to join another one.");
+        }
+
+        var organization = await LoadInvitingAsync(invitationId, caller.PhoneNumber, cancellationToken);
+        organization.AcceptInvitation(invitationId, caller.Id, caller.PhoneNumber, _timeProvider.GetUtcNow());
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return await ToDtoAsync(organization, cancellationToken);
+    }
+
+    public async Task DeclineInvitationAsync(Guid invitationId, CancellationToken cancellationToken)
+    {
+        var caller = await LoadCallerAsync(cancellationToken);
+        var organization = await LoadInvitingAsync(invitationId, caller.PhoneNumber, cancellationToken);
+
+        organization.DeclineInvitation(invitationId, caller.PhoneNumber, _timeProvider.GetUtcNow());
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task LeaveAsync(CancellationToken cancellationToken)
+    {
+        var organization = await LoadMineAsync(cancellationToken);
+
+        organization.Leave(GetCallerId(), _timeProvider.GetUtcNow());
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
     public async Task<OrganizationDto> RemoveStaffAsync(Guid userId, CancellationToken cancellationToken)
@@ -127,6 +165,30 @@ public class OrganizationService : IOrganizationService
         if (organization == null)
         {
             throw new NotFoundException("organization.none", "You don't belong to an organization yet.");
+        }
+
+        return organization;
+    }
+
+    private async Task<User> LoadCallerAsync(CancellationToken cancellationToken)
+    {
+        var user = await _userRepository.GetByIdAsync(GetCallerId(), cancellationToken);
+        if (user == null)
+        {
+            throw new UnauthorizedException("auth.not_logged_in", "Log in first.");
+        }
+
+        return user;
+    }
+
+    // The organization that invited this phone number. An invitation for another number gets the same 404 as a missing
+    // one, so nobody learns about invitations meant for someone else.
+    private async Task<Organization> LoadInvitingAsync(Guid invitationId, string phoneNumber, CancellationToken cancellationToken)
+    {
+        var organization = await _organizationRepository.GetByInvitationIdAsync(invitationId, cancellationToken);
+        if (organization == null || !organization.Invitations.Any(i => i.Id == invitationId && i.PhoneNumber == phoneNumber))
+        {
+            throw new NotFoundException("organization.invitation_not_found", "This invitation no longer exists.");
         }
 
         return organization;
@@ -151,19 +213,6 @@ public class OrganizationService : IOrganizationService
 
         var phoneNumbers = users.ToDictionary(u => u.Id, u => u.PhoneNumber);
         return OrganizationDto.From(organization, phoneNumbers, GetCallerId());
-    }
-
-    private bool IsAdminPhoneNumber(string phoneNumber)
-    {
-        foreach (var adminPhoneNumber in _settings.AdminPhoneNumbers)
-        {
-            if (PhoneNumber.Normalize(adminPhoneNumber) == phoneNumber)
-            {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private Guid GetCallerId()

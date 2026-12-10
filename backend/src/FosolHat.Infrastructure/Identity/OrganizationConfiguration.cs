@@ -24,8 +24,14 @@ public class OrganizationConfiguration : IEntityTypeConfiguration<Organization>
             .IsRequired()
             .OnDelete(DeleteBehavior.Cascade);
 
+        builder.HasMany(o => o.Invitations)
+            .WithOne()
+            .HasForeignKey("OrganizationId")
+            .IsRequired()
+            .OnDelete(DeleteBehavior.Cascade);
+
         // The owner and an admin may edit the same organization at the same moment: only the first save wins
-        // (409 request.conflict). Adding or removing staff also updates UpdatedAt, so this row changes too.
+        // (409 request.conflict). Invitations and staff changes also update UpdatedAt, so this row changes too.
         builder.Property<uint>("Version").IsRowVersion();
     }
 }

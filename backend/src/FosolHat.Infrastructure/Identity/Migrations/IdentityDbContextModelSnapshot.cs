@@ -85,6 +85,39 @@ namespace FosolHat.Infrastructure.Identity.Migrations
                     b.ToTable("organizations", "identity");
                 });
 
+            modelBuilder.Entity("FosolHat.Domain.Identity.OrganizationInvitation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("InvitedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("invited_at");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<string>("PhoneNumber")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("phone_number");
+
+                    b.HasKey("Id")
+                        .HasName("pk_organization_invitations");
+
+                    b.HasIndex("OrganizationId")
+                        .HasDatabaseName("ix_organization_invitations_organization_id");
+
+                    b.HasIndex("PhoneNumber", "OrganizationId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_organization_invitations_phone_number_organization_id");
+
+                    b.ToTable("organization_invitations", "identity");
+                });
+
             modelBuilder.Entity("FosolHat.Domain.Identity.OrganizationMember", b =>
                 {
                     b.Property<Guid>("Id")
@@ -258,6 +291,16 @@ namespace FosolHat.Infrastructure.Identity.Migrations
                     b.ToTable("users", "identity");
                 });
 
+            modelBuilder.Entity("FosolHat.Domain.Identity.OrganizationInvitation", b =>
+                {
+                    b.HasOne("FosolHat.Domain.Identity.Organization", null)
+                        .WithMany("Invitations")
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_organization_invitations_organizations_organization_id");
+                });
+
             modelBuilder.Entity("FosolHat.Domain.Identity.OrganizationMember", b =>
                 {
                     b.HasOne("FosolHat.Domain.Identity.Organization", null)
@@ -287,6 +330,8 @@ namespace FosolHat.Infrastructure.Identity.Migrations
 
             modelBuilder.Entity("FosolHat.Domain.Identity.Organization", b =>
                 {
+                    b.Navigation("Invitations");
+
                     b.Navigation("Members");
                 });
 #pragma warning restore 612, 618

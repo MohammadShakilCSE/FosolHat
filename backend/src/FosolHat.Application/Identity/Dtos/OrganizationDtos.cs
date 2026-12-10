@@ -15,6 +15,7 @@ namespace FosolHat.Application.Identity.Dtos;
 /// <param name="Market">Whose prices it orders at: Dhaka or HubLocal. Set by ops.</param>
 /// <param name="MyRole">The caller's role (Owner or Staff); null when an admin is looking.</param>
 /// <param name="Members">Owner first, then staff in the order they were added.</param>
+/// <param name="Invitations">Invitations not yet accepted or declined, oldest first. Shown to the owner only; empty for staff.</param>
 /// <param name="CreatedAt">When it was created (UTC).</param>
 public record OrganizationDto(
     Guid Id,
@@ -26,11 +27,13 @@ public record OrganizationDto(
     Market Market,
     OrganizationRole? MyRole,
     List<OrganizationMemberDto> Members,
+    List<OrganizationInvitationDto> Invitations,
     DateTimeOffset CreatedAt)
 {
     /// <param name="organization">The organization with its members.</param>
     /// <param name="phoneNumbers">Each member's phone number, by user id.</param>
     /// <param name="callerUserId">The buyer asking (for <see cref="MyRole"/>), or null for an admin.</param>
+    /// <remarks>Staff don't see the invitations: who else the owner asked to join is the owner's business.</remarks>
     public static OrganizationDto From(Organization organization, Dictionary<Guid, string> phoneNumbers, Guid? callerUserId)
     {
         // Owner first, then staff in the order they were added.
@@ -47,9 +50,18 @@ public record OrganizationDto(
             myRole = organization.RoleOf(callerUserId.Value);
         }
 
+        var invitations = new List<OrganizationInvitationDto>();
+        if (myRole != OrganizationRole.Staff)
+        {
+            foreach (var invitation in organization.Invitations.OrderBy(i => i.InvitedAt))
+            {
+                invitations.Add(new OrganizationInvitationDto(invitation.Id, invitation.PhoneNumber, invitation.InvitedAt));
+            }
+        }
+
         return new OrganizationDto(
             organization.Id, organization.Name, organization.Type, organization.ContactPhone, organization.DeliveryAddress,
-            organization.Area, organization.Market, myRole, members, organization.CreatedAt);
+            organization.Area, organization.Market, myRole, members, invitations, organization.CreatedAt);
     }
 }
 
@@ -59,6 +71,22 @@ public record OrganizationDto(
 /// <param name="Role">Owner or Staff.</param>
 /// <param name="AddedAt">When they joined (UTC).</param>
 public record OrganizationMemberDto(Guid UserId, string PhoneNumber, OrganizationRole Role, DateTimeOffset AddedAt);
+
+/// <summary>An invitation the owner sent and nobody has answered yet.</summary>
+/// <param name="Id">Invitation id (to cancel it).</param>
+/// <param name="PhoneNumber">Who is invited, "+8801XXXXXXXXX".</param>
+/// <param name="InvitedAt">When (UTC).</param>
+public record OrganizationInvitationDto(Guid Id, string PhoneNumber, DateTimeOffset InvitedAt);
+
+/// <summary>An invitation for the logged-in user to join an organization as staff.</summary>
+/// <param name="Id">Invitation id (to accept or decline it).</param>
+/// <param name="OrganizationId">The organization.</param>
+/// <param name="OrganizationName">Its name, so the user knows who is asking.</param>
+/// <param name="OrganizationType">Restaurant, Shop or Household.</param>
+/// <param name="Area">Its neighbourhood.</param>
+/// <param name="InvitedAt">When (UTC).</param>
+public record MyInvitationDto(
+    Guid Id, Guid OrganizationId, string OrganizationName, OrganizationType OrganizationType, string Area, DateTimeOffset InvitedAt);
 
 /// <summary>One organization in the admin list.</summary>
 /// <param name="Id">Organization id.</param>
@@ -92,9 +120,9 @@ public record SaveOrganizationRequest(
     [Required][StringLength(500, MinimumLength = 5)] string DeliveryAddress,
     [Required][StringLength(100, MinimumLength = 2)] string Area);
 
-/// <summary>Body for adding a staff member.</summary>
-/// <param name="PhoneNumber">Their Bangladeshi mobile number. They log in with it; an account is created if they have none.</param>
-public record AddStaffRequest([Required][BangladeshMobileNumber] string PhoneNumber);
+/// <summary>Body for inviting someone to join as staff.</summary>
+/// <param name="PhoneNumber">Their Bangladeshi mobile number. They log in with it and accept the invitation.</param>
+public record InviteStaffRequest([Required][BangladeshMobileNumber] string PhoneNumber);
 
 /// <summary>Body for changing an organization's market.</summary>
 /// <param name="Market">Dhaka or HubLocal.</param>

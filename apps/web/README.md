@@ -44,7 +44,7 @@ src/
 │       ├── login/          phone → SMS code → logged in
 │       ├── account/        the logged-in buyer's details, wallet balance, latest orders, "Log out"
 │       ├── order/          this week's order: OrderForm (products + summary + delivery time), QuantityControl (Add, −, +)
-│       ├── organization/   the buyer's business: OrganizationManager, OrganizationForm (set up / edit), StaffList
+│       ├── organization/   the buyer's business: OrganizationManager, OrganizationForm (set up / edit), StaffList (invite, cancel, remove, leave), InvitationList (join or decline)
 │       ├── standing-order/ the order repeated every week: StandingOrderManager (pause, resume, delete)
 │       ├── orders/         one order: delivery steps, ordered vs accepted quantities, total, or "waiting for payment" when
 │       │                   on hold (?id= in the query, so the page shell stays static)
@@ -68,8 +68,8 @@ src/
 ├── complaints/
 │   └── actions.ts          server action: createComplaint (sends the form and photo as multipart/form-data)
 ├── organizations/
-│   ├── actions.ts          server actions: createOrganization, updateOrganization, addStaff, removeStaff
-│   └── load.ts             loadMyOrganization(token): found / none / logged out / team account
+│   ├── actions.ts          server actions: createOrganization, updateOrganization, inviteStaff, cancelInvitation, removeStaff, acceptInvitation, declineInvitation, leaveOrganization
+│   └── load.ts             loadMyOrganization(token): found / none / logged out / team account; loadMyInvitations(token)
 ├── auth/
 │   ├── actions.ts          server actions: requestCode, logIn, logOut
 │   ├── cookies.ts          the two login cookies and how they are saved
