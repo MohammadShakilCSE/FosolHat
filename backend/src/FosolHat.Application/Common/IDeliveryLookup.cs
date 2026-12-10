@@ -30,6 +30,12 @@ public interface IDeliveryLookup
     /// <summary>A cycle's delivered deliveries with their products (Money: the cycle report).</summary>
     Task<List<DeliveredOrderDetailsInfo>> ListDeliveredForCycleAsync(Guid cycleId, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Deliveries handed over at or after <paramref name="from"/> and before <paramref name="toExclusive"/>, with their
+    /// hub and what the buyer accepted per product (Support: complaint rates).
+    /// </summary>
+    Task<List<DeliveredAtHubInfo>> ListDeliveredBetweenAsync(DateTimeOffset from, DateTimeOffset toExclusive, CancellationToken cancellationToken);
+
     /// <summary>Which week and hub these deliveries belong to (Support: complaint reports). Unknown ids are left out.</summary>
     Task<List<DeliveryPlaceInfo>> ListPlacesAsync(IReadOnlyCollection<Guid> deliveryIds, CancellationToken cancellationToken);
 
@@ -62,6 +68,12 @@ public record DeliveryProgressInfo(
     Guid? DriverUserId,
     DateTimeOffset? DeliveredAt,
     decimal? DeliveredTotal);
+
+/// <summary>A delivered delivery with its hub and what the buyer accepted.</summary>
+/// <param name="DeliveryId">Delivery id.</param>
+/// <param name="HubId">The hub that packed it, or null if none was chosen.</param>
+/// <param name="Lines">What the buyer accepted, per product.</param>
+public record DeliveredAtHubInfo(Guid DeliveryId, Guid? HubId, List<AcceptedLineInfo> Lines);
 
 /// <summary>Which week a delivery belongs to and which hub packed it.</summary>
 /// <param name="DeliveryId">Delivery id.</param>

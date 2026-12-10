@@ -1,11 +1,14 @@
+import { DownloadOutlined } from "@ant-design/icons";
 import type { Schema } from "@fosolhat/api-client";
-import { Alert, Card, Col, DatePicker, Row, Statistic, Table, Tag, Typography, type TableColumnsType } from "antd";
+import { Alert, Button, Card, Col, DatePicker, Row, Statistic, Table, Tag, Typography, type TableColumnsType } from "antd";
 import dayjs, { type Dayjs } from "dayjs";
 import { useState } from "react";
 import { api } from "../../api";
 import { getErrorMessage } from "../../common/errors";
 import { formatTaka } from "../../common/format";
 import { PageHeader } from "../../layout/PageHeader";
+import { downloadComplaintFarmersCsv, downloadComplaintProductsCsv } from "./complaintReportCsv";
+import { ComplaintTrend } from "./ComplaintTrend";
 
 type ProductRow = Schema<"ComplaintReportProductDto">;
 type HubRow = Schema<"ComplaintReportHubDto">;
@@ -21,7 +24,9 @@ const productColumns: TableColumnsType<ProductRow> = [
     ),
   },
   { title: "Complaints", align: "right", dataIndex: "complaints" },
-  { title: "Quantity", align: "right", render: (_, row) => `${row.quantity} ${row.unit}` },
+  { title: "Complained", align: "right", render: (_, row) => `${row.quantity} ${row.unit}` },
+  { title: "Delivered", align: "right", render: (_, row) => `${row.deliveredQuantity} ${row.unit}` },
+  { title: "Rate", align: "right", render: (_, row) => percent(row.complaintRatePercent) },
   {
     title: "Reasons",
     render: (_, row) => (
@@ -63,9 +68,16 @@ const farmerColumns: TableColumnsType<FarmerRow> = [
 
 const hubColumns: TableColumnsType<HubRow> = [
   { title: "Hub", dataIndex: "hubName" },
+  { title: "Deliveries", align: "right", dataIndex: "deliveries" },
   { title: "Complaints", align: "right", dataIndex: "complaints" },
+  { title: "Per 100 deliveries", align: "right", render: (_, row) => percent(row.complaintRatePercent).replace("%", "") },
   { title: "Credited", align: "right", render: (_, row) => formatTaka(row.creditedAmount) },
 ];
+
+// "4.4%", or "–" when there was nothing delivered to compare with.
+function percent(value: number | null): string {
+  return value === null ? "–" : `${value}%`;
+}
 
 /**
  * Complaints in a period per product, packing hub and farmer, to find quality problems at the source. Farmers are
@@ -135,7 +147,28 @@ export function ComplaintReportPage() {
         </Col>
       </Row>
 
-      <Card title="Per product" size="small" style={{ marginBottom: 16 }}>
+      <Card title="Last 6 months" size="small" style={{ marginBottom: 16 }}>
+        {report.data && <ComplaintTrend months={report.data.months} />}
+      </Card>
+
+      <Card
+        title="Per product"
+        size="small"
+        style={{ marginBottom: 16 }}
+        extra={
+          <Button
+            size="small"
+            icon={<DownloadOutlined />}
+            disabled={!report.data || report.data.products.length === 0}
+            onClick={() => report.data && downloadComplaintProductsCsv(report.data)}
+          >
+            CSV
+          </Button>
+        }
+      >
+        <Typography.Paragraph type="secondary">
+          Rate: the quantity complained about as a share of what buyers accepted in the period.
+        </Typography.Paragraph>
         <Table<ProductRow>
           rowKey="productId"
           size="small"
@@ -146,7 +179,21 @@ export function ComplaintReportPage() {
         />
       </Card>
 
-      <Card title="Per farmer" size="small" style={{ marginBottom: 16 }}>
+      <Card
+        title="Per farmer"
+        size="small"
+        style={{ marginBottom: 16 }}
+        extra={
+          <Button
+            size="small"
+            icon={<DownloadOutlined />}
+            disabled={!report.data || report.data.farmers.length === 0}
+            onClick={() => report.data && downloadComplaintFarmersCsv(report.data)}
+          >
+            CSV
+          </Button>
+        }
+      >
         <Typography.Paragraph type="secondary">
           Only source: the farmer was the only one who brought that product to the hub that week, so the complaint is about
           their produce. Possible source: one of several farmers.

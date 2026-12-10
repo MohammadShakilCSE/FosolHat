@@ -14,6 +14,9 @@ public class ComplaintReportService : IComplaintReportService
     /// <summary>The longest period, so one report doesn't read years of complaints.</summary>
     public const int MaxDays = 366;
 
+    /// <summary>How many calendar months the trend shows.</summary>
+    public const int TrendMonths = 6;
+
     private readonly IComplaintRepository _complaintRepository;
     private readonly IDeliveryLookup _deliveryLookup;
     private readonly IHarvestSourceLookup _harvestSourceLookup;
@@ -43,10 +46,11 @@ public class ComplaintReportService : IComplaintReportService
             throw new BadRequestException("report.invalid_period", $"Choose a period of 1 to {MaxDays} days, the first day before the last.");
         }
 
-        var complaints = await _complaintRepository.ListCreatedBetweenAsync(
-            BangladeshTime.ToUtc(firstDay, TimeOnly.MinValue),
-            BangladeshTime.ToUtc(lastDay.AddDays(1), TimeOnly.MinValue),
-            cancellationToken);
+        var periodStart = BangladeshTime.ToUtc(firstDay, TimeOnly.MinValue);
+        var periodEnd = BangladeshTime.ToUtc(lastDay.AddDays(1), TimeOnly.MinValue);
+        var complaints = await _complaintRepository.ListCreatedBetweenAsync(periodStart, periodEnd, cancellationToken);
+        // What was delivered in the same period, to turn complaint counts into rates.
+        var delivered = await _deliveryLookup.ListDeliveredBetweenAsync(periodStart, periodEnd, cancellationToken);
 
         // Rejected complaints were judged unfounded: they are in the totals but not held against anyone.
         var counted = complaints.Where(c => c.Status != ComplaintStatus.Rejected).ToList();
@@ -67,23 +71,50 @@ public class ComplaintReportService : IComplaintReportService
             complaints.Sum(c => c.CreditAmount ?? 0),
             withoutKnownFarmer);
 
+        var months = await BuildMonthRowsAsync(lastDay, cancellationToken);
+
         return new ComplaintReportDto(
-            firstDay, lastDay, summary, BuildProductRows(counted), BuildHubRows(counted, places, hubs), farmers.Rows);
+            firstDay,
+            lastDay,
+            summary,
+            BuildProductRows(counted, delivered),
+            BuildHubRows(counted, places, hubs, delivered),
+            farmers.Rows,
+            months);
     }
 
-    private static List<ComplaintReportProductDto> BuildProductRows(List<Complaint> counted)
+    // part / whole as a percentage with 1 decimal, or null when there is nothing to compare with.
+    private static decimal? Percent(decimal part, decimal whole)
+    {
+        if (whole == 0)
+        {
+            return null;
+        }
+
+        return decimal.Round(part / whole * 100, 1, MidpointRounding.AwayFromZero);
+    }
+
+    private static List<ComplaintReportProductDto> BuildProductRows(List<Complaint> counted, List<DeliveredAtHubInfo> delivered)
     {
         var rows = new List<ComplaintReportProductDto>();
         foreach (var product in counted.GroupBy(c => c.ProductId))
         {
             var first = product.First();
+            var complainedQuantity = product.Sum(c => c.Quantity);
+            var deliveredQuantity = delivered
+                .SelectMany(d => d.Lines)
+                .Where(line => line.ProductId == product.Key)
+                .Sum(line => line.AcceptedQuantity);
+
             rows.Add(new ComplaintReportProductDto(
                 product.Key,
                 first.ProductNameBn,
                 first.ProductNameEn,
                 first.Unit,
                 product.Count(),
-                product.Sum(c => c.Quantity),
+                complainedQuantity,
+                deliveredQuantity,
+                Percent(complainedQuantity, deliveredQuantity),
                 product.Sum(c => c.CreditAmount ?? 0),
                 product.Count(c => c.Reason == ComplaintReason.BadQuality),
                 product.Count(c => c.Reason == ComplaintReason.Damaged),
@@ -94,21 +125,73 @@ public class ComplaintReportService : IComplaintReportService
         return rows.OrderByDescending(r => r.Complaints).ThenBy(r => r.ProductNameEn).ToList();
     }
 
-    private static List<ComplaintReportHubDto> BuildHubRows(List<Complaint> counted, List<DeliveryPlaceInfo> places, List<HubInfo> hubs)
+    private static List<ComplaintReportHubDto> BuildHubRows(
+        List<Complaint> counted, List<DeliveryPlaceInfo> places, List<HubInfo> hubs, List<DeliveredAtHubInfo> delivered)
     {
+        // Every hub with complaints or deliveries in the period: a hub with many deliveries and no complaints is good news.
+        var hubIds = counted
+            .Select(c => places.Find(p => p.DeliveryId == c.DeliveryId)?.HubId)
+            .Concat(delivered.Select(d => d.HubId))
+            .Distinct()
+            .ToList();
+
         var rows = new List<ComplaintReportHubDto>();
-        foreach (var hubGroup in counted.GroupBy(c => places.Find(p => p.DeliveryId == c.DeliveryId)?.HubId))
+        foreach (var hubId in hubIds)
         {
             var hubName = "No hub";
-            if (hubGroup.Key != null)
+            if (hubId != null)
             {
-                hubName = hubs.Find(h => h.Id == hubGroup.Key)?.Name ?? "Unknown hub";
+                hubName = hubs.Find(h => h.Id == hubId)?.Name ?? "Unknown hub";
             }
 
-            rows.Add(new ComplaintReportHubDto(hubGroup.Key, hubName, hubGroup.Count(), hubGroup.Sum(c => c.CreditAmount ?? 0)));
+            var hubComplaints = counted.Where(c => places.Find(p => p.DeliveryId == c.DeliveryId)?.HubId == hubId).ToList();
+            var deliveries = delivered.Count(d => d.HubId == hubId);
+            rows.Add(new ComplaintReportHubDto(
+                hubId,
+                hubName,
+                deliveries,
+                hubComplaints.Count,
+                Percent(hubComplaints.Count, deliveries),
+                hubComplaints.Sum(c => c.CreditAmount ?? 0)));
         }
 
-        return rows.OrderByDescending(r => r.Complaints).ThenBy(r => r.HubName).ToList();
+        return rows
+            .OrderByDescending(r => r.ComplaintRatePercent ?? 0)
+            .ThenByDescending(r => r.Complaints)
+            .ThenBy(r => r.HubName)
+            .ToList();
+    }
+
+    // The last TrendMonths calendar months (Bangladesh time) up to the month of lastDay, oldest first.
+    private async Task<List<ComplaintReportMonthDto>> BuildMonthRowsAsync(DateOnly lastDay, CancellationToken cancellationToken)
+    {
+        var firstMonth = new DateOnly(lastDay.Year, lastDay.Month, 1).AddMonths(-(TrendMonths - 1));
+        var afterLastMonth = new DateOnly(lastDay.Year, lastDay.Month, 1).AddMonths(1);
+        var complaints = await _complaintRepository.ListCreatedBetweenAsync(
+            BangladeshTime.ToUtc(firstMonth, TimeOnly.MinValue),
+            BangladeshTime.ToUtc(afterLastMonth, TimeOnly.MinValue),
+            cancellationToken);
+
+        var rows = new List<ComplaintReportMonthDto>();
+        for (var month = firstMonth; month < afterLastMonth; month = month.AddMonths(1))
+        {
+            var inMonth = complaints
+                .Where(c =>
+                {
+                    var reported = BangladeshTime.LocalDate(c.CreatedAt);
+                    return reported.Year == month.Year && reported.Month == month.Month;
+                })
+                .ToList();
+
+            rows.Add(new ComplaintReportMonthDto(
+                month.Year,
+                month.Month,
+                inMonth.Count(c => c.Status != ComplaintStatus.Rejected),
+                inMonth.Count(c => c.Status == ComplaintStatus.Rejected),
+                inMonth.Sum(c => c.CreditAmount ?? 0)));
+        }
+
+        return rows;
     }
 
     // The farmer rows, and which complaints could be traced to at least one farmer.

@@ -82,6 +82,25 @@ public class DeliveryLookup : IDeliveryLookup
         return result;
     }
 
+    public async Task<List<DeliveredAtHubInfo>> ListDeliveredBetweenAsync(
+        DateTimeOffset from, DateTimeOffset toExclusive, CancellationToken cancellationToken)
+    {
+        var deliveries = await _db.Deliveries
+            .AsNoTracking()
+            .Include(d => d.Lines)
+            .Where(d => d.Status == DeliveryStatus.Delivered && d.DeliveredAt >= from && d.DeliveredAt < toExclusive)
+            .ToListAsync(cancellationToken);
+
+        var result = new List<DeliveredAtHubInfo>();
+        foreach (var delivery in deliveries)
+        {
+            var lines = delivery.Lines.Select(line => new AcceptedLineInfo(line.ProductId, line.AcceptedQuantity ?? 0)).ToList();
+            result.Add(new DeliveredAtHubInfo(delivery.Id, delivery.HubId, lines));
+        }
+
+        return result;
+    }
+
     public async Task<List<DeliveryPlaceInfo>> ListPlacesAsync(IReadOnlyCollection<Guid> deliveryIds, CancellationToken cancellationToken)
     {
         return await _db.Deliveries
