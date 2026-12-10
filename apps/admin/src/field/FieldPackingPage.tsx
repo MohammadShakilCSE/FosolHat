@@ -3,6 +3,7 @@ import { Alert, App, Button, Card, Empty, Flex, Input, Space, Spin, Tag, Typogra
 import { api, queryClient } from "../api";
 import { deliveryStatusColors, deliveryStatusLabels } from "../common/deliveryStatus";
 import { getErrorMessage } from "../common/errors";
+import { CameraScanButton } from "./CameraScanButton";
 
 type Delivery = Schema<"DeliveryDto">;
 
@@ -59,6 +60,11 @@ function PackingCard({ delivery }: { delivery: Delivery }) {
     return true;
   }
 
+  // Used by the typed code box and by the camera.
+  function addCrateByCode(code: string): Promise<boolean> {
+    return run(() => addCrate.mutateAsync({ params: { path }, body: { qrCode: code } }), `Crate ${code.toUpperCase()} added`);
+  }
+
   return (
     <Card
       title={delivery.organizationName}
@@ -113,9 +119,12 @@ function PackingCard({ delivery }: { delivery: Delivery }) {
               if (info?.source === "clear" || value.trim() === "") {
                 return;
               }
-              await run(() => addCrate.mutateAsync({ params: { path }, body: { qrCode: value } }), `Crate ${value.toUpperCase()} added`);
+              await addCrateByCode(value);
             }}
           />
+          <div style={{ marginTop: 8 }}>
+            <CameraScanButton onScan={addCrateByCode} />
+          </div>
           <Button
             type="primary"
             size="large"

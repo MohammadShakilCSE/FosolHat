@@ -2,7 +2,7 @@
 
 The web app for the Fosol Hat team (**Ops** and **Admin** roles): products and categories, weekly price lists, cycle schedules and cycles, orders, organizations, farm boxes, hubs, farmers and allocations, deliveries and shipments, users and runtime settings. **Hub agents** and **drivers** use the phone-sized `/field` pages of the same app: agents weigh harvests, pack crates and manage their hub's farmers; drivers pick up and deliver.
 
-Stack: React 19 + TypeScript, [Vite](https://vite.dev), [Ant Design](https://ant.design) for the components, [TanStack Query](https://tanstack.com/query) for loading and caching API data, [React Router](https://reactrouter.com) for pages. API calls go through the typed client in [`packages/api-client`](../../packages/api-client/README.md), generated from the backend's OpenAPI description.
+Stack: React 19 + TypeScript, [Vite](https://vite.dev), [Ant Design](https://ant.design) for the components, [TanStack Query](https://tanstack.com/query) for loading and caching API data, [React Router](https://reactrouter.com) for pages, [qr-scanner](https://github.com/nimiq/qr-scanner) for reading crate stickers with the phone camera. API calls go through the typed client in [`packages/api-client`](../../packages/api-client/README.md), generated from the backend's OpenAPI description.
 
 The same rule as the backend: **a developer with about 2 years of experience must be able to read the code.** Plain components, one page per file, no state-management library beyond TanStack Query.
 
@@ -89,12 +89,15 @@ field/                    the hub agents' and drivers' pages at /field, made for
 ├── FieldHarvestPage.tsx  this week's allocations per farmer; LogHarvestModal weighs or corrects,
 │                         HarvestPhotoButton takes a photo of a weighing; without a connection, weighings wait
 │                         on the phone (weighingQueue.ts, PendingWeighings, useOnline)
+├── CameraScanButton.tsx  "Scan with camera": reads crate QR stickers one after another (packing and loading)
 ├── FieldPackingPage.tsx  one card per buyer: scan crate codes, "Packing done", reopen
 ├── FieldLoadingPage.tsx  load the hub's trucks: scan each crate onto the truck, take off, "Truck left"
 ├── FieldFarmersPage.tsx  search, register and edit the hub's farmers (FieldFarmerFormModal) and their crops
 └── FieldDeliveriesPage.tsx  the driver's route: pick up, deliver (CompleteDeliveryModal: accepted quantities,
                           photo at the door, GPS position)
 ```
+
+**The camera needs https.** Phones only open the camera on an `https://` site (or `localhost`). On a test phone over plain `http://` the "Scan with camera" dialog says the camera could not be opened; typing the code, or a USB/Bluetooth scanner that types into the code box, still works.
 
 ## How a page works
 

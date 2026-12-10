@@ -5,6 +5,7 @@ import { api, queryClient } from "../api";
 import { getErrorMessage } from "../common/errors";
 import { formatDateTime } from "../common/format";
 import { shipmentStatusColor, shipmentStatusLabel } from "../common/shipmentStatus";
+import { CameraScanButton } from "./CameraScanButton";
 
 type Shipment = Schema<"ShipmentDto">;
 type ShipmentDelivery = Schema<"ShipmentDeliveryDto">;
@@ -105,10 +106,11 @@ function TruckCard({ truck }: { truck: Shipment }) {
     return true;
   }
 
-  async function scanCrate(value: string) {
+  // Used by the typed code box and by the camera. Returns whether the crate was loaded.
+  async function scanCrate(value: string): Promise<boolean> {
     const typed = value.trim();
     if (typed === "") {
-      return;
+      return false;
     }
 
     const ok = await run(
@@ -119,6 +121,7 @@ function TruckCard({ truck }: { truck: Shipment }) {
     if (ok) {
       setCode("");
     }
+    return ok;
   }
 
   return (
@@ -149,8 +152,12 @@ function TruckCard({ truck }: { truck: Shipment }) {
               void scanCrate(value);
             }
           }}
-          style={{ marginBottom: 12 }}
         />
+      )}
+      {isLoading && (
+        <div style={{ margin: "8px 0 12px" }}>
+          <CameraScanButton onScan={scanCrate} />
+        </div>
       )}
 
       {truck.deliveries.length === 0 && <Typography.Paragraph type="secondary">Nothing on this truck yet.</Typography.Paragraph>}
