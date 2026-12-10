@@ -5925,6 +5925,95 @@
         }
       }
     },
+    "/admin/online-top-ups": {
+      "get": {
+        "tags": [
+          "AdminOnlineTopUps"
+        ],
+        "summary": "The latest 200 online top-ups, newest first, with the organization and why a failed one failed.",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Only this status: Pending, Completed, Cancelled or Failed.",
+            "schema": {
+              "$ref": "#/components/schemas/OnlineTopUpStatus"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminOnlineTopUpDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminOnlineTopUpDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminOnlineTopUpDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/payout-batches": {
       "get": {
         "tags": [
@@ -7109,6 +7198,407 @@
           },
           "404": {
             "description": "`wallet.no_organization`: the buyer hasn't set up their business or household yet.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wallet/top-ups/options": {
+      "get": {
+        "tags": [
+          "WalletTopUps"
+        ],
+        "summary": "Which providers buyers can pay with right now (empty when online payment is off), and the amount limits.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopUpOptionsDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopUpOptionsDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopUpOptionsDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wallet/top-ups": {
+      "post": {
+        "tags": [
+          "WalletTopUps"
+        ],
+        "summary": "Starts a top-up. Send the buyer to the returned redirectUrl (the provider's payment page).",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartTopUpRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartTopUpRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartTopUpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartTopUpResultDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartTopUpResultDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StartTopUpResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`top_up.provider_off`: that provider is switched off; or invalid input.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`wallet.no_organization`: the buyer hasn't set up their business or household yet.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`top_up.invalid_amount`: below 10 or above 50,000 taka, or more than 2 decimals.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`top_up.provider_unavailable`: the provider refused or isn't answering. Try again later.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/wallet/top-ups/{topUpId}/confirm": {
+      "post": {
+        "tags": [
+          "WalletTopUps"
+        ],
+        "summary": "The buyer came back from the provider. The API asks the provider what happened; if paid, the money is in the\r\nwallet when this returns (status Completed). Calling it again returns the same answer.",
+        "parameters": [
+          {
+            "name": "topUpId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmTopUpRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmTopUpRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmTopUpRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnlineTopUpDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnlineTopUpDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnlineTopUpDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`top_up.not_found`: no such top-up for this buyer's organization.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`request.conflict`: the background job was checking it at the same moment. Try again.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "`top_up.provider_unavailable`: the provider isn't answering. The top-up stays pending and is checked again within minutes.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -14071,6 +14561,49 @@
         },
         "description": "A manual correction of a wallet."
       },
+      "AdminOnlineTopUpDto": {
+        "required": [
+          "topUp",
+          "organizationId",
+          "organizationName",
+          "providerPaymentId",
+          "failureReason"
+        ],
+        "type": "object",
+        "properties": {
+          "topUp": {
+            "description": "The top-up.",
+            "$ref": "#/components/schemas/OnlineTopUpDto"
+          },
+          "organizationId": {
+            "type": "string",
+            "description": "The buyer organization.",
+            "format": "uuid"
+          },
+          "organizationName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Its name, or null if it no longer exists."
+          },
+          "providerPaymentId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The provider's payment id, to look it up in the provider's merchant portal."
+          },
+          "failureReason": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Why it failed, if it did."
+          }
+        },
+        "description": "An online top-up in the ops list, with the organization and why it failed."
+      },
       "AdminOrderSummaryDto": {
         "required": [
           "id",
@@ -14753,6 +15286,22 @@
           }
         },
         "description": "Hands a delivery over."
+      },
+      "ConfirmTopUpRequest": {
+        "required": [
+          "returnedStatus"
+        ],
+        "type": "object",
+        "properties": {
+          "returnedStatus": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The status the provider put in the return address, e.g. \"success\", \"cancel\", \"failure\" (bKash) or \"Success\", \"Aborted\" (Nagad). Only used as a hint: the API asks the provider itself."
+          }
+        },
+        "description": "The buyer came back from the provider."
       },
       "CrateDto": {
         "required": [
@@ -15754,6 +16303,68 @@
         ],
         "description": "Which message it is. The text itself is written when the message is queued."
       },
+      "OnlineTopUpDto": {
+        "required": [
+          "id",
+          "provider",
+          "amount",
+          "status",
+          "transactionId",
+          "createdAt",
+          "finishedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Our id.",
+            "format": "uuid"
+          },
+          "provider": {
+            "description": "Bkash or Nagad.",
+            "$ref": "#/components/schemas/PaymentProvider"
+          },
+          "amount": {
+            "type": "number",
+            "description": "BDT.",
+            "format": "double"
+          },
+          "status": {
+            "description": "Pending, Completed, Cancelled or Failed.",
+            "$ref": "#/components/schemas/OnlineTopUpStatus"
+          },
+          "transactionId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The provider's transaction id once completed."
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When the buyer started it (UTC).",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was completed, cancelled or failed.",
+            "format": "date-time"
+          }
+        },
+        "description": "An online top-up."
+      },
+      "OnlineTopUpStatus": {
+        "enum": [
+          "Pending",
+          "Completed",
+          "Cancelled",
+          "Failed"
+        ],
+        "description": "Where an online top-up is. Only OnlineTopUpStatus.Pending can change; the others are final."
+      },
       "OrderDeliveryDto": {
         "required": [
           "deliveryId",
@@ -16176,6 +16787,13 @@
           }
         },
         "description": "Answer to a code request."
+      },
+      "PaymentProvider": {
+        "enum": [
+          "Bkash",
+          "Nagad"
+        ],
+        "description": "A mobile wallet (MFS) buyers can pay with online."
       },
       "PayoutBatchDto": {
         "required": [
@@ -17092,6 +17710,49 @@
         },
         "description": "One product in a standing order. There is no price: each week's order uses that week's price."
       },
+      "StartTopUpRequest": {
+        "required": [
+          "provider",
+          "amount",
+          "language"
+        ],
+        "type": "object",
+        "properties": {
+          "provider": {
+            "description": "Bkash or Nagad.",
+            "$ref": "#/components/schemas/PaymentProvider"
+          },
+          "amount": {
+            "type": "number",
+            "description": "BDT, 10 to 50,000, at most 2 decimals.",
+            "format": "double"
+          },
+          "language": {
+            "type": "string",
+            "description": "\"en\" or \"bn\": the language of the page the buyer comes back to."
+          }
+        },
+        "description": "A buyer wants to pay into their wallet online."
+      },
+      "StartTopUpResultDto": {
+        "required": [
+          "topUpId",
+          "redirectUrl"
+        ],
+        "type": "object",
+        "properties": {
+          "topUpId": {
+            "type": "string",
+            "description": "Our id.",
+            "format": "uuid"
+          },
+          "redirectUrl": {
+            "type": "string",
+            "description": "The provider's payment page."
+          }
+        },
+        "description": "The top-up was created: send the buyer to RedirectUrl."
+      },
       "StringSegment": {
         "type": "object",
         "properties": {
@@ -17124,9 +17785,38 @@
         "enum": [
           "Cash",
           "Bkash",
+          "Nagad",
           "BankTransfer"
         ],
         "description": "How a buyer paid money into their wallet."
+      },
+      "TopUpOptionsDto": {
+        "required": [
+          "providers",
+          "minAmount",
+          "maxAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "providers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PaymentProvider"
+            },
+            "description": "The switched-on providers, e.g. [\"Bkash\", \"Nagad\"]. Empty when online payment is off."
+          },
+          "minAmount": {
+            "type": "number",
+            "description": "Smallest top-up (BDT).",
+            "format": "double"
+          },
+          "maxAmount": {
+            "type": "number",
+            "description": "Largest top-up (BDT).",
+            "format": "double"
+          }
+        },
+        "description": "How buyers can pay online right now."
       },
       "TopUpRequest": {
         "required": [
@@ -17449,6 +18139,9 @@
       "name": "AdminNotifications"
     },
     {
+      "name": "AdminOnlineTopUps"
+    },
+    {
       "name": "AdminPayoutBatches"
     },
     {
@@ -17456,6 +18149,9 @@
     },
     {
       "name": "Wallet"
+    },
+    {
+      "name": "WalletTopUps"
     },
     {
       "name": "AdminOrganizations"

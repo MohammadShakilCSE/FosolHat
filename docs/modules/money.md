@@ -5,7 +5,8 @@
 **Every taka in and out.** Part 1 covers:
 
 1. **Buyer wallets.** Each buyer organization has a wallet.
-   - Money the buyer pays us is **recorded by ops** as a top-up: cash, bKash or bank transfer.
+   - Buyers **pay online** into their wallet with **bKash** or **Nagad** from the website ("Add money").
+   - Money paid another way is **recorded by ops** as a top-up: cash, bKash, Nagad or bank transfer.
    - When a delivery is **delivered**, a background job **charges** its delivered total. The buyer pays only for what they accepted at the door, so no refund step is needed.
    - A negative balance means the buyer owes us.
    - Ops can **adjust** a wallet by hand, for example a goodwill credit or a correction, and must give a reason.
@@ -61,6 +62,78 @@ Rules:
 - It reads complaints resolved in the **last 30 days** through `IComplaintLookup`, which Support implements.
 - It books each **credited** complaint that has no `ComplaintCredit` journal yet, with the description "Complaint credit: {product}".
 
+### Online top-ups (`Domain/Money/OnlineTopUp.cs`)
+
+A buyer pays into their wallet with bKash or Nagad. Each attempt is an `OnlineTopUp` row:
+
+| Field | Meaning |
+|---|---|
+| `OrganizationId`, `RequestedByUserId` | Whose wallet, and which buyer user started it |
+| `Provider` | `Bkash` or `Nagad` |
+| `Amount` | 10 to 50,000 taka, at most 2 decimals (`top_up.invalid_amount`) |
+| `Status` | `Pending` → `Completed`, `Cancelled` or `Failed`. Only `Pending` can change (`top_up.already_finished`) |
+| `ProviderPaymentId` | The provider's id (bKash `paymentID`, Nagad `paymentReferenceId`), set once the provider accepted the start |
+| `TransactionId` | The provider's transaction id once paid (bKash `trxID`, Nagad `issuerPaymentRefNo`) |
+| `FailureReason` | For ops, e.g. "Expired: not finished within 2 hours." |
+
+**How a payment goes:**
+
+```
+Website "Pay with bKash"   POST /wallet/top-ups {provider, amount, language}
+   → API saves a Pending top-up, then asks the provider to start      (IPaymentGateway.StartAsync)
+   ← { topUpId, redirectUrl }; the browser goes to bKash's or Nagad's page
+Buyer pays (or cancels)
+   → the provider sends the browser to {WebsiteUrl}[/bn]/wallet/top-up?id={topUpId}&status=...
+Website return page       POST /wallet/top-ups/{id}/confirm {returnedStatus}
+   → API asks the provider what happened                             (IPaymentGateway.CheckAsync)
+   → Paid: top-up Completed + a TopUp journal, saved together; the page says "৳500 added to your wallet"
+```
+
+Rules:
+- **The browser is never trusted.** The `status` in the return address is only a hint. The API always asks the provider server to server.
+  - bKash: the money is only taken when we **execute** the payment.
+  - Nagad: the **verify** call decides.
+- **Booked once.** The journal's reference is the top-up (`Journal.OnlineTopUp`, type `TopUp`), and (`type`, `reference_id`) is unique. Calling confirm again just returns the finished top-up without asking the provider. The `xmin` row version stops the return page and the job from both booking it at the same moment (the loser gets `request.conflict`).
+- **Amount check.** If the provider reports a different amount than the top-up's, nothing is booked: the top-up is marked `Failed` ("Amount mismatch … check it by hand") and an error is logged.
+- **The buyer never came back** (closed the browser, lost the connection): `OnlineTopUpJobService`, run every minute by `MoneyJobsBackgroundService`, asks the provider about every top-up that has been pending for more than **5 minutes**. Paid ones are booked. Ones still pending after **2 hours** are marked `Failed` ("Expired").
+- **Provider down:**
+  - When starting: the top-up is marked `Failed`, and the buyer gets `top_up.provider_unavailable` (503).
+  - When confirming: the top-up stays `Pending` and the job finishes it later. The page says "We're checking your payment".
+
+### Payment providers (`Infrastructure/Money/Payments/`)
+
+Each provider implements `IPaymentGateway` (`Application/Money/Interfaces`). Only providers that aren't `Off` are registered, so `GET /wallet/top-ups/options` (and the website's buttons) show only those.
+
+| Provider | Class | How it works |
+|---|---|---|
+| bKash | `BkashGateway` | [Tokenized checkout](https://developer.bka.sh). `token/grant` (token kept for its hour in `BkashTokenStore`) → `create` (returns `bkashURL`) → after the buyer approves: `execute`. If execute isn't `Completed`, `payment/status` says where it is. `cancel`/`failure` in the return address: nothing is executed, so no money moves |
+| Nagad | `NagadGateway` | `check-out/initialize` and `check-out/complete`: the data is RSA-encrypted with Nagad's public key and signed (SHA-256) with our private key. Nagad's answer is decrypted with our private key, and its signature is checked against Nagad's key. Then `verify/payment/{paymentRefId}`. Nagad's order id is the first 20 characters of our top-up id |
+| either | `FakePaymentGateway` | **Development** (`Fake` mode): sends the buyer straight back with `status=success`, and the payment counts as paid. No money moves. Change it to `status=cancel` in the address bar to try a cancel |
+
+Settings: section `Payments` in `appsettings.json`.
+
+| Setting | Default | Notes |
+|---|---|---|
+| `WebsiteUrl` | `http://localhost:3000` | Where providers send the buyer back (`/wallet/top-up`, or `/bn/wallet/top-up`) |
+| `Bkash:Mode`, `Nagad:Mode` | `Off` (`Fake` in Development) | `Off`, `Fake` or `Live`. An unknown value stops the API at startup |
+| `Bkash:BaseUrl` | the sandbox | Production: `https://tokenized.pay.bka.sh/v1.2.0-beta` |
+| `Bkash:AppKey`, `AppSecret`, `Username`, `Password` | empty | **Required in `Live`. Set them as environment variables (`Payments__Bkash__AppSecret`, …); never commit them** |
+| `Nagad:BaseUrl` | the sandbox | Production: the address Nagad gives you |
+| `Nagad:MerchantId`, `MerchantPrivateKey`, `NagadPublicKey` | empty | **Required in `Live`.** Keys as PEM or bare base64. `MerchantNumber` is optional |
+| `Nagad:ServerIp` | `127.0.0.1` | This server's public IPv4, sent in `X-KM-IP-V4` |
+
+**Before going live** (neither provider has been called for real yet; the gateways are tested against fake answers):
+1. Get sandbox accounts from bKash and Nagad and set `Mode` to `Live` with the sandbox `BaseUrl`.
+2. Pay, cancel, and close the browser halfway, with each provider.
+3. Check the transaction ids in their merchant portals.
+4. Switch to the production addresses and keys.
+
+To add a provider (e.g. Rocket or SSLCommerz):
+1. Add it to `PaymentProvider`.
+2. Write a class that implements `IPaymentGateway`.
+3. Give it a `Mode` in `PaymentGatewaySettings` and register it in `Infrastructure/DependencyInjection.cs`.
+4. Add its button text and colour on the website.
+
 ### PayoutBatch and Payout (`Domain/Money/PayoutBatch.cs`, `Payout.cs`)
 
 | Field | Meaning |
@@ -92,6 +165,9 @@ Rules:
 | Method | Path | What it does |
 |---|---|---|
 | GET | `/wallet` | The caller's organization wallet: `balance` and the latest 100 `entries`, newest first |
+| GET | `/wallet/top-ups/options` | `{ providers: ["Bkash", "Nagad"], minAmount, maxAmount }`: the switched-on providers |
+| POST | `/wallet/top-ups` | Body `{ provider, amount, language: "en" \| "bn" }`. Creates a pending top-up. Returns `{ topUpId, redirectUrl }` |
+| POST | `/wallet/top-ups/{topUpId}/confirm` | Body `{ returnedStatus? }`. Asks the provider and returns the top-up (`status`, `transactionId`). Safe to repeat |
 
 ### Admin (`[Authorize(Roles = OpsOrAdmin)]`)
 
@@ -99,7 +175,8 @@ Rules:
 |---|---|---|
 | GET | `/admin/wallets` | Every wallet with movements: `{ organizationId, organizationName, area, balance }`, lowest balance first |
 | GET | `/admin/wallets/{organizationId}` | One wallet with its latest 100 entries (an empty wallet for a buyer without movements) |
-| POST | `/admin/wallets/{organizationId}/top-ups` | Body `{ amount, method: Cash \| Bkash \| BankTransfer, reference? }`. Returns the wallet |
+| POST | `/admin/wallets/{organizationId}/top-ups` | Body `{ amount, method: Cash \| Bkash \| Nagad \| BankTransfer, reference? }`. Returns the wallet |
+| GET | `/admin/online-top-ups?status=` | The latest 200 online top-ups, newest first: the top-up, `organizationName`, `providerPaymentId`, `failureReason` |
 | POST | `/admin/wallets/{organizationId}/adjustments` | Body `{ amount (±), reason }`. Returns the wallet |
 | GET | `/admin/payout-batches` | All batches, newest first, with their payouts |
 | GET | `/admin/payout-batches/{batchId}` | One batch |
@@ -116,6 +193,10 @@ Rules:
 | `organization.not_found` | 404 | Reading, topping up or adjusting the wallet of an organization that doesn't exist |
 | `money.invalid_amount` | 409 | 0 or less (top-up), 0 (adjustment), above 10,000,000, or more than 2 decimals |
 | `money.reason_required` | 409 | Adjustment reason missing, or not 2–200 characters |
+| `top_up.invalid_amount` | 409 | Online top-up below 10 or above 50,000 taka, or more than 2 decimals |
+| `top_up.provider_off` | 400 | That provider is switched off (`Mode` is `Off`) |
+| `top_up.provider_unavailable` | 503 | The provider refused or isn't answering (start: the top-up is marked failed; confirm: it stays pending for the job) |
+| `top_up.not_found` | 404 | Confirming a top-up that doesn't exist or belongs to another organization |
 | `cycle.not_found` | 404 | Building a batch for a cycle that doesn't exist |
 | `payout_batch.not_found` | 404 | No batch with this id |
 | `payout_batch.already_exists` | 409 | The cycle already has a batch |
@@ -127,13 +208,14 @@ Rules:
 
 ## Database
 
-Schema **`money`**. Migrations are in `FosolHat.Infrastructure/Money/Migrations/` (`InitialMoney`), and the history table is `money.__ef_migrations_history`.
+Schema **`money`**. Migrations are in `FosolHat.Infrastructure/Money/Migrations/` (`InitialMoney`, `AddOnlineTopUps`), and the history table is `money.__ef_migrations_history`.
 
 | Table | Columns | Keys and indexes |
 |---|---|---|
 | `money.journals` | `id`, `type` (text), `reference_id` (nullable), `description`, `created_by_user_id` (nullable), `created_at` | PK `id`; **unique** (`type`, `reference_id`); index `created_at` |
 | `money.ledger_entries` | `id`, `journal_id`, `account` (text), `owner_id` (nullable), `amount` (12,2) | PK `id`; FK `journal_id → journals.id` (restrict); index (`account`, `owner_id`) |
 | `money.payout_batches` | `id`, `cycle_id`, `status` (text), `created_by_user_id`, `created_at`, `paid_by_user_id`, `paid_at` (nullable), `xmin` (row version) | PK `id`; **unique** `cycle_id` |
+| `money.online_top_ups` | `id`, `organization_id`, `requested_by_user_id`, `provider` (text), `amount` (12,2), `status` (text), `provider_payment_id`, `transaction_id`, `failure_reason` (nullable), `created_at`, `finished_at` (nullable), `xmin` (row version) | PK `id`; index (`status`, `created_at`) |
 | `money.payouts` | `id`, `payout_batch_id`, `farmer_id`, `farmer_name`, `phone_number`, `bkash_number` (nullable), `hub_name`, `amount` (12,2) | PK `id`; FK `payout_batch_id → payout_batches.id` (cascade) |
 
 There are no foreign keys to other schemas.
@@ -145,9 +227,16 @@ All paths are under `backend/src/`.
 | File | Purpose |
 |---|---|
 | `FosolHat.Domain/Money/Journal.cs`, `LedgerEntry.cs`, `LedgerAccount.cs`, `JournalType.cs`, `TopUpMethod.cs` | The ledger and its rules |
+| `FosolHat.Domain/Money/OnlineTopUp.cs`, `OnlineTopUpStatus.cs`, `PaymentProvider.cs` | Online top-ups |
 | `FosolHat.Domain/Money/PayoutBatch.cs`, `Payout.cs`, `PayoutBatchStatus.cs`, `PayoutFarmer.cs` | Farmer payouts |
-| `FosolHat.Application/Money/Dtos/WalletDtos.cs`, `PayoutDtos.cs` | Request and response shapes |
-| `FosolHat.Application/Money/Interfaces/ILedgerRepository.cs`, `IPayoutBatchRepository.cs`, `IMoneyUnitOfWork.cs` | Interfaces the services use |
+| `FosolHat.Application/Money/Dtos/WalletDtos.cs`, `PayoutDtos.cs`, `OnlineTopUpDtos.cs` | Request and response shapes |
+| `FosolHat.Application/Money/Interfaces/ILedgerRepository.cs`, `IPayoutBatchRepository.cs`, `IOnlineTopUpRepository.cs`, `IMoneyUnitOfWork.cs` | Interfaces the services use |
+| `FosolHat.Application/Money/Interfaces/IPaymentGateway.cs` | One payment provider: start a payment, check what happened |
+| `FosolHat.Application/Money/OnlinePaymentSettings.cs` | `Payments:WebsiteUrl` |
+| `FosolHat.Application/Money/Services/IOnlineTopUpService.cs`, `OnlineTopUpService.cs` | The buyer: options, start, confirm |
+| `FosolHat.Application/Money/Services/OnlineTopUpChecker.cs` | Asks the provider and books a paid top-up (shared by confirm and the job) |
+| `FosolHat.Application/Money/Services/IOnlineTopUpJobService.cs`, `OnlineTopUpJobService.cs` | The job: pending top-ups, expiry |
+| `FosolHat.Application/Money/Services/IAdminOnlineTopUpService.cs`, `AdminOnlineTopUpService.cs` | Ops: the list |
 | `FosolHat.Application/Money/Services/IWalletService.cs`, `WalletService.cs` | The buyer's own wallet |
 | `FosolHat.Application/Money/Services/IAdminWalletService.cs`, `AdminWalletService.cs`, `WalletDtoBuilder.cs` | Ops: wallets, top-ups, adjustments |
 | `FosolHat.Application/Money/Services/IPayoutService.cs`, `PayoutService.cs` | Ops: payout batches and the bKash file |
@@ -158,27 +247,32 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Common/IOrganizationLookup.cs`, `ICycleLookup.cs` | Buyer names and cycle names |
 | `FosolHat.Infrastructure/Money/MoneyDbContext.cs` | EF Core context for schema `money`; also the unit of work |
 | `FosolHat.Infrastructure/Money/LedgerRepository.cs`, `PayoutBatchRepository.cs`, `*Configuration.cs` | Queries and tables |
-| `FosolHat.Infrastructure/Money/MoneyJobsBackgroundService.cs` | Runs the charge and complaint-credit jobs every minute |
-| `FosolHat.Api/Controllers/Money/WalletController.cs`, `AdminWalletsController.cs`, `AdminPayoutBatchesController.cs` | The endpoints above |
+| `FosolHat.Infrastructure/Money/OnlineTopUpRepository.cs`, `OnlineTopUpConfiguration.cs` | Online top-ups table |
+| `FosolHat.Infrastructure/Money/Payments/` | `PaymentGatewaySettings`, `BkashGateway` (+ `BkashTokenStore`), `NagadGateway`, `FakePaymentGateway` |
+| `FosolHat.Infrastructure/Money/MoneyJobsBackgroundService.cs` | Runs the charge, complaint-credit and online top-up jobs every minute |
+| `FosolHat.Api/Controllers/Money/WalletController.cs`, `WalletTopUpsController.cs`, `AdminWalletsController.cs`, `AdminOnlineTopUpsController.cs`, `AdminPayoutBatchesController.cs` | The endpoints above |
 
 Registration: services in `FosolHat.Application/DependencyInjection.cs`. The DbContext, unit of work, repositories, lookups and background service are in `FosolHat.Infrastructure/DependencyInjection.cs`.
 
 Tests:
-- `backend/tests/FosolHat.Domain.Tests/Money/`: `JournalTests`, `PayoutBatchTests`.
-- `backend/tests/FosolHat.Application.Tests/Money/`: `WalletServiceTests`, `AdminWalletServiceTests`, `PayoutServiceTests`, `MoneyJobServiceTests`.
+- `backend/tests/FosolHat.Domain.Tests/Money/`: `JournalTests`, `PayoutBatchTests`, `OnlineTopUpTests`.
+- `backend/tests/FosolHat.Application.Tests/Money/`: `WalletServiceTests`, `AdminWalletServiceTests`, `PayoutServiceTests`, `MoneyJobServiceTests`, `OnlineTopUpServiceTests`, `OnlineTopUpJobServiceTests`.
+- `backend/tests/FosolHat.Infrastructure.Tests/Money/`: `BkashGatewayTests` and `NagadGatewayTests` (fake provider answers; the Nagad test plays Nagad with its own RSA keys).
 
 Frontend:
 
 - Admin app (`apps/admin/src/pages/`):
   - `wallets/`: `WalletsPage` (balances, search, "Record top-up" for any buyer), `WalletDrawer` (history), `TopUpModal`, `AdjustWalletModal`.
+  - `online-top-ups/OnlineTopUpsPage.tsx`: "Online payments": every bKash/Nagad top-up with status, transaction id, provider payment id and failure reason.
   - `payouts/PayoutsPage.tsx`: build a batch for a cycle, see the farmers, download the bKash file, mark it paid, or delete a draft.
 - Buyer website (`apps/web`):
-  - `/wallet`: balance, or "You owe", plus the history.
+  - `/wallet`: balance, or "You owe", plus the history, and "Add money" (amount and a bKash/Nagad button) when a provider is switched on.
+  - `/wallet/top-up?id=…&status=…`: where bKash and Nagad send the buyer back. It confirms with the API and shows paid, cancelled, failed, or "we're checking".
   - The account page shows the balance with a link to `/wallet`.
 
 ## What's next
 
-- **Online top-ups** through bKash, Nagad and SSLCommerz: payment intents, provider webhooks behind an interface, and a nightly reconciliation.
+- **Online top-ups, part 2:** test bKash and Nagad against their sandboxes, add SSLCommerz (cards) or Rocket behind `IPaymentGateway`, handle refunds through the providers' refund APIs, and run a nightly reconciliation against their settlement reports.
 - **Credit terms and weekly invoices** for `Credit7` buyers, with a credit limit checked when the order locks.
 - **Reports:** sales and farmer purchases per cycle, built from the ledger accounts.
 

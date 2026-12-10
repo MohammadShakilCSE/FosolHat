@@ -6,7 +6,8 @@ using Microsoft.Extensions.Logging;
 namespace FosolHat.Infrastructure.Money;
 
 /// <summary>
-/// Once a minute while the API is running: charges delivered orders to the buyers' wallets and books complaint credits.
+/// Once a minute while the API is running: charges delivered orders to the buyers' wallets, books complaint credits,
+/// and finishes online top-ups whose buyer never came back from bKash or Nagad.
 /// The job is idempotent (one charge per delivery), so a delay or a repeated run is harmless.
 /// </summary>
 public class MoneyJobsBackgroundService : BackgroundService
@@ -43,6 +44,9 @@ public class MoneyJobsBackgroundService : BackgroundService
             var jobService = scope.ServiceProvider.GetRequiredService<IMoneyJobService>();
             await jobService.ChargeDeliveredOrdersAsync(stoppingToken);
             await jobService.CreditComplaintsAsync(stoppingToken);
+
+            var topUpJobService = scope.ServiceProvider.GetRequiredService<IOnlineTopUpJobService>();
+            await topUpJobService.CheckPendingTopUpsAsync(stoppingToken);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {

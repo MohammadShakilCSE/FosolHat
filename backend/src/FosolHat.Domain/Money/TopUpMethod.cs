@@ -5,5 +5,6 @@ public enum TopUpMethod
 {
     Cash,
     Bkash,
+    Nagad,
     BankTransfer,
 }

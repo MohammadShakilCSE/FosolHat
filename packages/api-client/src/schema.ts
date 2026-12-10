@@ -3994,6 +3994,69 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/online-top-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The latest 200 online top-ups, newest first, with the organization and why a failed one failed. */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Only this status: Pending, Completed, Cancelled or Failed. */
+                    status?: components["schemas"]["OnlineTopUpStatus"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AdminOnlineTopUpDto"][];
+                        "application/json": components["schemas"]["AdminOnlineTopUpDto"][];
+                        "text/json": components["schemas"]["AdminOnlineTopUpDto"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/payout-batches": {
         parameters: {
             query?: never;
@@ -4827,6 +4890,280 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wallet/top-ups/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Which providers buyers can pay with right now (empty when online payment is off), and the amount limits. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["TopUpOptionsDto"];
+                        "application/json": components["schemas"]["TopUpOptionsDto"];
+                        "text/json": components["schemas"]["TopUpOptionsDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wallet/top-ups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Starts a top-up. Send the buyer to the returned redirectUrl (the provider's payment page). */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["StartTopUpRequest"];
+                    "text/json": components["schemas"]["StartTopUpRequest"];
+                    "application/*+json": components["schemas"]["StartTopUpRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["StartTopUpResultDto"];
+                        "application/json": components["schemas"]["StartTopUpResultDto"];
+                        "text/json": components["schemas"]["StartTopUpResultDto"];
+                    };
+                };
+                /** @description `top_up.provider_off`: that provider is switched off; or invalid input. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `wallet.no_organization`: the buyer hasn't set up their business or household yet. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `top_up.invalid_amount`: below 10 or above 50,000 taka, or more than 2 decimals. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `top_up.provider_unavailable`: the provider refused or isn't answering. Try again later. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/wallet/top-ups/{topUpId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The buyer came back from the provider. The API asks the provider what happened; if paid, the money is in the
+         *     wallet when this returns (status Completed). Calling it again returns the same answer.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    topUpId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ConfirmTopUpRequest"];
+                    "text/json": components["schemas"]["ConfirmTopUpRequest"];
+                    "application/*+json": components["schemas"]["ConfirmTopUpRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OnlineTopUpDto"];
+                        "application/json": components["schemas"]["OnlineTopUpDto"];
+                        "text/json": components["schemas"]["OnlineTopUpDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `top_up.not_found`: no such top-up for this buyer's organization. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `request.conflict`: the background job was checking it at the same moment. Try again. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `top_up.provider_unavailable`: the provider isn't answering. The top-up stays pending and is checked again within minutes. */
+                503: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -9532,6 +9869,22 @@ export interface components {
             /** @description Why, shown in the wallet history (2–200 characters). */
             reason: string;
         };
+        /** @description An online top-up in the ops list, with the organization and why it failed. */
+        AdminOnlineTopUpDto: {
+            /** @description The top-up. */
+            topUp: components["schemas"]["OnlineTopUpDto"];
+            /**
+             * Format: uuid
+             * @description The buyer organization.
+             */
+            organizationId: string;
+            /** @description Its name, or null if it no longer exists. */
+            organizationName: null | string;
+            /** @description The provider's payment id, to look it up in the provider's merchant portal. */
+            providerPaymentId: null | string;
+            /** @description Why it failed, if it did. */
+            failureReason: null | string;
+        };
         /** @description One order in the admin list, without its lines. */
         AdminOrderSummaryDto: {
             /**
@@ -9907,6 +10260,11 @@ export interface components {
             lines: components["schemas"]["AcceptedLineRequest"][];
             /** @description Optional, e.g. why something was refused. */
             note: null | string;
+        };
+        /** @description The buyer came back from the provider. */
+        ConfirmTopUpRequest: {
+            /** @description The status the provider put in the return address, e.g. "success", "cancel", "failure" (bKash) or "Success", "Aborted" (Nagad). Only used as a hint: the API asks the provider itself. */
+            returnedStatus: null | string;
         };
         /** @description A packed crate. */
         CrateDto: {
@@ -10449,6 +10807,40 @@ export interface components {
          * @enum {unknown}
          */
         NotificationTemplate: "DeliveryOnTheWay" | "DeliveryCompleted" | "FarmerAllocation" | "ComplaintResolved";
+        /** @description An online top-up. */
+        OnlineTopUpDto: {
+            /**
+             * Format: uuid
+             * @description Our id.
+             */
+            id: string;
+            /** @description Bkash or Nagad. */
+            provider: components["schemas"]["PaymentProvider"];
+            /**
+             * Format: double
+             * @description BDT.
+             */
+            amount: number;
+            /** @description Pending, Completed, Cancelled or Failed. */
+            status: components["schemas"]["OnlineTopUpStatus"];
+            /** @description The provider's transaction id once completed. */
+            transactionId: null | string;
+            /**
+             * Format: date-time
+             * @description When the buyer started it (UTC).
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When it was completed, cancelled or failed.
+             */
+            finishedAt: null | string;
+        };
+        /**
+         * @description Where an online top-up is. Only OnlineTopUpStatus.Pending can change; the others are final.
+         * @enum {unknown}
+         */
+        OnlineTopUpStatus: "Pending" | "Completed" | "Cancelled" | "Failed";
         /** @description Where an order's delivery is, for the buyer. */
         OrderDeliveryDto: {
             /**
@@ -10672,6 +11064,11 @@ export interface components {
              */
             resendAfterSeconds: number;
         };
+        /**
+         * @description A mobile wallet (MFS) buyers can pay with online.
+         * @enum {unknown}
+         */
+        PaymentProvider: "Bkash" | "Nagad";
         /** @description Paying farmers for one week's harvest. */
         PayoutBatchDto: {
             /**
@@ -11146,6 +11543,28 @@ export interface components {
              */
             quantity: number;
         };
+        /** @description A buyer wants to pay into their wallet online. */
+        StartTopUpRequest: {
+            /** @description Bkash or Nagad. */
+            provider: components["schemas"]["PaymentProvider"];
+            /**
+             * Format: double
+             * @description BDT, 10 to 50,000, at most 2 decimals.
+             */
+            amount: number;
+            /** @description "en" or "bn": the language of the page the buyer comes back to. */
+            language: string;
+        };
+        /** @description The top-up was created: send the buyer to RedirectUrl. */
+        StartTopUpResultDto: {
+            /**
+             * Format: uuid
+             * @description Our id.
+             */
+            topUpId: string;
+            /** @description The provider's payment page. */
+            redirectUrl: string;
+        };
         StringSegment: {
             buffer?: null | string;
             /** Format: int32 */
@@ -11159,7 +11578,22 @@ export interface components {
          * @description How a buyer paid money into their wallet.
          * @enum {unknown}
          */
-        TopUpMethod: "Cash" | "Bkash" | "BankTransfer";
+        TopUpMethod: "Cash" | "Bkash" | "Nagad" | "BankTransfer";
+        /** @description How buyers can pay online right now. */
+        TopUpOptionsDto: {
+            /** @description The switched-on providers, e.g. ["Bkash", "Nagad"]. Empty when online payment is off. */
+            providers: components["schemas"]["PaymentProvider"][];
+            /**
+             * Format: double
+             * @description Smallest top-up (BDT).
+             */
+            minAmount: number;
+            /**
+             * Format: double
+             * @description Largest top-up (BDT).
+             */
+            maxAmount: number;
+        };
         /** @description Money a buyer paid into their wallet, recorded by ops. */
         TopUpRequest: {
             /**

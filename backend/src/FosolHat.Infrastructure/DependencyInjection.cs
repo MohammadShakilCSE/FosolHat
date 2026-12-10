@@ -4,6 +4,7 @@ using FosolHat.Application.Cycles.Interfaces;
 using FosolHat.Application.Fulfillment.Interfaces;
 using FosolHat.Application.Identity;
 using FosolHat.Application.Identity.Interfaces;
+using FosolHat.Application.Money;
 using FosolHat.Application.Money.Interfaces;
 using FosolHat.Application.Notifications.Interfaces;
 using FosolHat.Application.Support.Interfaces;
@@ -16,11 +17,13 @@ using FosolHat.Infrastructure.Cycles;
 using FosolHat.Infrastructure.Fulfillment;
 using FosolHat.Infrastructure.Identity;
 using FosolHat.Infrastructure.Money;
+using FosolHat.Infrastructure.Money.Payments;
 using FosolHat.Infrastructure.Notifications;
 using FosolHat.Infrastructure.Support;
 using FosolHat.Infrastructure.Ordering;
 using FosolHat.Infrastructure.Settings;
 using FosolHat.Infrastructure.Supply;
+using FosolHat.Domain.Money;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -179,6 +182,35 @@ public static class DependencyInjection
         services.AddScoped<IMoneyUnitOfWork>(provider => provider.GetRequiredService<MoneyDbContext>());
         services.AddScoped<ILedgerRepository, LedgerRepository>();
         services.AddScoped<IPayoutBatchRepository, PayoutBatchRepository>();
+        services.AddScoped<IOnlineTopUpRepository, OnlineTopUpRepository>();
+
+        // Online top-ups: only the providers that aren't "Off" are registered, so buyers see only those.
+        services.Configure<OnlinePaymentSettings>(configuration.GetSection(OnlinePaymentSettings.SectionName));
+        var paymentSection = configuration.GetSection(PaymentGatewaySettings.SectionName);
+        var paymentSettings = paymentSection.Get<PaymentGatewaySettings>() ?? new PaymentGatewaySettings();
+        ValidatePaymentSettings(paymentSettings);
+        services.Configure<PaymentGatewaySettings>(paymentSection);
+
+        if (paymentSettings.Bkash.Mode == PaymentModes.Fake)
+        {
+            services.AddSingleton<IPaymentGateway>(new FakePaymentGateway(PaymentProvider.Bkash));
+        }
+        else if (paymentSettings.Bkash.Mode == PaymentModes.Live)
+        {
+            services.AddSingleton<BkashTokenStore>();
+            services.AddHttpClient<BkashGateway>(client => client.Timeout = TimeSpan.FromSeconds(paymentSettings.Bkash.TimeoutSeconds));
+            services.AddTransient<IPaymentGateway>(provider => provider.GetRequiredService<BkashGateway>());
+        }
+
+        if (paymentSettings.Nagad.Mode == PaymentModes.Fake)
+        {
+            services.AddSingleton<IPaymentGateway>(new FakePaymentGateway(PaymentProvider.Nagad));
+        }
+        else if (paymentSettings.Nagad.Mode == PaymentModes.Live)
+        {
+            services.AddHttpClient<NagadGateway>(client => client.Timeout = TimeSpan.FromSeconds(paymentSettings.Nagad.TimeoutSeconds));
+            services.AddTransient<IPaymentGateway>(provider => provider.GetRequiredService<NagadGateway>());
+        }
 
         // Charges delivered orders to buyers' wallets, every minute.
         services.AddHostedService<MoneyJobsBackgroundService>();
@@ -259,6 +291,30 @@ public static class DependencyInjection
             throw new InvalidOperationException(
                 "No SMS gateway is configured for login codes. Set Sms:Provider to \"BulkSmsBd\" (with Sms:BulkSmsBd:ApiKey and SenderId), " +
                 "or, in development only, Identity:LogOtpCodesInsteadOfSending = true.");
+        }
+    }
+
+    private static void ValidatePaymentSettings(PaymentGatewaySettings settings)
+    {
+        string[] modes = [PaymentModes.Off, PaymentModes.Fake, PaymentModes.Live];
+        if (!modes.Contains(settings.Bkash.Mode) || !modes.Contains(settings.Nagad.Mode))
+        {
+            throw new InvalidOperationException("Payments:Bkash:Mode and Payments:Nagad:Mode must be \"Off\", \"Fake\" or \"Live\".");
+        }
+
+        var bkash = settings.Bkash;
+        if (bkash.Mode == PaymentModes.Live
+            && (bkash.AppKey == "" || bkash.AppSecret == "" || bkash.Username == "" || bkash.Password == ""))
+        {
+            throw new InvalidOperationException(
+                "Payments:Bkash needs AppKey, AppSecret, Username and Password in Live mode (environment variables Payments__Bkash__AppSecret, ...).");
+        }
+
+        var nagad = settings.Nagad;
+        if (nagad.Mode == PaymentModes.Live && (nagad.MerchantId == "" || nagad.MerchantPrivateKey == "" || nagad.NagadPublicKey == ""))
+        {
+            throw new InvalidOperationException(
+                "Payments:Nagad needs MerchantId, MerchantPrivateKey and NagadPublicKey in Live mode (environment variables Payments__Nagad__MerchantPrivateKey, ...).");
         }
     }
 

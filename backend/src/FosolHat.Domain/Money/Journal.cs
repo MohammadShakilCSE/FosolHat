@@ -32,7 +32,8 @@ public class Journal : Entity
     public JournalType Type { get; private set; }
 
     /// <summary>
-    /// What it is about: the delivery (DeliveryCharge) or the payout (FarmerPayout); null otherwise.
+    /// What it is about: the delivery (DeliveryCharge), the payout (FarmerPayout), the complaint (ComplaintCredit) or the
+    /// online top-up (TopUp paid online); null otherwise.
     /// Unique per type, so a job that runs twice never charges or pays twice.
     /// </summary>
     public Guid? ReferenceId { get; private set; }
@@ -56,6 +57,7 @@ public class Journal : Entity
         var description = method switch
         {
             TopUpMethod.Bkash => "bKash",
+            TopUpMethod.Nagad => "Nagad",
             TopUpMethod.BankTransfer => "Bank transfer",
             _ => "Cash",
         };
@@ -66,6 +68,22 @@ public class Journal : Entity
         }
 
         var journal = new Journal(JournalType.TopUp, null, description, userId, now);
+        journal.Move(LedgerAccount.PaymentsReceived, null, LedgerAccount.BuyerWallet, organizationId, amount);
+        return journal;
+    }
+
+    /// <summary>
+    /// A buyer paid into their wallet online (bKash or Nagad). The top-up is the reference, so the same payment
+    /// can never be booked twice.
+    /// </summary>
+    public static Journal OnlineTopUp(Guid organizationId, Guid onlineTopUpId, decimal amount, PaymentProvider provider, string transactionId, DateTimeOffset now)
+    {
+        CheckAmount(amount);
+
+        var providerName = provider == PaymentProvider.Bkash ? "bKash" : "Nagad";
+        var description = $"{providerName} (online) · {transactionId}";
+
+        var journal = new Journal(JournalType.TopUp, onlineTopUpId, description, null, now);
         journal.Move(LedgerAccount.PaymentsReceived, null, LedgerAccount.BuyerWallet, organizationId, amount);
         return journal;
     }
