@@ -9,6 +9,7 @@ Identity answers two questions for the whole API: **who is calling** and **what 
 - **Login without passwords.** A user types their mobile number, receives a 6-digit code by SMS, and sends it back. The first login of a number creates the account automatically.
 - **Tokens.** After login the app gets a short-lived **access token** (JWT, 15 minutes) for API calls and a long-lived **refresh token** (30 days) to get new access tokens without another SMS.
 - **Roles.** Every user has one role: `Buyer`, `HubAgent`, `Driver`, `Ops` or `Admin`. Controllers check it with `[Authorize(Roles = Roles.X)]`.
+  A role doesn't say *which* records someone may touch; the services check that. **Hub agents** work at one hub and only see and change their hub's farmers, allocations, weighings and deliveries ([Supply](supply.md), [Fulfillment](fulfillment.md): `*.not_in_your_hub`, `field.no_hub`). **Drivers** only handle the deliveries assigned to them (`delivery.not_yours`). **Buyers** only see their organization's orders, wallet and invoices.
 - **Admin user management.** Admins list users, change roles, and block or unblock accounts.
 - **Organizations.** A buyer sets up their business or household (restaurant, shop or household) with a delivery address. They become its **owner** and can add **staff** by phone number. Orders belong to the organization, so every member sees and changes the same weekly order. Ops decide which **market's prices** (Dhaka or HubLocal) each organization orders at.
 
@@ -287,6 +288,5 @@ Tests: `backend/tests/FosolHat.Domain.Tests/Identity/` (`PhoneNumberTests`, `Otp
 ## What's next
 
 - **More than one organization per user** (e.g. a chef who orders for two restaurants) would need a way to pick the active organization; today a user belongs to one.
-- **Hub scoping:** hub agents only see their own hub's data.
 - **Cleanup job** (Hangfire): delete old `otp_codes` and expired `refresh_tokens`.
 - **Deploying behind a proxy:** configure forwarded headers, or the per-IP limit sees every user as the proxy's IP.
