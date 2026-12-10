@@ -60,7 +60,8 @@ public record AllocationDto(
         foreach (var log in allocation.HarvestLogs.OrderBy(l => l.LoggedAt))
         {
             var isReplaced = allocation.HarvestLogs.Any(other => other.ReplacesHarvestLogId == log.Id);
-            logs.Add(new HarvestLogDto(log.Id, log.Quantity, log.Grade, log.ReplacesHarvestLogId, isReplaced, log.Note, log.LoggedAt));
+            logs.Add(new HarvestLogDto(
+                log.Id, log.Quantity, log.Grade, log.ReplacesHarvestLogId, isReplaced, log.Note, log.LoggedAt, log.PhotoFileName != null));
         }
 
         return new AllocationDto(
@@ -82,8 +83,15 @@ public record AllocationDto(
 /// <param name="IsReplaced">True when a later log corrects this one: it no longer counts.</param>
 /// <param name="Note">The agent's note, or null.</param>
 /// <param name="LoggedAt">When it was logged (UTC).</param>
+/// <param name="HasPhoto">True when the agent added a photo of the produce.</param>
 public record HarvestLogDto(
-    Guid Id, decimal Quantity, HarvestGrade Grade, Guid? ReplacesHarvestLogId, bool IsReplaced, string? Note, DateTimeOffset LoggedAt);
+    Guid Id, decimal Quantity, HarvestGrade Grade, Guid? ReplacesHarvestLogId, bool IsReplaced, string? Note, DateTimeOffset LoggedAt,
+    bool HasPhoto);
+
+/// <summary>A photo file of weighed produce.</summary>
+/// <param name="Content">The image bytes.</param>
+/// <param name="ContentType">"image/jpeg", "image/png" or "image/webp".</param>
+public record HarvestPhoto(byte[] Content, string ContentType);
 
 /// <summary>Body for planning what a farmer supplies this week.</summary>
 /// <param name="CycleId">The cycle (week).</param>

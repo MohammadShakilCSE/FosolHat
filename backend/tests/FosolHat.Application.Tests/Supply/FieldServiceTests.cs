@@ -18,6 +18,7 @@ public class FieldServiceTests
     private readonly IUserLookup _userLookup = Substitute.For<IUserLookup>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ISupplyUnitOfWork _unitOfWork = Substitute.For<ISupplyUnitOfWork>();
+    private readonly IHarvestPhotoStorage _photoStorage = Substitute.For<IHarvestPhotoStorage>();
     private readonly FixedTimeProvider _timeProvider = new();
     private readonly FieldService _service;
 
@@ -37,7 +38,8 @@ public class FieldServiceTests
 
         var dtoBuilder = new AllocationDtoBuilder(_farmerRepository, _hubRepository, _cycleLookup);
         _service = new FieldService(
-            _hubRepository, _farmerRepository, _allocationRepository, dtoBuilder, _userLookup, _currentUser, _unitOfWork, _timeProvider);
+            _hubRepository, _farmerRepository, _allocationRepository, dtoBuilder, new HarvestPhotos(_photoStorage), _userLookup, _currentUser,
+            _unitOfWork, _timeProvider);
     }
 
     [Fact]
@@ -139,6 +141,76 @@ public class FieldServiceTests
             allocation.Id, new LogHarvestRequest(Guid.Empty, 60, HarvestGrade.A, null, null), CancellationToken.None));
 
         Assert.Equal("harvest_log.id_required", exception.Code);
+    }
+
+    private static MemoryStream JpegPhoto()
+    {
+        return new MemoryStream([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10]);
+    }
+
+    [Fact]
+    public async Task A_harvest_photo_is_saved_and_a_retaken_one_replaces_the_old_file()
+    {
+        var allocation = AllocationAt(_hub.Id);
+        var logId = Guid.NewGuid();
+        await _service.LogHarvestAsync(allocation.Id, new LogHarvestRequest(logId, 60, HarvestGrade.A, null, null), CancellationToken.None);
+        _photoStorage.SaveAsync(logId, Arg.Any<byte[]>(), ".jpg", Arg.Any<CancellationToken>()).Returns("first.jpg", "second.jpg");
+
+        var result = await _service.AddHarvestPhotoAsync(allocation.Id, logId, JpegPhoto(), CancellationToken.None);
+        await _service.AddHarvestPhotoAsync(allocation.Id, logId, JpegPhoto(), CancellationToken.None);
+
+        Assert.True(Assert.Single(result.HarvestLogs).HasPhoto);
+        Assert.Equal("second.jpg", Assert.Single(allocation.HarvestLogs).PhotoFileName);
+        await _photoStorage.Received(1).DeleteAsync("first.jpg", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_harvest_photo_for_an_unknown_weighing_is_refused_and_not_saved()
+    {
+        var allocation = AllocationAt(_hub.Id);
+
+        var exception = await Assert.ThrowsAsync<BusinessRuleException>(
+            () => _service.AddHarvestPhotoAsync(allocation.Id, Guid.NewGuid(), JpegPhoto(), CancellationToken.None));
+
+        Assert.Equal("harvest_log.not_found", exception.Code);
+        await _photoStorage.DidNotReceive().SaveAsync(Arg.Any<Guid>(), Arg.Any<byte[]>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_harvest_photo_that_is_not_an_image_is_refused()
+    {
+        var allocation = AllocationAt(_hub.Id);
+        var logId = Guid.NewGuid();
+        await _service.LogHarvestAsync(allocation.Id, new LogHarvestRequest(logId, 60, HarvestGrade.A, null, null), CancellationToken.None);
+
+        var exception = await Assert.ThrowsAsync<BadRequestException>(() => _service.AddHarvestPhotoAsync(
+            allocation.Id, logId, new MemoryStream("hello"u8.ToArray()), CancellationToken.None));
+
+        Assert.Equal("harvest_log.photo_invalid", exception.Code);
+    }
+
+    [Fact]
+    public async Task A_harvest_photo_of_another_hub_cannot_be_seen()
+    {
+        var allocation = AllocationAt(Guid.NewGuid());
+
+        var exception = await Assert.ThrowsAsync<ForbiddenException>(
+            () => _service.GetHarvestPhotoAsync(allocation.Id, Guid.NewGuid(), CancellationToken.None));
+
+        Assert.Equal("allocation.not_in_your_hub", exception.Code);
+    }
+
+    [Fact]
+    public async Task A_weighing_without_a_photo_has_no_photo_to_show()
+    {
+        var allocation = AllocationAt(_hub.Id);
+        var logId = Guid.NewGuid();
+        await _service.LogHarvestAsync(allocation.Id, new LogHarvestRequest(logId, 60, HarvestGrade.A, null, null), CancellationToken.None);
+
+        var exception = await Assert.ThrowsAsync<NotFoundException>(
+            () => _service.GetHarvestPhotoAsync(allocation.Id, logId, CancellationToken.None));
+
+        Assert.Equal("harvest_log.no_photo", exception.Code);
     }
 
     [Fact]

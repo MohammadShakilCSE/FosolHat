@@ -14,6 +14,7 @@ public class AllocationService : IAllocationService
     private readonly ICycleLookup _cycleLookup;
     private readonly ICatalogLookup _catalogLookup;
     private readonly AllocationDtoBuilder _dtoBuilder;
+    private readonly HarvestPhotos _harvestPhotos;
     private readonly ICurrentUser _currentUser;
     private readonly ISupplyUnitOfWork _unitOfWork;
     private readonly TimeProvider _timeProvider;
@@ -25,6 +26,7 @@ public class AllocationService : IAllocationService
         ICycleLookup cycleLookup,
         ICatalogLookup catalogLookup,
         AllocationDtoBuilder dtoBuilder,
+        HarvestPhotos harvestPhotos,
         ICurrentUser currentUser,
         ISupplyUnitOfWork unitOfWork,
         TimeProvider timeProvider)
@@ -35,6 +37,7 @@ public class AllocationService : IAllocationService
         _cycleLookup = cycleLookup;
         _catalogLookup = catalogLookup;
         _dtoBuilder = dtoBuilder;
+        _harvestPhotos = harvestPhotos;
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
         _timeProvider = timeProvider;
@@ -109,6 +112,12 @@ public class AllocationService : IAllocationService
 
         _allocationRepository.Remove(allocation);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<HarvestPhoto> GetHarvestPhotoAsync(Guid allocationId, Guid harvestLogId, CancellationToken cancellationToken)
+    {
+        var allocation = await LoadAllocationAsync(allocationId, cancellationToken);
+        return await _harvestPhotos.LoadAsync(allocation, harvestLogId, cancellationToken);
     }
 
     // The farmer price comes from the cycle's Dhaka price list, the main market. A product priced only for HubLocal

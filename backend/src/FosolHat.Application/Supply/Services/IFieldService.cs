@@ -37,4 +37,17 @@ public interface IFieldService
     /// <c>harvest_log.not_found</c>, <c>harvest_log.already_replaced</c>.
     /// </summary>
     Task<AllocationDto> LogHarvestAsync(Guid allocationId, LogHarvestRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Adds (or replaces) the photo of a weighing of the agent's hub. Throws 404 <c>allocation.not_found</c>,
+    /// 403 <c>allocation.not_in_your_hub</c>, 400 <c>harvest_log.photo_too_large</c>, <c>harvest_log.photo_invalid</c>,
+    /// 409 <c>harvest_log.not_found</c>, <c>harvest_log.already_replaced</c>.
+    /// </summary>
+    Task<AllocationDto> AddHarvestPhotoAsync(Guid allocationId, Guid harvestLogId, Stream photo, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The photo of a weighing of the agent's hub. Throws 404 <c>allocation.not_found</c>, <c>harvest_log.not_found</c>,
+    /// <c>harvest_log.no_photo</c>, 403 <c>allocation.not_in_your_hub</c>.
+    /// </summary>
+    Task<HarvestPhoto> GetHarvestPhotoAsync(Guid allocationId, Guid harvestLogId, CancellationToken cancellationToken);
 }

@@ -4,7 +4,8 @@ namespace FosolHat.Domain.Supply;
 
 /// <summary>
 /// One weighing on harvest day: how much of an <see cref="Allocation"/>'s product the farmer brought, and its grade.
-/// <b>Append-only:</b> a log is never changed or deleted. A correction is a new log that replaces it.
+/// <b>Append-only:</b> the weighing is never changed or deleted; a correction is a new log that replaces it.
+/// The only thing added later is a photo of the produce, because it is uploaded after the weighing is saved.
 /// Created only through <see cref="Allocation.LogHarvest"/>.
 /// </summary>
 public class HarvestLog : Entity
@@ -42,4 +43,15 @@ public class HarvestLog : Entity
     public Guid LoggedByUserId { get; private set; }
 
     public DateTimeOffset LoggedAt { get; private set; }
+
+    /// <summary>The file name of the agent's photo of the produce (a private file), or null.</summary>
+    public string? PhotoFileName { get; private set; }
+
+    // Internal: only Allocation.SetHarvestPhoto changes it, after checking the log still counts. Returns the previous file name.
+    internal string? SetPhoto(string fileName)
+    {
+        var previousFileName = PhotoFileName;
+        PhotoFileName = fileName;
+        return previousFileName;
+    }
 }

@@ -157,6 +157,35 @@ public class Allocation : Entity
         UpdatedAt = now;
     }
 
+    /// <summary>
+    /// Throws unless a photo can be added to this log: it must be one of this allocation's logs
+    /// (<c>harvest_log.not_found</c>) and not corrected by a newer one (<c>harvest_log.already_replaced</c>).
+    /// Called before the file is saved, so a refused photo leaves no file behind.
+    /// </summary>
+    public void EnsureCanAddHarvestPhoto(Guid harvestLogId)
+    {
+        if (!_harvestLogs.Exists(log => log.Id == harvestLogId))
+        {
+            throw new BusinessRuleException("harvest_log.not_found", "This weighing isn't part of this allocation.");
+        }
+
+        if (_harvestLogs.Exists(log => log.ReplacesHarvestLogId == harvestLogId))
+        {
+            throw new BusinessRuleException("harvest_log.already_replaced", "This weighing was corrected. Add the photo to the newer one.");
+        }
+    }
+
+    /// <summary>Keeps (or replaces) the photo of a weighing's produce. Returns the previous file name, or null.</summary>
+    public string? SetHarvestPhoto(Guid harvestLogId, string fileName, DateTimeOffset now)
+    {
+        EnsureCanAddHarvestPhoto(harvestLogId);
+
+        var log = _harvestLogs.Find(l => l.Id == harvestLogId)!;
+        var previousFileName = log.SetPhoto(fileName);
+        UpdatedAt = now;
+        return previousFileName;
+    }
+
     // The same rules for planned and harvested quantities; only the error code prefix differs.
     private static void CheckQuantity(decimal quantity, bool wholeUnitsOnly, string codePrefix)
     {

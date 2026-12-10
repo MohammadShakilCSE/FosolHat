@@ -115,4 +115,41 @@ public class FieldController : ControllerBase
         var allocation = await _fieldService.LogHarvestAsync(allocationId, request, cancellationToken);
         return Ok(allocation);
     }
+
+    /// <summary>
+    /// Adds a photo of the weighed produce to a weighing, or replaces it: multipart/form-data with the image (JPEG, PNG or
+    /// WebP, at most 5 MB) in a field named "photo". Returns the allocation.
+    /// </summary>
+    /// <response code="400">No photo, `harvest_log.photo_invalid` or `harvest_log.photo_too_large`.</response>
+    /// <response code="403">`field.no_hub`, `allocation.not_in_your_hub`, or not a hub agent.</response>
+    /// <response code="404">`allocation.not_found`.</response>
+    /// <response code="409">`harvest_log.not_found`, `harvest_log.already_replaced` (a correction replaced this weighing).</response>
+    [HttpPost("allocations/{allocationId:guid}/harvest-logs/{harvestLogId:guid}/photo")]
+    [Consumes("multipart/form-data")]
+    // A little room above the photo limit for the form itself, so a 5 MB photo isn't cut off.
+    [RequestSizeLimit(ImageFormat.MaxSizeInBytes + 100_000)]
+    [RequestFormLimits(MultipartBodyLengthLimit = ImageFormat.MaxSizeInBytes + 100_000)]
+    [ProducesResponseType<AllocationDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<AllocationDto>> AddHarvestPhoto(
+        Guid allocationId, Guid harvestLogId, IFormFile photo, CancellationToken cancellationToken)
+    {
+        await using var stream = photo.OpenReadStream();
+        var allocation = await _fieldService.AddHarvestPhotoAsync(allocationId, harvestLogId, stream, cancellationToken);
+        return Ok(allocation);
+    }
+
+    /// <summary>The photo of a weighing at the agent's hub.</summary>
+    /// <response code="403">`field.no_hub`, `allocation.not_in_your_hub`, or not a hub agent.</response>
+    /// <response code="404">`allocation.not_found`, `harvest_log.not_found` or `harvest_log.no_photo`.</response>
+    [HttpGet("allocations/{allocationId:guid}/harvest-logs/{harvestLogId:guid}/photo")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, "image/jpeg", "image/png", "image/webp")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetHarvestPhoto(Guid allocationId, Guid harvestLogId, CancellationToken cancellationToken)
+    {
+        var photo = await _fieldService.GetHarvestPhotoAsync(allocationId, harvestLogId, cancellationToken);
+        return File(photo.Content, photo.ContentType);
+    }
 }

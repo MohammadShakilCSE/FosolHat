@@ -44,6 +44,7 @@ src/
 │   ├── format.ts         dates and times in Bangladesh time, week days, units, markets, taka amounts
 │   ├── deliverySlot.ts   delivery slot labels and colours (deliveries table, driver stops)
 │   ├── deliveryStatus.ts delivery status labels and colours (admin and field pages)
+│   ├── HarvestPhotoModal.tsx  a hub agent's private photo of a weighing (field app and Allocations page)
 │   └── shipmentStatus.ts truck status labels and colours
 └── pages/                one folder per area; a page lists, a *FormModal creates and edits
     ├── HomePage.tsx      cycles taking orders now, with the time left to the cut-off
@@ -58,7 +59,8 @@ src/
     │                     OrganizationFormModal (correct the details)
     ├── hubs/             HubsPage, HubDrawer (details, open/close, add or remove hub agents), HubFormModal
     ├── farmers/          FarmersPage (hub filter in the address ?hubId=, search, show inactive), FarmerFormModal
-    ├── allocations/      AllocationsPage (pick cycle + hub: ordered vs planned per product, allocations, "SMS farmers"),
+    ├── allocations/      AllocationsPage (pick cycle + hub: ordered vs planned per product, allocations with their
+    │                     weighings and photos (HarvestPhotoModal), "SMS farmers"),
     │                     AllocationFormModal (plan or change), supplyRows.ts (puts demand and allocations side by side)
     ├── deliveries/       DeliveriesPage (pick cycle + hub, create deliveries, status counts), DeliveryDetails
     │                     (with the proof photo in DeliveryPhotoModal and a map link), AssignDeliveryModal (packing hub and driver)
@@ -75,7 +77,8 @@ src/
 field/                    the hub agents' and drivers' pages at /field, made for a phone
 ├── FieldLayout.tsx       who is working, Log out; agents get Harvest / Packing / Farmers tabs
 ├── FieldHomePage.tsx     /field: the harvest page for agents, the deliveries page for drivers
-├── FieldHarvestPage.tsx  this week's allocations per farmer; LogHarvestModal weighs or corrects
+├── FieldHarvestPage.tsx  this week's allocations per farmer; LogHarvestModal weighs or corrects,
+│                         HarvestPhotoButton takes a photo of a weighing
 ├── FieldPackingPage.tsx  one card per buyer: scan crate codes, "Packing done", reopen
 ├── FieldFarmersPage.tsx  search, register and edit the hub's farmers (FieldFarmerFormModal)
 └── FieldDeliveriesPage.tsx  the driver's route: pick up, deliver (CompleteDeliveryModal: accepted quantities,

@@ -20,4 +20,9 @@ public interface IAllocationService
 
     /// <summary>Deletes an allocation that has no harvest yet. Throws 409 <c>allocation.has_harvest</c>.</summary>
     Task DeleteAsync(Guid allocationId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The photo of a weighing. Throws 404 <c>allocation.not_found</c>, <c>harvest_log.not_found</c>, <c>harvest_log.no_photo</c>.
+    /// </summary>
+    Task<HarvestPhoto> GetHarvestPhotoAsync(Guid allocationId, Guid harvestLogId, CancellationToken cancellationToken);
 }

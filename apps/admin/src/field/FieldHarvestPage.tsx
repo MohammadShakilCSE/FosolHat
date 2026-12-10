@@ -3,9 +3,11 @@ import { Alert, Button, Card, Empty, Flex, Space, Spin, Tag, Typography } from "
 import { useState } from "react";
 import { api } from "../api";
 import { getErrorMessage } from "../common/errors";
+import { HarvestPhotoModal } from "../common/HarvestPhotoModal";
 import { formatDate, formatDateTime, formatTaka } from "../common/format";
 import { colors } from "../theme";
 import { gradeColors } from "./grades";
+import { HarvestPhotoButton } from "./HarvestPhotoButton";
 import { LogHarvestModal } from "./LogHarvestModal";
 
 type Allocation = Schema<"AllocationDto">;
@@ -13,6 +15,12 @@ type HarvestLog = Schema<"HarvestLogDto">;
 
 // The weighing form: closed, a new weighing, or a correction of an earlier one.
 type ModalState = { mode: "closed" } | { mode: "open"; allocation: Allocation; replaces: HarvestLog | null };
+
+// The weighing whose photo is shown, or null.
+interface ShownPhoto {
+  allocationId: string;
+  harvestLogId: string;
+}
 
 interface FarmerGroup {
   farmerId: string;
@@ -48,6 +56,7 @@ function groupByFarmer(allocations: Allocation[]): FarmerGroup[] {
  */
 export function FieldHarvestPage() {
   const [modal, setModal] = useState<ModalState>({ mode: "closed" });
+  const [shownPhoto, setShownPhoto] = useState<ShownPhoto | null>(null);
   const allocations = api.useQuery("get", "/field/allocations");
 
   if (allocations.isLoading) {
@@ -123,11 +132,25 @@ export function FieldHarvestPage() {
                       {log.isReplaced && <Typography.Text type="secondary">(corrected)</Typography.Text>}
                       {log.note && <Typography.Text italic>{log.note}</Typography.Text>}
                     </Space>
-                    {!log.isReplaced && (
-                      <Button size="small" onClick={() => setModal({ mode: "open", allocation, replaces: log })}>
-                        Correct
-                      </Button>
-                    )}
+                    <Space size={4}>
+                      {log.hasPhoto && (
+                        <Button
+                          size="small"
+                          type="link"
+                          onClick={() => setShownPhoto({ allocationId: allocation.id, harvestLogId: log.id })}
+                        >
+                          View
+                        </Button>
+                      )}
+                      {!log.isReplaced && (
+                        <HarvestPhotoButton allocationId={allocation.id} harvestLogId={log.id} hasPhoto={log.hasPhoto} />
+                      )}
+                      {!log.isReplaced && (
+                        <Button size="small" onClick={() => setModal({ mode: "open", allocation, replaces: log })}>
+                          Correct
+                        </Button>
+                      )}
+                    </Space>
                   </Flex>
                 ))}
               </div>
@@ -138,6 +161,15 @@ export function FieldHarvestPage() {
 
       {modal.mode === "open" && (
         <LogHarvestModal allocation={modal.allocation} replaces={modal.replaces} onClose={() => setModal({ mode: "closed" })} />
+      )}
+
+      {shownPhoto !== null && (
+        <HarvestPhotoModal
+          allocationId={shownPhoto.allocationId}
+          harvestLogId={shownPhoto.harvestLogId}
+          source="field"
+          onClose={() => setShownPhoto(null)}
+        />
       )}
     </>
   );

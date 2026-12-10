@@ -127,4 +127,33 @@ public class AllocationTests
 
         Assert.Equal("harvest_log.whole_units_only", exception.Code);
     }
+
+    [Fact]
+    public void A_photo_can_be_added_to_a_weighing_and_replaced()
+    {
+        var allocation = CreateAllocation(_tomato);
+        var logId = Guid.NewGuid();
+        allocation.LogHarvest(logId, 50, HarvestGrade.A, null, null, _agentId, Now);
+
+        Assert.Null(allocation.SetHarvestPhoto(logId, "first.jpg", Now));
+        var previous = allocation.SetHarvestPhoto(logId, "second.png", Now);
+
+        Assert.Equal("first.jpg", previous);
+        Assert.Equal("second.png", allocation.HarvestLogs.Single().PhotoFileName);
+    }
+
+    [Fact]
+    public void A_photo_needs_a_weighing_of_this_allocation_that_still_counts()
+    {
+        var allocation = CreateAllocation(_tomato);
+        var firstLogId = Guid.NewGuid();
+        allocation.LogHarvest(firstLogId, 50, HarvestGrade.A, null, null, _agentId, Now);
+        allocation.LogHarvest(Guid.NewGuid(), 45, HarvestGrade.A, firstLogId, "weighed again", _agentId, Now);
+
+        var unknown = Assert.Throws<BusinessRuleException>(() => allocation.SetHarvestPhoto(Guid.NewGuid(), "a.jpg", Now));
+        Assert.Equal("harvest_log.not_found", unknown.Code);
+
+        var replaced = Assert.Throws<BusinessRuleException>(() => allocation.SetHarvestPhoto(firstLogId, "a.jpg", Now));
+        Assert.Equal("harvest_log.already_replaced", replaced.Code);
+    }
 }

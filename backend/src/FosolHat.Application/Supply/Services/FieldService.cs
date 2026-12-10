@@ -12,6 +12,7 @@ public class FieldService : IFieldService
     private readonly IFarmerRepository _farmerRepository;
     private readonly IAllocationRepository _allocationRepository;
     private readonly AllocationDtoBuilder _allocationDtoBuilder;
+    private readonly HarvestPhotos _harvestPhotos;
     private readonly IUserLookup _userLookup;
     private readonly ICurrentUser _currentUser;
     private readonly ISupplyUnitOfWork _unitOfWork;
@@ -22,6 +23,7 @@ public class FieldService : IFieldService
         IFarmerRepository farmerRepository,
         IAllocationRepository allocationRepository,
         AllocationDtoBuilder allocationDtoBuilder,
+        HarvestPhotos harvestPhotos,
         IUserLookup userLookup,
         ICurrentUser currentUser,
         ISupplyUnitOfWork unitOfWork,
@@ -31,6 +33,7 @@ public class FieldService : IFieldService
         _farmerRepository = farmerRepository;
         _allocationRepository = allocationRepository;
         _allocationDtoBuilder = allocationDtoBuilder;
+        _harvestPhotos = harvestPhotos;
         _userLookup = userLookup;
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
@@ -134,16 +137,7 @@ public class FieldService : IFieldService
             throw new BadRequestException("harvest_log.id_required", "Send a new id for the log.");
         }
 
-        var allocation = await _allocationRepository.GetByIdAsync(allocationId, cancellationToken);
-        if (allocation == null)
-        {
-            throw new NotFoundException("allocation.not_found", "There is no allocation with this id.");
-        }
-
-        if (allocation.HubId != hub.Id)
-        {
-            throw new ForbiddenException("allocation.not_in_your_hub", "This allocation belongs to another hub.");
-        }
+        var allocation = await LoadAllocationOfMyHubAsync(allocationId, hub, cancellationToken);
 
         // A resend of a log for this allocation is fine (LogHarvest ignores it); the same id on another allocation is a mistake.
         var allocationIdOfLog = await _allocationRepository.FindAllocationIdOfHarvestLogAsync(request.Id, cancellationToken);
@@ -158,6 +152,52 @@ public class FieldService : IFieldService
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return await _allocationDtoBuilder.BuildAsync(allocation, cancellationToken);
+    }
+
+    public async Task<AllocationDto> AddHarvestPhotoAsync(
+        Guid allocationId, Guid harvestLogId, Stream photo, CancellationToken cancellationToken)
+    {
+        var hub = await LoadMyHubAsync(cancellationToken);
+        var allocation = await LoadAllocationOfMyHubAsync(allocationId, hub, cancellationToken);
+
+        // Check the rules before writing the file, so a rejected upload leaves nothing behind on disk.
+        allocation.EnsureCanAddHarvestPhoto(harvestLogId);
+
+        var fileName = await _harvestPhotos.SaveUploadAsync(harvestLogId, photo, cancellationToken);
+        var previousFileName = allocation.SetHarvestPhoto(harvestLogId, fileName, _timeProvider.GetUtcNow());
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        // A new photo in another format gets a new file name; the old file is then no longer used.
+        if (previousFileName != fileName)
+        {
+            await _harvestPhotos.DeleteAsync(previousFileName, cancellationToken);
+        }
+
+        return await _allocationDtoBuilder.BuildAsync(allocation, cancellationToken);
+    }
+
+    public async Task<HarvestPhoto> GetHarvestPhotoAsync(Guid allocationId, Guid harvestLogId, CancellationToken cancellationToken)
+    {
+        var hub = await LoadMyHubAsync(cancellationToken);
+        var allocation = await LoadAllocationOfMyHubAsync(allocationId, hub, cancellationToken);
+
+        return await _harvestPhotos.LoadAsync(allocation, harvestLogId, cancellationToken);
+    }
+
+    private async Task<Allocation> LoadAllocationOfMyHubAsync(Guid allocationId, Hub hub, CancellationToken cancellationToken)
+    {
+        var allocation = await _allocationRepository.GetByIdAsync(allocationId, cancellationToken);
+        if (allocation == null)
+        {
+            throw new NotFoundException("allocation.not_found", "There is no allocation with this id.");
+        }
+
+        if (allocation.HubId != hub.Id)
+        {
+            throw new ForbiddenException("allocation.not_in_your_hub", "This allocation belongs to another hub.");
+        }
+
+        return allocation;
     }
 
     private async Task<Hub> LoadMyHubAsync(CancellationToken cancellationToken)
