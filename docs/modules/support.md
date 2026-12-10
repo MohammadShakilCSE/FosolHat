@@ -129,7 +129,7 @@ Tests:
 Frontend:
 
 - Admin app (`apps/admin/src/pages/complaints/`):
-  - `ComplaintsPage`: Open, Credited and Rejected lists; open a row for the buyer's words and our note.
+  - `ComplaintsPage`: Open, Credited and Rejected lists; open a row for the buyer's words and our note. "Source" shows the farmers the complained product came from ([Fulfillment](fulfillment.md) traceability), with their harvest photo to compare with the buyer's.
   - `ComplaintPhotoModal`: fetches the private photo with the login token.
   - `ResolveComplaintModal`: credit or reject.
 - Buyer website (`apps/web`):

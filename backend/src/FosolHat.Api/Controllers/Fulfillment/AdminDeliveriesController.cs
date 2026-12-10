@@ -19,10 +19,12 @@ namespace FosolHat.Api.Controllers.Fulfillment;
 public class AdminDeliveriesController : ControllerBase
 {
     private readonly IDeliveryService _deliveryService;
+    private readonly ITraceabilityService _traceabilityService;
 
-    public AdminDeliveriesController(IDeliveryService deliveryService)
+    public AdminDeliveriesController(IDeliveryService deliveryService, ITraceabilityService traceabilityService)
     {
         _deliveryService = deliveryService;
+        _traceabilityService = traceabilityService;
     }
 
     /// <summary>The cycle's deliveries, by area and buyer.</summary>
@@ -80,6 +82,20 @@ public class AdminDeliveriesController : ControllerBase
     {
         var photo = await _deliveryService.GetProofPhotoAsync(deliveryId, cancellationToken);
         return File(photo.Content, photo.ContentType);
+    }
+
+    /// <summary>
+    /// Where the delivery's products came from: for each product, the farmers whose harvest of it was accepted at the
+    /// delivery's hub that week (one farmer = certain; several = one or more of them).
+    /// </summary>
+    /// <response code="404">`delivery.not_found`.</response>
+    [HttpGet("{deliveryId:guid}/sources")]
+    [ProducesResponseType<DeliverySourcesDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<DeliverySourcesDto>> GetSources(Guid deliveryId, CancellationToken cancellationToken)
+    {
+        var sources = await _traceabilityService.GetSourcesAsync(deliveryId, cancellationToken);
+        return Ok(sources);
     }
 
     /// <summary>Active users with the Driver role, to choose from.</summary>

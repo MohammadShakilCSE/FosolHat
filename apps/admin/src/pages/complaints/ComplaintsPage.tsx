@@ -1,11 +1,12 @@
-import { CheckCircleOutlined, PictureOutlined } from "@ant-design/icons";
+import { CheckCircleOutlined, NodeIndexOutlined, PictureOutlined } from "@ant-design/icons";
 import type { Schema } from "@fosolhat/api-client";
-import { Alert, Button, Card, Segmented, Space, Table, Tag, Typography, type TableColumnsType } from "antd";
+import { Alert, Button, Card, Modal, Segmented, Space, Table, Tag, Typography, type TableColumnsType } from "antd";
 import { useState } from "react";
 import { api } from "../../api";
 import { getErrorMessage } from "../../common/errors";
 import { formatDateTime, formatTaka } from "../../common/format";
 import { PageHeader } from "../../layout/PageHeader";
+import { DeliverySources } from "../deliveries/DeliverySources";
 import { ComplaintPhotoModal } from "./ComplaintPhotoModal";
 import { complaintReasonLabels, complaintStatusColors, complaintStatuses } from "./complaintLabels";
 import { ResolveComplaintModal } from "./ResolveComplaintModal";
@@ -21,6 +22,8 @@ export function ComplaintsPage() {
   const [status, setStatus] = useState<ComplaintStatus>("Open");
   const [photoFor, setPhotoFor] = useState<string | null>(null);
   const [resolving, setResolving] = useState<Complaint | null>(null);
+  // The complaint whose product is traced back to the farmers ("Source").
+  const [sourceFor, setSourceFor] = useState<Complaint | null>(null);
 
   const complaints = api.useQuery("get", "/admin/complaints", { params: { query: { status } } });
 
@@ -56,6 +59,9 @@ export function ComplaintsPage() {
       align: "right",
       render: (_, row) => (
         <Space>
+          <Button icon={<NodeIndexOutlined />} onClick={() => setSourceFor(row)}>
+            Source
+          </Button>
           {row.hasPhoto && (
             <Button icon={<PictureOutlined />} onClick={() => setPhotoFor(row.id)}>
               Photo
@@ -117,6 +123,15 @@ export function ComplaintsPage() {
       </Card>
 
       {photoFor !== null && <ComplaintPhotoModal complaintId={photoFor} onClose={() => setPhotoFor(null)} />}
+      <Modal
+        title={sourceFor === null ? "" : `Where the ${sourceFor.productNameEn} came from`}
+        open={sourceFor !== null}
+        onCancel={() => setSourceFor(null)}
+        footer={null}
+        destroyOnHidden
+      >
+        {sourceFor !== null && <DeliverySources deliveryId={sourceFor.deliveryId} productId={sourceFor.productId} />}
+      </Modal>
       {resolving !== null && <ResolveComplaintModal complaint={resolving} onClose={() => setResolving(null)} />}
     </>
   );

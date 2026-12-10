@@ -167,6 +167,7 @@ public static class DependencyInjection
 
         // How other business areas (Money: farmer payouts) read what farmers earned.
         services.AddScoped<IFarmerEarningsLookup, FarmerEarningsLookup>();
+        services.AddScoped<IHarvestSourceLookup, HarvestSourceLookup>();
 
         // How other business areas (Notifications: farmers' weekly SMS) read allocations.
         services.AddScoped<IAllocationLookup, AllocationLookup>();
