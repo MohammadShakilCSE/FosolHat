@@ -10127,6 +10127,108 @@
         }
       }
     },
+    "/admin/reports/cycles/{cycleId}": {
+      "get": {
+        "tags": [
+          "AdminReports"
+        ],
+        "summary": "One cycle's sales (what buyers accepted at the door), farmer purchases (what farmers earned for the weighed\r\nharvest) and gross margin, in total and per product, with what was ordered and whether farmers have been paid.",
+        "parameters": [
+          {
+            "name": "cycleId",
+            "in": "path",
+            "description": "The cycle.",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CycleReportDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CycleReportDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CycleReportDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`cycle.not_found`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/wallets": {
       "get": {
         "tags": [
@@ -21264,6 +21366,180 @@
         },
         "description": "What one run of the cycle jobs did."
       },
+      "CycleReportDto": {
+        "required": [
+          "cycleId",
+          "cycleName",
+          "openDate",
+          "summary",
+          "products"
+        ],
+        "type": "object",
+        "properties": {
+          "cycleId": {
+            "type": "string",
+            "description": "The cycle.",
+            "format": "uuid"
+          },
+          "cycleName": {
+            "type": "string",
+            "description": "\"Main · opened 7 Dec 2026\"-style name: the schedule's name."
+          },
+          "openDate": {
+            "type": "string",
+            "description": "The day the cycle opened (Bangladesh date).",
+            "format": "date"
+          },
+          "summary": {
+            "description": "The totals.",
+            "$ref": "#/components/schemas/CycleReportSummaryDto"
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CycleReportProductDto"
+            },
+            "description": "One row per product that was ordered, delivered or bought, largest sales first."
+          }
+        },
+        "description": "One cycle (week) in money: what buyers ordered and were sold, what was bought from farmers, and the difference."
+      },
+      "CycleReportProductDto": {
+        "required": [
+          "productId",
+          "nameEn",
+          "nameBn",
+          "unit",
+          "orderedQuantity",
+          "deliveredQuantity",
+          "sales",
+          "boughtQuantity",
+          "rejectedQuantity",
+          "farmerPurchases",
+          "grossMargin"
+        ],
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "description": "The product.",
+            "format": "uuid"
+          },
+          "nameEn": {
+            "type": "string",
+            "description": "Name in English."
+          },
+          "nameBn": {
+            "type": "string",
+            "description": "Name in Bangla."
+          },
+          "unit": {
+            "type": "string",
+            "description": "\"Kg\", \"Piece\" or \"Dozen\"."
+          },
+          "orderedQuantity": {
+            "type": "number",
+            "description": "Ordered by buyers (draft, on hold and locked orders).",
+            "format": "double"
+          },
+          "deliveredQuantity": {
+            "type": "number",
+            "description": "Accepted by buyers at the door.",
+            "format": "double"
+          },
+          "sales": {
+            "type": "number",
+            "description": "What buyers pay for it (BDT).",
+            "format": "double"
+          },
+          "boughtQuantity": {
+            "type": "number",
+            "description": "Weighed as grade A or B (what farmers are paid for).",
+            "format": "double"
+          },
+          "rejectedQuantity": {
+            "type": "number",
+            "description": "Weighed and rejected.",
+            "format": "double"
+          },
+          "farmerPurchases": {
+            "type": "number",
+            "description": "What farmers earned for it (BDT).",
+            "format": "double"
+          },
+          "grossMargin": {
+            "type": "number",
+            "description": "Sales − farmer purchases (BDT).",
+            "format": "double"
+          }
+        },
+        "description": "One product in a cycle."
+      },
+      "CycleReportSummaryDto": {
+        "required": [
+          "deliveriesDelivered",
+          "sales",
+          "salesCharged",
+          "farmerPurchases",
+          "payoutStatus",
+          "farmerPayoutsPaid",
+          "grossMargin",
+          "grossMarginPercent"
+        ],
+        "type": "object",
+        "properties": {
+          "deliveriesDelivered": {
+            "type": "integer",
+            "description": "Deliveries handed over to buyers.",
+            "format": "int32"
+          },
+          "sales": {
+            "type": "number",
+            "description": "What buyers pay for what they accepted at the door (the delivered totals).",
+            "format": "double"
+          },
+          "salesCharged": {
+            "type": "number",
+            "description": "The part of Sales already charged to the wallets (in the ledger's Sales account).",
+            "format": "double"
+          },
+          "farmerPurchases": {
+            "type": "number",
+            "description": "What farmers earned for the weighed harvest (grade A with premium, grade B).",
+            "format": "double"
+          },
+          "payoutStatus": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "The cycle's farmer payout batch: null if not built yet, otherwise Draft or Paid.",
+                "$ref": "#/components/schemas/PayoutBatchStatus"
+              }
+            ]
+          },
+          "farmerPayoutsPaid": {
+            "type": "number",
+            "description": "What has been paid out to farmers for this cycle (0 until the batch is marked paid).",
+            "format": "double"
+          },
+          "grossMargin": {
+            "type": "number",
+            "description": "Sales − farmer purchases. Delivery, packing and other costs are not included.",
+            "format": "double"
+          },
+          "grossMarginPercent": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Gross margin as a percentage of sales, or null when there are no sales.",
+            "format": "double"
+          }
+        },
+        "description": "A cycle's totals (BDT)."
+      },
       "CycleScheduleDto": {
         "required": [
           "id",
@@ -24902,6 +25178,9 @@
     },
     {
       "name": "AdminPayoutBatches"
+    },
+    {
+      "name": "AdminReports"
     },
     {
       "name": "AdminWallets"

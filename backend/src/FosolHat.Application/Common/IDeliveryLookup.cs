@@ -21,6 +21,9 @@ public interface IDeliveryLookup
     Task<List<DeliveredOrderDetailsInfo>> ListDeliveredForOrganizationAsync(
         Guid organizationId, DateTimeOffset deliveredSince, CancellationToken cancellationToken);
 
+    /// <summary>A cycle's delivered deliveries with their products (Money: the cycle report).</summary>
+    Task<List<DeliveredOrderDetailsInfo>> ListDeliveredForCycleAsync(Guid cycleId, CancellationToken cancellationToken);
+
     /// <summary>The deliveries of these orders (orders without a delivery yet are left out).</summary>
     Task<List<OrderDeliveryInfo>> ListForOrdersAsync(IReadOnlyCollection<Guid> orderIds, CancellationToken cancellationToken);
 

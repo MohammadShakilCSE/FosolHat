@@ -14,6 +14,9 @@ public interface IPayoutBatchRepository
     /// <summary>True if the cycle already has a batch.</summary>
     Task<bool> ExistsForCycleAsync(Guid cycleId, CancellationToken cancellationToken);
 
+    /// <summary>The cycle's batch with its payouts, read-only (for reports). Null if there is none.</summary>
+    Task<PayoutBatch?> FindForCycleAsync(Guid cycleId, CancellationToken cancellationToken);
+
     void Add(PayoutBatch batch);
 
     void Remove(PayoutBatch batch);

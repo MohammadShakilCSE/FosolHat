@@ -19,6 +19,7 @@
    - The **aged-debt report** shows ops every buyer who owes money and how long ago it was charged.
    - While an invoice is **overdue**, or when an order would take them over their **credit limit**, a credit buyer can't add to their order ([Ordering](ordering.md)).
 3. **Farmer payouts.** For each cycle, ops build a **payout batch** from the harvests the hub agents weighed. They download a **bKash bulk-payment CSV**, send the money, then **mark the batch paid**.
+4. **Reports.** Per cycle: what buyers ordered and accepted (sales), what farmers earned for the weighed harvest (farmer purchases), and the gross margin, in total and per product, downloadable as CSV.
 
 Everything is written to a **double-entry ledger**:
 - Every money movement is a **journal** with two **ledger entries** that add up to 0.
@@ -186,6 +187,20 @@ Who owes money, and for how long. Computed on request, nothing stored.
 - **Why not add up open invoices:** each invoice is a statement that already includes earlier unpaid weeks, so adding them would count the same debt more than once.
 - Each row also shows the terms and credit limit, the number of open invoices, the oldest one's due date and whether one is overdue.
 
+### Cycle report (`Application/Money/Services/CycleReportService.cs`)
+
+One cycle in money, computed on request (nothing stored). Money reads the other areas only through their lookups in `Application/Common`:
+
+| Figure | Where it comes from |
+|---|---|
+| **Ordered** per product | `IOrderLookup.GetDemandAsync` (Ordering): draft, on hold and locked orders |
+| **Delivered** and **sales** per product | `IDeliveryLookup.ListDeliveredForCycleAsync` (Fulfillment): accepted quantity × price, rounded per line like the charged delivered total |
+| **Sales charged** | The ledger: which of those deliveries already have a `DeliveryCharge` journal (the Sales account) |
+| **Bought**, **rejected** and **farmer purchases** per product | `IFarmerEarningsLookup.ListPurchasesByProductAsync` (Supply): grade A and B weighed (corrections count once), what farmers earned (grade A with premium, grade B; rejects earn nothing) |
+| **Payout status** and **paid out** | The cycle's payout batch: none, `Draft`, or `Paid` with its total |
+
+**Gross margin** = sales − farmer purchases (and as a % of sales). It leaves out delivery, packing and other costs. Farmer purchases use what farmers *earned*, so a weighing logged or corrected after the payout batch was built makes it differ from what was paid out; the admin page points this out.
+
 ### PayoutBatch and Payout (`Domain/Money/PayoutBatch.cs`, `Payout.cs`)
 
 | Field | Meaning |
@@ -237,6 +252,7 @@ Rules:
 | PUT | `/admin/wallets/{organizationId}/terms` | Body `{ terms: Prepaid \| Credit, creditLimit, paymentDays }` (limit and days are ignored for prepaid). Returns the terms |
 | GET | `/admin/invoices?status=&overdueOnly=` | The latest 500 invoices, newest first, without lines: `{ invoice, organizationName }` |
 | GET | `/admin/invoices/{invoiceId}` | One invoice with its lines and the buyer's name, phone, address and area (`AdminInvoiceDetailDto`), for the drawer and the printable invoice |
+| GET | `/admin/reports/cycles/{cycleId}` | The cycle report: `{ cycleId, cycleName, openDate, summary: { deliveriesDelivered, sales, salesCharged, farmerPurchases, payoutStatus, farmerPayoutsPaid, grossMargin, grossMarginPercent }, products: [{ nameEn, nameBn, unit, orderedQuantity, deliveredQuantity, sales, boughtQuantity, rejectedQuantity, farmerPurchases, grossMargin }] }`, products by sales. 404 `cycle.not_found` |
 | GET | `/admin/aged-debt` | The aged-debt report: `{ asOf, buyers: [{ organizationName, contactPhone, terms, creditLimit, amounts: { days0To7, days8To30, days31To60, over60Days, total }, openInvoices, oldestDueDate, isOverdue }], totals }` |
 | POST | `/admin/invoices/issue` | Issues last week's invoices now (normally done by the job) and marks paid ones. Returns `{ issued, periodStart }` |
 | GET | `/admin/payout-batches` | All batches, newest first, with their payouts |
@@ -297,7 +313,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Domain/Money/OnlineTopUp.cs`, `OnlineTopUpStatus.cs`, `PaymentProvider.cs` | Online top-ups |
 | `FosolHat.Domain/Money/CreditTerms.cs`, `PaymentTerms.cs`, `Invoice.cs`, `InvoiceLine.cs`, `InvoiceStatus.cs` | Credit terms and invoices |
 | `FosolHat.Domain/Money/PayoutBatch.cs`, `Payout.cs`, `PayoutBatchStatus.cs`, `PayoutFarmer.cs` | Farmer payouts |
-| `FosolHat.Application/Money/Dtos/WalletDtos.cs`, `PayoutDtos.cs`, `OnlineTopUpDtos.cs`, `CreditDtos.cs`, `AgedDebtDtos.cs` | Request and response shapes |
+| `FosolHat.Application/Money/Dtos/WalletDtos.cs`, `PayoutDtos.cs`, `OnlineTopUpDtos.cs`, `CreditDtos.cs`, `AgedDebtDtos.cs`, `ReportDtos.cs` | Request and response shapes |
 | `FosolHat.Application/Money/Interfaces/ILedgerRepository.cs`, `IPayoutBatchRepository.cs`, `IOnlineTopUpRepository.cs`, `ICreditTermsRepository.cs`, `IInvoiceRepository.cs`, `IMoneyUnitOfWork.cs` | Interfaces the services use |
 | `FosolHat.Application/Money/Interfaces/IPaymentGateway.cs` | One payment provider: start a payment, check what happened |
 | `FosolHat.Application/Money/OnlinePaymentSettings.cs` | `Payments:WebsiteUrl` |
@@ -310,6 +326,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Money/Services/IAdminCreditTermsService.cs`, `AdminCreditTermsService.cs` | Ops: set a buyer's credit terms |
 | `FosolHat.Application/Money/Services/IInvoiceJobService.cs`, `InvoiceJobService.cs` | Issue last week's invoices, mark paid ones |
 | `FosolHat.Application/Money/Services/IAgedDebtService.cs`, `AgedDebtService.cs`, `DebtAging.cs` | The aged-debt report and its age groups |
+| `FosolHat.Application/Money/Services/ICycleReportService.cs`, `CycleReportService.cs` | The cycle report: sales, farmer purchases, margin |
 | `FosolHat.Application/Money/Services/IInvoiceService.cs`, `InvoiceService.cs`, `IAdminInvoiceService.cs`, `AdminInvoiceService.cs` | The buyer's invoices; ops: list, detail, issue now |
 | `FosolHat.Application/Money/Services/IPayoutService.cs`, `PayoutService.cs` | Ops: payout batches and the bKash file |
 | `FosolHat.Application/Money/Services/IMoneyJobService.cs`, `MoneyJobService.cs` | The job that charges delivered orders |
@@ -326,7 +343,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Infrastructure/Money/CreditTermsRepository.cs`, `InvoiceRepository.cs`, `CreditTermsConfiguration.cs`, `InvoiceConfiguration.cs` | Credit terms and invoice tables |
 | `FosolHat.Infrastructure/Money/Payments/` | `PaymentGatewaySettings`, `BkashGateway` (+ `BkashTokenStore`), `NagadGateway`, `FakePaymentGateway` |
 | `FosolHat.Infrastructure/Money/MoneyJobsBackgroundService.cs` | Runs the charge, complaint-credit, online top-up and invoice jobs every minute |
-| `FosolHat.Api/Controllers/Money/WalletController.cs`, `WalletTopUpsController.cs`, `AdminWalletsController.cs`, `AdminOnlineTopUpsController.cs`, `InvoicesController.cs`, `AdminInvoicesController.cs`, `AdminAgedDebtController.cs`, `AdminPayoutBatchesController.cs` | The endpoints above |
+| `FosolHat.Api/Controllers/Money/WalletController.cs`, `WalletTopUpsController.cs`, `AdminWalletsController.cs`, `AdminOnlineTopUpsController.cs`, `InvoicesController.cs`, `AdminInvoicesController.cs`, `AdminAgedDebtController.cs`, `AdminReportsController.cs`, `AdminPayoutBatchesController.cs` | The endpoints above |
 
 Registration: services in `FosolHat.Application/DependencyInjection.cs`. The DbContext, unit of work, repositories, lookups and background service are in `FosolHat.Infrastructure/DependencyInjection.cs`.
 
@@ -340,6 +357,7 @@ Frontend:
 - Admin app (`apps/admin/src/pages/`):
   - `wallets/`: `WalletsPage` (balances, search, "Record top-up" for any buyer), `WalletDrawer` (balance, how they pay, available credit, history), `TopUpModal`, `AdjustWalletModal`, `CreditTermsModal` (Prepaid / Credit, limit, payment days).
   - `invoices/`: `InvoicesPage` (status and "Overdue only" filters, "Issue last week's invoices"), `InvoiceDrawer` (totals and lines, "Print"), `InvoicePrintPage` at `/print/invoices/:invoiceId` (an A4 invoice with the buyer's address, outside the admin layout so only the invoice prints; `invoicePrint.css`).
+  - `reports/`: `ReportsPage` (pick a cycle, `?cycleId=` in the address: totals, payout status, a row per product; "Download CSV" in `reportCsv.ts`, UTF-8 with a byte order mark so Excel shows Bangla).
   - `aged-debt/`: `AgedDebtPage` (totals per age group, one row per buyer who owes; a row opens the wallet drawer).
   - `online-top-ups/OnlineTopUpsPage.tsx`: "Online payments": every bKash/Nagad top-up with status, transaction id, provider payment id and failure reason.
   - `payouts/PayoutsPage.tsx`: build a batch for a cycle, see the farmers, download the bKash file, mark it paid, or delete a draft.
@@ -354,6 +372,6 @@ Frontend:
 ## What's next
 
 - **Online top-ups, part 2:** test bKash and Nagad against their sandboxes, add SSLCommerz (cards) or Rocket behind `IPaymentGateway`, handle refunds through the providers' refund APIs, and run a nightly reconciliation against their settlement reports.
-- **Reports:** sales and farmer purchases per cycle, built from the ledger accounts.
+- **Reports, more:** a trend over several cycles, per hub and per buyer, and costs (delivery, packing) for a net margin.
 
 More detail: [docs/architecture.md](../architecture.md), sections 5 and 6.

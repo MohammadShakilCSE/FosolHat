@@ -11,7 +11,32 @@ public interface IFarmerEarningsLookup
     /// earn nothing; corrected weighings count once), ordered by hub and name.
     /// </summary>
     Task<List<FarmerEarningInfo>> ListForCycleAsync(Guid cycleId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// What was bought from farmers in the cycle, per product: the weighed quantity by grade and what the farmers earned
+    /// for it (same rules as <see cref="ListForCycleAsync"/>). Products with no weighing are left out.
+    /// </summary>
+    Task<List<ProductPurchaseInfo>> ListPurchasesByProductAsync(Guid cycleId, CancellationToken cancellationToken);
 }
+
+/// <summary>What was bought from farmers of one product in a cycle.</summary>
+/// <param name="ProductId">The product.</param>
+/// <param name="NameBn">Name in Bangla.</param>
+/// <param name="NameEn">Name in English.</param>
+/// <param name="Unit">"Kg", "Piece" or "Dozen".</param>
+/// <param name="GradeAQuantity">Weighed as grade A.</param>
+/// <param name="GradeBQuantity">Weighed as grade B.</param>
+/// <param name="RejectedQuantity">Weighed and rejected (not paid).</param>
+/// <param name="Amount">What the farmers earned for it (BDT).</param>
+public record ProductPurchaseInfo(
+    Guid ProductId,
+    string NameBn,
+    string NameEn,
+    string Unit,
+    decimal GradeAQuantity,
+    decimal GradeBQuantity,
+    decimal RejectedQuantity,
+    decimal Amount);
 
 /// <summary>One farmer's earnings for a cycle.</summary>
 /// <param name="FarmerId">Farmer id.</param>
