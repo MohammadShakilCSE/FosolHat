@@ -7,7 +7,7 @@
 Settings lets admins **switch features on or off and change limits while the API is running**, without a code change or restart. Example: turn OTP login off on a test server, or allow more wrong code guesses.
 
 - Each business area **declares** its settings in code: key, type, default, allowed range, description.
-- Admins **see and change** them through `/admin/settings` (later, a screen in the admin app).
+- Admins **see and change** them through `/admin/settings`, on the **Settings** page of the admin app (see "Admin app" below).
 - The database stores **only the values an admin changed**. A setting without a row uses its default from code.
 - Services **read** settings through `IAppSettings` (in `FosolHat.Application.Common.Settings`), so no business area depends on the Settings folders.
 
@@ -54,6 +54,16 @@ Identity, on the next login:
 - **Cache:** all stored values are loaded with one query and kept in memory for 30 seconds. A change clears the cache on the server that made it, so it applies at once there. With several API servers, the others pick it up within 30 seconds.
 - **Bad stored values** (e.g. a later version narrows a range from 1–20 to 1–10 while 15 is stored) are ignored, and the default is used.
 - **Audit:** every change and reset is logged at Information: `Setting identity.otp.enabled changed from true to false by user <id>`.
+
+## Admin app
+
+`apps/admin/src/pages/settings/` (menu **Settings**, Admin only):
+
+- Settings are grouped by business area, from the first part of the key (`identity.` → "Login (SMS codes)", `fulfillment.` → "Deliveries"; titles in `settingGroups.ts`, and an area missing there still shows under its key). A search box filters by key or description.
+- Each row shows the description, the key, the value with its allowed range, the default, and when and by whom it was last changed (the admin's phone number, from `/admin/users?role=Admin`).
+- **On/off** settings switch straight from the list after a confirmation; **numbers** open `SettingFormModal`. **Reset** (after a confirmation) puts the default back.
+
+When a business area adds settings with a new key prefix, add its title to `areaTitles` in `settingGroups.ts`.
 
 ## API
 
@@ -144,8 +154,10 @@ All paths are under `backend/src/`.
 | `FosolHat.Api/Controllers/Settings/AdminSettingsController.cs` | `/admin/settings` |
 
 Tests: `backend/tests/FosolHat.Application.Tests/Settings/`: value validation, the reader (defaults, cache, bad stored values) and the admin service.
+
+Admin app: `apps/admin/src/pages/settings/SettingsPage.tsx`, `SettingFormModal.tsx`, `settingGroups.ts`.
+
 ## What's next
 
-- A settings screen in the admin app.
 - More types (decimal for prices or fees, text) when a business area needs them.
 - A change-history table, if the log isn't enough for audits.
