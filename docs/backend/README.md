@@ -77,7 +77,7 @@ Inside each layer there is **one folder per business area**. Each area owns its 
 | [Catalog](../modules/catalog.md) | Products, categories and weekly price lists | **Done (admin API, public product list, price lists)** |
 | [Cycles](../modules/cycles.md) | Weekly order cycles, cut-off times | **Done (schedules, cycles, open/lock jobs)** |
 | [Ordering](../modules/ordering.md) | Standing orders, weekly orders | **Done (weekly orders per organization, standing orders, lock at cut-off, admin demand)**; farm boxes later |
-| [Supply](../modules/supply.md) | Hubs, farmers, allocations, harvest | **Done** (hubs, agents, farmers, allocations, harvest logs with private photos; field app; farmers' weekly SMS through Notifications) |
+| [Supply](../modules/supply.md) | Hubs, farmers, allocations, harvest | **Done** (hubs, agents, farmers and their crops, allocations with suggestions, harvest logs with private photos; field app; farmers' weekly SMS through Notifications) |
 | [Fulfillment](../modules/fulfillment.md) | Crates, shipments, deliveries | **Started** (deliveries, packing with crate QR codes, driver hand-over with photo and GPS, truck shipments to Dhaka, morning and afternoon delivery slots) |
 | [Money](../modules/money.md) | Wallets, ledger, invoices, payouts | **Started** (double-entry ledger, buyer wallets with manual and online bKash/Nagad top-ups and delivery charges, farmer payout batches with bKash CSV, credit terms with limits and weekly invoices); reports next |
 | [Notifications](../modules/notifications.md) | SMS and WhatsApp messages | **Started** (SMS outbox with retries, delivery SMS to buyers, weekly SMS to farmers, BulkSMSBD gateway shared with login codes); WhatsApp next |

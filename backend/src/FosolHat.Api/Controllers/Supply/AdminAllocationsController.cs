@@ -39,6 +39,22 @@ public class AdminAllocationsController : ControllerBase
     }
 
     /// <summary>
+    /// Suggested allocations: for each product buyers ordered more of than is planned, farmers who grow it (from their
+    /// crops) with how much to ask each for. Nothing is saved; plan the ones you want with POST /admin/allocations.
+    /// </summary>
+    /// <param name="cycleId">The cycle (week).</param>
+    /// <param name="hubId">Only suggest this hub's farmers. Leave empty for all hubs.</param>
+    /// <param name="cancellationToken">Cancelled when the caller disconnects.</param>
+    [HttpGet("suggestions")]
+    [ProducesResponseType<List<AllocationSuggestionDto>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<List<AllocationSuggestionDto>>> Suggest(
+        [FromQuery] Guid cycleId, [FromQuery] Guid? hubId, CancellationToken cancellationToken)
+    {
+        var suggestions = await _allocationService.SuggestAsync(cycleId, hubId, cancellationToken);
+        return Ok(suggestions);
+    }
+
+    /// <summary>
     /// Plans what a farmer supplies this week. The farmer price and grade A premium are copied from the cycle's published
     /// price list (Dhaka's; HubLocal's for a product only priced there).
     /// </summary>

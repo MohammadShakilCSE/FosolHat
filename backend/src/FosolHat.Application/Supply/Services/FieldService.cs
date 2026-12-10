@@ -13,6 +13,7 @@ public class FieldService : IFieldService
     private readonly IAllocationRepository _allocationRepository;
     private readonly AllocationDtoBuilder _allocationDtoBuilder;
     private readonly HarvestPhotos _harvestPhotos;
+    private readonly FarmerCrops _farmerCrops;
     private readonly IUserLookup _userLookup;
     private readonly ICurrentUser _currentUser;
     private readonly ISupplyUnitOfWork _unitOfWork;
@@ -24,6 +25,7 @@ public class FieldService : IFieldService
         IAllocationRepository allocationRepository,
         AllocationDtoBuilder allocationDtoBuilder,
         HarvestPhotos harvestPhotos,
+        FarmerCrops farmerCrops,
         IUserLookup userLookup,
         ICurrentUser currentUser,
         ISupplyUnitOfWork unitOfWork,
@@ -34,6 +36,7 @@ public class FieldService : IFieldService
         _allocationRepository = allocationRepository;
         _allocationDtoBuilder = allocationDtoBuilder;
         _harvestPhotos = harvestPhotos;
+        _farmerCrops = farmerCrops;
         _userLookup = userLookup;
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
@@ -89,22 +92,43 @@ public class FieldService : IFieldService
     {
         var hub = await LoadMyHubAsync(cancellationToken);
 
-        var farmer = await _farmerRepository.GetByIdAsync(farmerId, cancellationToken);
-        if (farmer == null)
-        {
-            throw new NotFoundException("farmer.not_found", "There is no farmer with this id.");
-        }
-
-        if (farmer.HubId != hub.Id)
-        {
-            throw new ForbiddenException("farmer.not_in_your_hub", "This farmer belongs to another hub.");
-        }
+        var farmer = await LoadFarmerOfMyHubAsync(farmerId, hub, cancellationToken);
 
         var phoneNumber = PhoneNumber.Normalize(request.PhoneNumber)!;
         await EnsurePhoneNumberIsFreeAsync(phoneNumber, farmerId, cancellationToken);
 
         farmer.ChangeDetails(
             request.Name.Trim(), phoneNumber, request.Village.Trim(), PhoneNumber.Normalize(request.BkashNumber), _timeProvider.GetUtcNow());
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return FarmerDto.From(farmer, hub.Name);
+    }
+
+    public async Task<List<CropProductDto>> GetCropProductsAsync(CancellationToken cancellationToken)
+    {
+        // Only hub agents may list them (checked by LoadMyHubAsync), like every other field endpoint.
+        await LoadMyHubAsync(cancellationToken);
+        return await _farmerCrops.ListProductsAsync(cancellationToken);
+    }
+
+    public async Task<FarmerDto> SetCropAsync(
+        Guid farmerId, Guid productId, SaveFarmerCropRequest request, CancellationToken cancellationToken)
+    {
+        var hub = await LoadMyHubAsync(cancellationToken);
+        var farmer = await LoadFarmerOfMyHubAsync(farmerId, hub, cancellationToken);
+
+        await _farmerCrops.SetAsync(farmer, productId, request.WeeklyQuantity, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return FarmerDto.From(farmer, hub.Name);
+    }
+
+    public async Task<FarmerDto> RemoveCropAsync(Guid farmerId, Guid productId, CancellationToken cancellationToken)
+    {
+        var hub = await LoadMyHubAsync(cancellationToken);
+        var farmer = await LoadFarmerOfMyHubAsync(farmerId, hub, cancellationToken);
+
+        farmer.RemoveCrop(productId, _timeProvider.GetUtcNow());
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return FarmerDto.From(farmer, hub.Name);
@@ -182,6 +206,22 @@ public class FieldService : IFieldService
         var allocation = await LoadAllocationOfMyHubAsync(allocationId, hub, cancellationToken);
 
         return await _harvestPhotos.LoadAsync(allocation, harvestLogId, cancellationToken);
+    }
+
+    private async Task<Farmer> LoadFarmerOfMyHubAsync(Guid farmerId, Hub hub, CancellationToken cancellationToken)
+    {
+        var farmer = await _farmerRepository.GetByIdAsync(farmerId, cancellationToken);
+        if (farmer == null)
+        {
+            throw new NotFoundException("farmer.not_found", "There is no farmer with this id.");
+        }
+
+        if (farmer.HubId != hub.Id)
+        {
+            throw new ForbiddenException("farmer.not_in_your_hub", "This farmer belongs to another hub.");
+        }
+
+        return farmer;
     }
 
     private async Task<Allocation> LoadAllocationOfMyHubAsync(Guid allocationId, Hub hub, CancellationToken cancellationToken)

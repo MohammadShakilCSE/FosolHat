@@ -23,6 +23,9 @@ public interface IFarmerRepository
     /// <summary>How many active farmers each hub has. Hubs without farmers are left out.</summary>
     Task<Dictionary<Guid, int>> CountActiveByHubAsync(CancellationToken cancellationToken);
 
+    /// <summary>Active farmers (of one hub when given) who grow at least one of these products, with their crops.</summary>
+    Task<List<Farmer>> ListGrowersAsync(IReadOnlyCollection<Guid> productIds, Guid? hubId, CancellationToken cancellationToken);
+
     /// <summary>Marks a new farmer to be inserted on the next save.</summary>
     void Add(Farmer farmer);
 }

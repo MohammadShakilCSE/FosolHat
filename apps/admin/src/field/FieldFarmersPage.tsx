@@ -4,6 +4,7 @@ import { Alert, Button, Card, Empty, Flex, Input, Spin, Tag, Typography } from "
 import { useState } from "react";
 import { api } from "../api";
 import { getErrorMessage } from "../common/errors";
+import { FarmerCropsModal } from "../common/FarmerCropsModal";
 import { colors } from "../theme";
 import { FieldFarmerFormModal } from "./FieldFarmerFormModal";
 
@@ -16,6 +17,7 @@ type ModalState = { mode: "closed" } | { mode: "open"; farmer: Farmer | null };
 export function FieldFarmersPage() {
   const [search, setSearch] = useState("");
   const [modal, setModal] = useState<ModalState>({ mode: "closed" });
+  const [cropsOf, setCropsOf] = useState<Farmer | null>(null);
 
   const trimmedSearch = search.trim();
   const farmers = api.useQuery("get", "/field/farmers", {
@@ -57,13 +59,22 @@ export function FieldFarmersPage() {
                 {farmer.village} · {farmer.phoneNumber}
                 {farmer.bkashNumber && ` · bKash ${farmer.bkashNumber}`}
               </Typography.Text>
+              <div>
+                <Typography.Text type="secondary">
+                  Grows: {farmer.crops.length === 0 ? "not recorded" : farmer.crops.map((crop) => crop.productNameEn).join(", ")}
+                </Typography.Text>
+              </div>
             </div>
-            <Button onClick={() => setModal({ mode: "open", farmer })}>Edit</Button>
+            <Flex vertical gap={8}>
+              <Button onClick={() => setModal({ mode: "open", farmer })}>Edit</Button>
+              <Button onClick={() => setCropsOf(farmer)}>Crops</Button>
+            </Flex>
           </Flex>
         ))}
       </Card>
 
       {modal.mode === "open" && <FieldFarmerFormModal farmer={modal.farmer} onClose={() => setModal({ mode: "closed" })} />}
+      {cropsOf !== null && <FarmerCropsModal farmer={cropsOf} source="field" onClose={() => setCropsOf(null)} />}
     </>
   );
 }

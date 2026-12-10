@@ -15,6 +15,7 @@ public class FarmerServiceTests
     private readonly IHubRepository _hubRepository = Substitute.For<IHubRepository>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ISupplyUnitOfWork _unitOfWork = Substitute.For<ISupplyUnitOfWork>();
+    private readonly ICatalogLookup _catalogLookup = Substitute.For<ICatalogLookup>();
     private readonly FixedTimeProvider _timeProvider = new();
     private readonly FarmerService _service;
 
@@ -31,7 +32,8 @@ public class FarmerServiceTests
         _hubRepository.GetByIdAsync(_hub.Id, Arg.Any<CancellationToken>()).Returns(_hub);
         _hubRepository.GetByIdAsync(_closedHub.Id, Arg.Any<CancellationToken>()).Returns(_closedHub);
 
-        _service = new FarmerService(_farmerRepository, _hubRepository, _currentUser, _unitOfWork, _timeProvider);
+        _service = new FarmerService(
+            _farmerRepository, _hubRepository, new FarmerCrops(_catalogLookup, _timeProvider), _currentUser, _unitOfWork, _timeProvider);
     }
 
     private static SaveFarmerRequest Request(Guid hubId, string phone = "01711111111", string? bkash = null)
@@ -92,5 +94,34 @@ public class FarmerServiceTests
             () => _service.UpdateAsync(Guid.NewGuid(), Request(_hub.Id), CancellationToken.None));
 
         Assert.Equal("farmer.not_found", exception.Code);
+    }
+
+    [Fact]
+    public async Task SetCrop_adds_the_product_with_its_names_and_saves()
+    {
+        var farmer = new Farmer(_hub.Id, "Abdul Karim", "+8801711111111", "Bhakurta", null, Guid.NewGuid(), _timeProvider.Now);
+        _farmerRepository.GetByIdAsync(farmer.Id, Arg.Any<CancellationToken>()).Returns(farmer);
+        var tomato = new ProductInfo(Guid.NewGuid(), "টমেটো", "Tomato", "Kg");
+        _catalogLookup.GetActiveProductAsync(tomato.ProductId, Arg.Any<CancellationToken>()).Returns(tomato);
+
+        var result = await _service.SetCropAsync(farmer.Id, tomato.ProductId, new SaveFarmerCropRequest(60), CancellationToken.None);
+
+        var crop = Assert.Single(result.Crops);
+        Assert.Equal("Tomato", crop.ProductNameEn);
+        Assert.Equal(60, crop.WeeklyQuantity);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SetCrop_refuses_an_unknown_or_inactive_product()
+    {
+        var farmer = new Farmer(_hub.Id, "Abdul Karim", "+8801711111111", "Bhakurta", null, Guid.NewGuid(), _timeProvider.Now);
+        _farmerRepository.GetByIdAsync(farmer.Id, Arg.Any<CancellationToken>()).Returns(farmer);
+
+        var exception = await Assert.ThrowsAsync<NotFoundException>(
+            () => _service.SetCropAsync(farmer.Id, Guid.NewGuid(), new SaveFarmerCropRequest(null), CancellationToken.None));
+
+        Assert.Equal("product.not_found", exception.Code);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

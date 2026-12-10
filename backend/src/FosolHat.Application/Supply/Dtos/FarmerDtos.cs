@@ -15,6 +15,7 @@ namespace FosolHat.Application.Supply.Dtos;
 /// <param name="IsActive">False when the farmer no longer supplies us.</param>
 /// <param name="CreatedAt">When the farmer was registered (UTC).</param>
 /// <param name="UpdatedAt">When the record last changed (UTC).</param>
+/// <param name="Crops">What the farmer grows, ordered by English name.</param>
 public record FarmerDto(
     Guid Id,
     Guid HubId,
@@ -25,13 +26,48 @@ public record FarmerDto(
     string? BkashNumber,
     bool IsActive,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt)
+    DateTimeOffset UpdatedAt,
+    List<FarmerCropDto> Crops)
 {
     public static FarmerDto From(Farmer farmer, string? hubName)
     {
+        var crops = new List<FarmerCropDto>();
+        foreach (var crop in farmer.Crops.OrderBy(c => c.ProductNameEn))
+        {
+            crops.Add(new FarmerCropDto(crop.ProductId, crop.ProductNameBn, crop.ProductNameEn, crop.Unit, crop.WeeklyQuantity));
+        }
+
         return new FarmerDto(
             farmer.Id, farmer.HubId, hubName, farmer.Name, farmer.PhoneNumber, farmer.Village, farmer.BkashNumber, farmer.IsActive,
-            farmer.CreatedAt, farmer.UpdatedAt);
+            farmer.CreatedAt, farmer.UpdatedAt, crops);
+    }
+}
+
+/// <summary>A product a farmer grows.</summary>
+/// <param name="ProductId">Product id.</param>
+/// <param name="ProductNameBn">Name in Bangla.</param>
+/// <param name="ProductNameEn">Name in English.</param>
+/// <param name="Unit">"Kg", "Piece" or "Dozen".</param>
+/// <param name="WeeklyQuantity">How many units the farmer can usually bring in a week, or null when not known.</param>
+public record FarmerCropDto(Guid ProductId, string ProductNameBn, string ProductNameEn, string Unit, decimal? WeeklyQuantity);
+
+/// <summary>Body for adding a crop to a farmer, or changing it.</summary>
+/// <param name="WeeklyQuantity">
+/// How many units the farmer can usually bring in a week (more than 0, at most 100 000, up to 3 decimals for Kg, whole
+/// numbers for pieces and dozens); null when not known.
+/// </param>
+public record SaveFarmerCropRequest([Range(0.001, 100_000)] decimal? WeeklyQuantity);
+
+/// <summary>A product that can be chosen as a farmer's crop.</summary>
+/// <param name="ProductId">Product id.</param>
+/// <param name="NameBn">Name in Bangla.</param>
+/// <param name="NameEn">Name in English.</param>
+/// <param name="Unit">"Kg", "Piece" or "Dozen".</param>
+public record CropProductDto(Guid ProductId, string NameBn, string NameEn, string Unit)
+{
+    public static CropProductDto From(ProductInfo product)
+    {
+        return new CropProductDto(product.ProductId, product.NameBn, product.NameEn, product.Unit);
     }
 }
 

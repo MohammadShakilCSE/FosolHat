@@ -10,6 +10,7 @@ public class FarmerService : IFarmerService
 {
     private readonly IFarmerRepository _farmerRepository;
     private readonly IHubRepository _hubRepository;
+    private readonly FarmerCrops _farmerCrops;
     private readonly ICurrentUser _currentUser;
     private readonly ISupplyUnitOfWork _unitOfWork;
     private readonly TimeProvider _timeProvider;
@@ -17,12 +18,14 @@ public class FarmerService : IFarmerService
     public FarmerService(
         IFarmerRepository farmerRepository,
         IHubRepository hubRepository,
+        FarmerCrops farmerCrops,
         ICurrentUser currentUser,
         ISupplyUnitOfWork unitOfWork,
         TimeProvider timeProvider)
     {
         _farmerRepository = farmerRepository;
         _hubRepository = hubRepository;
+        _farmerCrops = farmerCrops;
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
         _timeProvider = timeProvider;
@@ -107,6 +110,30 @@ public class FarmerService : IFarmerService
         var farmer = await LoadFarmerAsync(farmerId, cancellationToken);
         farmer.Activate(_timeProvider.GetUtcNow());
         await _unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
+    public async Task<List<CropProductDto>> GetCropProductsAsync(CancellationToken cancellationToken)
+    {
+        return await _farmerCrops.ListProductsAsync(cancellationToken);
+    }
+
+    public async Task<FarmerDto> SetCropAsync(
+        Guid farmerId, Guid productId, SaveFarmerCropRequest request, CancellationToken cancellationToken)
+    {
+        var farmer = await LoadFarmerAsync(farmerId, cancellationToken);
+        await _farmerCrops.SetAsync(farmer, productId, request.WeeklyQuantity, cancellationToken);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return await GetAsync(farmerId, cancellationToken);
+    }
+
+    public async Task<FarmerDto> RemoveCropAsync(Guid farmerId, Guid productId, CancellationToken cancellationToken)
+    {
+        var farmer = await LoadFarmerAsync(farmerId, cancellationToken);
+        farmer.RemoveCrop(productId, _timeProvider.GetUtcNow());
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        return await GetAsync(farmerId, cancellationToken);
     }
 
     private async Task<Farmer> LoadFarmerAsync(Guid farmerId, CancellationToken cancellationToken)

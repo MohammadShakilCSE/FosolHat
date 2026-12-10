@@ -16,6 +16,7 @@ public class AllocationServiceTests
     private readonly IHubRepository _hubRepository = Substitute.For<IHubRepository>();
     private readonly ICycleLookup _cycleLookup = Substitute.For<ICycleLookup>();
     private readonly ICatalogLookup _catalogLookup = Substitute.For<ICatalogLookup>();
+    private readonly IOrderLookup _orderLookup = Substitute.For<IOrderLookup>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ISupplyUnitOfWork _unitOfWork = Substitute.For<ISupplyUnitOfWork>();
     private readonly FixedTimeProvider _timeProvider = new();
@@ -46,7 +47,7 @@ public class AllocationServiceTests
 
         var dtoBuilder = new AllocationDtoBuilder(_farmerRepository, _hubRepository, _cycleLookup);
         _service = new AllocationService(
-            _allocationRepository, _farmerRepository, _hubRepository, _cycleLookup, _catalogLookup, dtoBuilder,
+            _allocationRepository, _farmerRepository, _hubRepository, _cycleLookup, _catalogLookup, _orderLookup, dtoBuilder,
             new HarvestPhotos(Substitute.For<IHarvestPhotoStorage>()), _currentUser, _unitOfWork, _timeProvider);
     }
 
@@ -124,5 +125,76 @@ public class AllocationServiceTests
 
         Assert.Equal("allocation.has_harvest", exception.Code);
         _allocationRepository.DidNotReceive().Remove(Arg.Any<Allocation>());
+    }
+
+    private Farmer GrowerOfTomato(string name, decimal? weeklyQuantity, Hub hub)
+    {
+        var farmer = new Farmer(hub.Id, name, "+88017" + Random.Shared.Next(10_000_000, 99_999_999), "Kushura", null, Guid.NewGuid(), _timeProvider.Now);
+        farmer.SetCrop(new CropProduct(_tomato.ProductId, _tomato.NameBn, _tomato.NameEn, _tomato.Unit), weeklyQuantity, _timeProvider.Now);
+        return farmer;
+    }
+
+    private void OrderedTomato(decimal quantity)
+    {
+        _orderLookup.GetDemandAsync(_cycle.Id, Arg.Any<CancellationToken>())
+            .Returns([new ProductDemandInfo(_tomato.ProductId, _tomato.NameBn, _tomato.NameEn, "Kg", quantity)]);
+    }
+
+    [Fact]
+    public async Task Suggest_covers_the_shortfall_with_the_biggest_growers_first()
+    {
+        OrderedTomato(100);
+        var small = GrowerOfTomato("Small", 60, _hub);
+        var big = GrowerOfTomato("Big", 80, _hub);
+        var unknown = GrowerOfTomato("Unknown", null, _hub);
+        _allocationRepository.ListAsync(_cycle.Id, null, Arg.Any<CancellationToken>()).Returns([]);
+        _farmerRepository.ListGrowersAsync(Arg.Any<IReadOnlyCollection<Guid>>(), null, Arg.Any<CancellationToken>())
+            .Returns([small, big, unknown]);
+
+        var result = await _service.SuggestAsync(_cycle.Id, null, CancellationToken.None);
+
+        var tomato = Assert.Single(result);
+        Assert.Equal(100, tomato.Shortfall);
+        Assert.Equal(["Big", "Small"], tomato.Farmers.Select(f => f.FarmerName));
+        Assert.Equal([80m, 20m], tomato.Farmers.Select(f => f.SuggestedQuantity));
+    }
+
+    [Fact]
+    public async Task Suggest_skips_farmers_already_planned_and_closed_hubs()
+    {
+        OrderedTomato(100);
+        var closedHub = new Hub("Closed hub", "Somewhere", _timeProvider.Now);
+        closedHub.Deactivate(_timeProvider.Now);
+        _hubRepository.ListAsync(Arg.Any<CancellationToken>()).Returns([_hub, closedHub]);
+
+        var planned = GrowerOfTomato("Planned", 70, _hub);
+        var atClosedHub = GrowerOfTomato("Closed", 90, closedHub);
+        var unknown = GrowerOfTomato("Unknown", null, _hub);
+        var product = new AllocationProduct(_tomato.ProductId, _tomato.NameBn, _tomato.NameEn, "Kg", 40, 10);
+        var allocation = new Allocation(_cycle.Id, _hub.Id, planned.Id, product, 70, Guid.NewGuid(), _timeProvider.Now);
+        _allocationRepository.ListAsync(_cycle.Id, null, Arg.Any<CancellationToken>()).Returns([allocation]);
+        _farmerRepository.ListGrowersAsync(Arg.Any<IReadOnlyCollection<Guid>>(), null, Arg.Any<CancellationToken>())
+            .Returns([planned, atClosedHub, unknown]);
+
+        var result = await _service.SuggestAsync(_cycle.Id, null, CancellationToken.None);
+
+        var tomato = Assert.Single(result);
+        Assert.Equal(70, tomato.Planned);
+        var suggested = Assert.Single(tomato.Farmers);
+        Assert.Equal("Unknown", suggested.FarmerName);
+        Assert.Equal(30, suggested.SuggestedQuantity);
+    }
+
+    [Fact]
+    public async Task Suggest_is_empty_when_everything_ordered_is_planned()
+    {
+        OrderedTomato(50);
+        var product = new AllocationProduct(_tomato.ProductId, _tomato.NameBn, _tomato.NameEn, "Kg", 40, 10);
+        var allocation = new Allocation(_cycle.Id, _hub.Id, _farmer.Id, product, 50, Guid.NewGuid(), _timeProvider.Now);
+        _allocationRepository.ListAsync(_cycle.Id, null, Arg.Any<CancellationToken>()).Returns([allocation]);
+
+        var result = await _service.SuggestAsync(_cycle.Id, null, CancellationToken.None);
+
+        Assert.Empty(result);
     }
 }

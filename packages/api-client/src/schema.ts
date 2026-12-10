@@ -843,6 +843,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/allocations/suggestions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggested allocations: for each product buyers ordered more of than is planned, farmers who grow it (from their
+         *     crops) with how much to ask each for. Nothing is saved; plan the ones you want with POST /admin/allocations.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The cycle (week). */
+                    cycleId?: string;
+                    /** @description Only suggest this hub's farmers. Leave empty for all hubs. */
+                    hubId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AllocationSuggestionDto"][];
+                        "application/json": components["schemas"]["AllocationSuggestionDto"][];
+                        "text/json": components["schemas"]["AllocationSuggestionDto"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/allocations/{allocationId}": {
         parameters: {
             query?: never;
@@ -1523,6 +1591,237 @@ export interface paths {
             };
         };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/farmers/crop-products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The products that can be chosen as a farmer's crops: every active product, ordered by English name. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CropProductDto"][];
+                        "application/json": components["schemas"]["CropProductDto"][];
+                        "text/json": components["schemas"]["CropProductDto"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/farmers/{farmerId}/crops/{productId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Adds a crop to the farmer, or changes how much they can usually bring in a week. Returns the farmer. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    farmerId: string;
+                    productId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SaveFarmerCropRequest"];
+                    "text/json": components["schemas"]["SaveFarmerCropRequest"];
+                    "application/*+json": components["schemas"]["SaveFarmerCropRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FarmerDto"];
+                        "application/json": components["schemas"]["FarmerDto"];
+                        "text/json": components["schemas"]["FarmerDto"];
+                    };
+                };
+                /** @description Weekly quantity below 0.001 or above 100 000. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `farmer.not_found`, `product.not_found` (missing or inactive). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `farmer.too_many_crops` (30), `farmer_crop.invalid_quantity`, `farmer_crop.whole_units_only`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Removes a crop the farmer no longer grows. Returns the farmer. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    farmerId: string;
+                    productId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FarmerDto"];
+                        "application/json": components["schemas"]["FarmerDto"];
+                        "text/json": components["schemas"]["FarmerDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `farmer.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `farmer_crop.not_found`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -2772,6 +3071,237 @@ export interface paths {
             };
         };
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field/farmers/crop-products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The products that can be chosen as a farmer's crops: every active product, ordered by English name. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["CropProductDto"][];
+                        "application/json": components["schemas"]["CropProductDto"][];
+                        "text/json": components["schemas"]["CropProductDto"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field/farmers/{farmerId}/crops/{productId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Adds a crop to the farmer, or changes how much they can usually bring in a week. Returns the farmer. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    farmerId: string;
+                    productId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SaveFarmerCropRequest"];
+                    "text/json": components["schemas"]["SaveFarmerCropRequest"];
+                    "application/*+json": components["schemas"]["SaveFarmerCropRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FarmerDto"];
+                        "application/json": components["schemas"]["FarmerDto"];
+                        "text/json": components["schemas"]["FarmerDto"];
+                    };
+                };
+                /** @description Weekly quantity below 0.001 or above 100 000. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `field.no_hub`, `farmer.not_in_your_hub`, or not a hub agent. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `farmer.not_found`, `product.not_found` (missing or inactive). */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `farmer.too_many_crops` (30), `farmer_crop.invalid_quantity`, `farmer_crop.whole_units_only`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Removes a crop the farmer no longer grows. Returns the farmer. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    farmerId: string;
+                    productId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FarmerDto"];
+                        "application/json": components["schemas"]["FarmerDto"];
+                        "text/json": components["schemas"]["FarmerDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `field.no_hub`, `farmer.not_in_your_hub`, or not a hub agent. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `farmer.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `farmer_crop.not_found`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
@@ -11964,6 +12494,40 @@ export interface components {
              */
             updatedAt: string;
         };
+        /** @description A product buyers ordered more of than is planned, with farmers who grow it. */
+        AllocationSuggestionDto: {
+            /**
+             * Format: uuid
+             * @description Product id.
+             */
+            productId: string;
+            /** @description Name in Bangla. */
+            productNameBn: string;
+            /** @description Name in English. */
+            productNameEn: string;
+            /** @description "Kg", "Piece" or "Dozen". */
+            unit: string;
+            /**
+             * Format: double
+             * @description Units buyers ordered (all orders that aren't cancelled).
+             */
+            ordered: number;
+            /**
+             * Format: double
+             * @description Units already planned from farmers (every hub).
+             */
+            planned: number;
+            /**
+             * Format: double
+             * @description Ordered minus planned: what is still missing.
+             */
+            shortfall: number;
+            /**
+             * @description Suggested farmers, largest weekly quantity first, with how much to ask each for. Empty when no active farmer without
+             *     an allocation for this product grows it.
+             */
+            farmers: components["schemas"]["SuggestedFarmerDto"][];
+        };
         /** @description Chooses the packing hub and the driver. Null clears the choice. */
         AssignDeliveryRequest: {
             /**
@@ -12334,6 +12898,20 @@ export interface components {
             /** @description True when an invoice is still open after its due date (then a credit buyer can't add to orders). */
             hasOverdueInvoice: boolean;
         };
+        /** @description A product that can be chosen as a farmer's crop. */
+        CropProductDto: {
+            /**
+             * Format: uuid
+             * @description Product id.
+             */
+            productId: string;
+            /** @description Name in Bangla. */
+            nameBn: string;
+            /** @description Name in English. */
+            nameEn: string;
+            /** @description "Kg", "Piece" or "Dozen". */
+            unit: string;
+        };
         /** @description A weekly cycle. */
         CycleDto: {
             /**
@@ -12611,6 +13189,25 @@ export interface components {
             tag?: components["schemas"]["StringSegment"];
             isWeak?: boolean;
         };
+        /** @description A product a farmer grows. */
+        FarmerCropDto: {
+            /**
+             * Format: uuid
+             * @description Product id.
+             */
+            productId: string;
+            /** @description Name in Bangla. */
+            productNameBn: string;
+            /** @description Name in English. */
+            productNameEn: string;
+            /** @description "Kg", "Piece" or "Dozen". */
+            unit: string;
+            /**
+             * Format: double
+             * @description How many units the farmer can usually bring in a week, or null when not known.
+             */
+            weeklyQuantity: null | number;
+        };
         /** @description A farmer who supplies a hub. */
         FarmerDto: {
             /**
@@ -12645,6 +13242,8 @@ export interface components {
              * @description When the record last changed (UTC).
              */
             updatedAt: string;
+            /** @description What the farmer grows, ordered by English name. */
+            crops: components["schemas"]["FarmerCropDto"][];
         };
         FileContentResult: {
             /** Format: byte */
@@ -13528,6 +14127,15 @@ export interface components {
             /** @description First such day on or after the harvest day. */
             deliveryDay: components["schemas"]["DayOfWeek"];
         };
+        /** @description Body for adding a crop to a farmer, or changing it. */
+        SaveFarmerCropRequest: {
+            /**
+             * Format: double
+             * @description How many units the farmer can usually bring in a week (more than 0, at most 100 000, up to 3 decimals for Kg, whole
+             *     numbers for pieces and dozens); null when not known.
+             */
+            weeklyQuantity: null | number;
+        };
         /** @description Body for registering or changing a farmer (ops: any hub). */
         SaveFarmerRequest: {
             /**
@@ -13840,6 +14448,33 @@ export interface components {
             length?: number;
             value?: null | string;
             hasValue?: boolean;
+        };
+        /** @description A farmer suggested for a product. */
+        SuggestedFarmerDto: {
+            /**
+             * Format: uuid
+             * @description Farmer id.
+             */
+            farmerId: string;
+            /** @description Full name. */
+            farmerName: string;
+            /**
+             * Format: uuid
+             * @description The farmer's hub.
+             */
+            hubId: string;
+            /** @description The hub's name. */
+            hubName: string;
+            /**
+             * Format: double
+             * @description What the farmer can usually bring in a week, or null when not known.
+             */
+            weeklyQuantity: null | number;
+            /**
+             * Format: double
+             * @description How much to ask for: the weekly quantity, or less when that covers the shortfall.
+             */
+            suggestedQuantity: number;
         };
         /**
          * @description How a buyer paid money into their wallet.

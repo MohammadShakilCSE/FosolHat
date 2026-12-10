@@ -3,13 +3,19 @@ using FosolHat.Domain.Common;
 namespace FosolHat.Application.Common;
 
 /// <summary>
-/// Read-only facts about buyers' orders, for business areas other than Ordering (Fulfillment: what to pack and deliver; Notifications: reminders, confirmations and orders waiting for payment).
+/// Read-only facts about buyers' orders, for business areas other than Ordering (Fulfillment: what to pack and deliver; Notifications: reminders, confirmations and orders waiting for payment; Supply: demand to plan for).
 /// Implemented by the Ordering area in Infrastructure.
 /// </summary>
 public interface IOrderLookup
 {
     /// <summary>The cycle's locked orders (final after the cut-off), with their lines.</summary>
     Task<List<LockedOrderInfo>> ListLockedAsync(Guid cycleId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// What buyers ordered in the cycle, added up per product, in every order that isn't cancelled (drafts too, so ops
+    /// can plan before the cut-off). Supply uses it to suggest allocations.
+    /// </summary>
+    Task<List<ProductDemandInfo>> GetDemandAsync(Guid cycleId, CancellationToken cancellationToken);
 
     /// <summary>Orders put on hold since <paramref name="since"/> that are still on hold (Notifications: "please pay").</summary>
     Task<List<HeldOrderInfo>> ListHeldSinceAsync(DateTimeOffset since, CancellationToken cancellationToken);
@@ -26,6 +32,14 @@ public interface IOrderLookup
     /// </summary>
     Task<List<ClosingOrderInfo>> ListDraftsClosingAsync(DateTimeOffset from, DateTimeOffset to, CancellationToken cancellationToken);
 }
+
+/// <summary>How much of one product buyers ordered in a cycle.</summary>
+/// <param name="ProductId">Product id.</param>
+/// <param name="NameBn">Product name in Bangla.</param>
+/// <param name="NameEn">Product name in English.</param>
+/// <param name="Unit">"Kg", "Piece" or "Dozen".</param>
+/// <param name="Quantity">Units ordered, all orders together.</param>
+public record ProductDemandInfo(Guid ProductId, string NameBn, string NameEn, string Unit, decimal Quantity);
 
 /// <summary>An order that became final.</summary>
 /// <param name="OrderId">Order id.</param>

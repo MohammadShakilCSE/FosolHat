@@ -25,5 +25,15 @@ public class FarmerConfiguration : IEntityTypeConfiguration<Farmer>
             .HasForeignKey(f => f.HubId)
             .IsRequired()
             .OnDelete(DeleteBehavior.Restrict);
+
+        // Crops are removed with the farmer's RemoveCrop (farmers themselves are never deleted).
+        builder.HasMany(f => f.Crops)
+            .WithOne()
+            .HasForeignKey("FarmerId")
+            .IsRequired()
+            .OnDelete(DeleteBehavior.Cascade);
+
+        // A farmer is always loaded with their crops: every screen that shows a farmer shows them too.
+        builder.Navigation(f => f.Crops).AutoInclude();
     }
 }

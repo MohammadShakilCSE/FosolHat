@@ -187,7 +187,8 @@ public class Allocation : Entity
     }
 
     // The same rules for planned and harvested quantities; only the error code prefix differs.
-    private static void CheckQuantity(decimal quantity, bool wholeUnitsOnly, string codePrefix)
+    // Internal: FarmerCrop uses the same rules for its weekly quantity.
+    internal static void CheckQuantity(decimal quantity, bool wholeUnitsOnly, string codePrefix)
     {
         if (quantity <= 0 || quantity > MaxQuantity || decimal.Round(quantity, 3) != quantity)
         {

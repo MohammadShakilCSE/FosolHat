@@ -1,4 +1,4 @@
-import { CameraOutlined, DeleteOutlined, EditOutlined, MessageOutlined, PlusOutlined } from "@ant-design/icons";
+import { BulbOutlined, CameraOutlined, DeleteOutlined, EditOutlined, MessageOutlined, PlusOutlined } from "@ant-design/icons";
 import type { Schema } from "@fosolhat/api-client";
 import { Alert, App, Button, Card, Flex, Popconfirm, Select, Space, Table, Tag, Typography, type TableColumnsType } from "antd";
 import { useState } from "react";
@@ -11,6 +11,7 @@ import { PageHeader } from "../../layout/PageHeader";
 import { cycleStatusColors } from "../cycles/cycleStatus";
 import { cycleLabel } from "../price-lists/cycleLabel";
 import { AllocationFormModal } from "./AllocationFormModal";
+import { SuggestionsModal } from "./SuggestionsModal";
 import { buildSupplyRows, type SupplyRow } from "./supplyRows";
 
 type Allocation = Schema<"AllocationDto">;
@@ -51,6 +52,7 @@ export function AllocationsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [modal, setModal] = useState<ModalState>({ mode: "closed" });
   const [shownPhoto, setShownPhoto] = useState<ShownPhoto | null>(null);
+  const [showSuggestions, setShowSuggestions] = useState(false);
 
   const cycles = api.useQuery("get", "/admin/cycles");
   const currentCycles = api.useQuery("get", "/cycles/current");
@@ -245,6 +247,9 @@ export function AllocationsPage() {
                 SMS farmers
               </Button>
             </Popconfirm>
+            <Button icon={<BulbOutlined />} disabled={cycle === undefined} onClick={() => setShowSuggestions(true)}>
+              Suggest from crops
+            </Button>
             <Button type="primary" icon={<PlusOutlined />} disabled={cycle === undefined} onClick={() => setModal({ mode: "create" })}>
               Plan allocation
             </Button>
@@ -324,6 +329,10 @@ export function AllocationsPage() {
           hubs={hubs.data ?? []}
           onClose={() => setModal({ mode: "closed" })}
         />
+      )}
+
+      {showSuggestions && cycle !== undefined && (
+        <SuggestionsModal cycleId={cycle.id} hubId={hubId} onClose={() => setShowSuggestions(false)} />
       )}
 
       {shownPhoto !== null && (

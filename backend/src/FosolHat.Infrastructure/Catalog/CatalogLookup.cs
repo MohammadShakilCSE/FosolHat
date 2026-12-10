@@ -39,4 +39,28 @@ public class CatalogLookup : ICatalogLookup
 
         return result;
     }
+
+    public async Task<ProductInfo?> GetActiveProductAsync(Guid productId, CancellationToken cancellationToken)
+    {
+        var product = await _db.Products.AsNoTracking().FirstOrDefaultAsync(p => p.Id == productId && p.IsActive, cancellationToken);
+        if (product == null)
+        {
+            return null;
+        }
+
+        return new ProductInfo(product.Id, product.NameBn, product.NameEn, product.Unit.ToString());
+    }
+
+    public async Task<List<ProductInfo>> ListActiveProductsAsync(CancellationToken cancellationToken)
+    {
+        var products = await _db.Products.AsNoTracking().Where(p => p.IsActive).OrderBy(p => p.NameEn).ToListAsync(cancellationToken);
+
+        var result = new List<ProductInfo>();
+        foreach (var product in products)
+        {
+            result.Add(new ProductInfo(product.Id, product.NameBn, product.NameEn, product.Unit.ToString()));
+        }
+
+        return result;
+    }
 }

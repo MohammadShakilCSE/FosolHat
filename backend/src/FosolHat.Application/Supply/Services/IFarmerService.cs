@@ -22,4 +22,16 @@ public interface IFarmerService
 
     /// <summary>Marks the farmer as supplying again.</summary>
     Task ActivateAsync(Guid farmerId, CancellationToken cancellationToken);
+
+    /// <summary>The products that can be chosen as crops: every active product, ordered by English name.</summary>
+    Task<List<CropProductDto>> GetCropProductsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Adds a crop to the farmer, or changes its weekly quantity. Throws 404 <c>farmer.not_found</c>, <c>product.not_found</c>;
+    /// 409 <c>farmer.too_many_crops</c>, <c>farmer_crop.invalid_quantity</c>, <c>farmer_crop.whole_units_only</c>.
+    /// </summary>
+    Task<FarmerDto> SetCropAsync(Guid farmerId, Guid productId, SaveFarmerCropRequest request, CancellationToken cancellationToken);
+
+    /// <summary>Removes a crop. Throws 404 <c>farmer.not_found</c>, 409 <c>farmer_crop.not_found</c>.</summary>
+    Task<FarmerDto> RemoveCropAsync(Guid farmerId, Guid productId, CancellationToken cancellationToken);
 }
