@@ -178,6 +178,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Common/IUserLookup.cs` | How Supply reads users (implemented by Identity) |
 | `FosolHat.Application/Common/ICatalogLookup.cs`, `ICycleLookup.cs` | How Supply reads farmer prices and cycles |
 | `FosolHat.Application/Common/IHubLookup.cs`, `FosolHat.Infrastructure/Supply/HubLookup.cs` | How other areas read hubs: Fulfillment chooses packing hubs and finds the agent's hub |
+| `FosolHat.Application/Common/IFarmerEarningsLookup.cs`, `FosolHat.Infrastructure/Supply/FarmerEarningsLookup.cs` | How Money reads what each farmer earned in a cycle, to build payout batches |
 | `FosolHat.Infrastructure/Supply/SupplyDbContext.cs` | EF Core context for schema `supply`; also the unit of work |
 | `FosolHat.Infrastructure/Supply/HubRepository.cs`, `FarmerRepository.cs`, `AllocationRepository.cs`, `*Configuration.cs` | Queries and tables |
 | `FosolHat.Api/Controllers/Supply/AdminHubsController.cs`, `AdminFarmersController.cs`, `AdminAllocationsController.cs`, `FieldController.cs` | The endpoints above |
@@ -198,6 +199,6 @@ Frontend (admin app, `apps/admin/src/`):
 - **Photos and crate QR codes** on harvest logs (uploads, Fulfillment).
 - **Offline weighing** in the field app (the client-chosen log id already makes retries safe).
 - **Farmer crops** (what each farmer grows), to suggest allocations.
-- Shortfall or surplus adjusting order lines (events to Ordering and Fulfillment), and accepted harvest becoming farmer payable (Money).
+- Shortfall or surplus adjusting order lines (events to Ordering and Fulfillment). Farmer earnings are already paid through Money's payout batches.
 
 More detail: [docs/architecture.md](../architecture.md), sections 4.4, 5 and 6.

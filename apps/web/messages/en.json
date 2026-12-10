@@ -133,7 +133,10 @@
     "phone": "Mobile number",
     "memberSince": "Member since",
     "lastLogin": "Last login",
-    "logOut": "Log out"
+    "logOut": "Log out",
+    "wallet": "My wallet",
+    "walletHint": "Balance and payment history",
+    "view": "View"
   },
   "Errors": {
     "network": "We couldn't reach Fosol Hat. Check your internet connection and try again.",
@@ -186,6 +189,9 @@
       "none": "You have no standing order yet.",
       "no_lines": "This order is empty: add products first.",
       "other_organization": "You can only repeat your own orders."
+    },
+    "wallet": {
+      "no_organization": "Set up your business or household first; your wallet comes with it."
     }
   },
   "NotFound": {
@@ -294,5 +300,25 @@
     "delete": "Delete",
     "deleteConfirm": "Delete your standing order? Orders already filled in stay as they are.",
     "deleted": "Your standing order is deleted. Orders already filled in stay as they are."
+  },
+  "Wallet": {
+    "title": "My wallet",
+    "intro": "Money you paid us comes in; each delivery is taken out on the day it arrives, at what was actually delivered.",
+    "balance": "Balance",
+    "youOwe": "You owe",
+    "balanceHint": "This is used for your next deliveries.",
+    "howToPay": "Please pay by bKash or cash to the driver. Our team records it here.",
+    "history": "History",
+    "noEntries": "No payments or deliveries yet.",
+    "noOrganization": "Set up your business or household first; your wallet comes with it.",
+    "setUp": "Set up my business",
+    "notABuyer": "Team accounts have no wallet. Log in with a buyer account.",
+    "loadError": "We couldn't load your wallet. Please try again.",
+    "type": {
+      "TopUp": "Payment received",
+      "DeliveryCharge": "Delivery",
+      "FarmerPayout": "Farmer payout",
+      "Adjustment": "Correction"
+    }
   }
 }

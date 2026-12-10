@@ -8,7 +8,7 @@
 2. The **hub agent** packs it into crates. Each crate has a pre-printed **QR sticker**: the agent scans (or types) its code, then presses "Packing done" (field app, Packing tab).
 3. The **driver** sees their route, marks the delivery **picked up**, and at the buyer's door records **who received it** and **how much of each product the buyer accepted** (field app for drivers).
 
-The buyer pays for the accepted quantities only (`DeliveredTotal`). Charging and refunds belong to Money, which isn't built yet.
+The buyer pays for the accepted quantities only (`DeliveredTotal`). [Money](money.md) charges it to the buyer's wallet once the delivery is delivered: it reads delivered orders through `IDeliveryLookup`.
 
 Status: `Pending` (packing) → `Packed` → `OutForDelivery` → `Delivered`.
 
@@ -133,6 +133,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Fulfillment/Services/DeliveryDtoBuilder.cs` | Builds `DeliveryDto`s with hub names and driver phone numbers (shared by the three services) |
 | `FosolHat.Application/Common/IOrderLookup.cs`, `IHubLookup.cs` | How Fulfillment reads locked orders (implemented by Ordering) and hubs (implemented by Supply) |
 | `FosolHat.Application/Common/IOrganizationLookup.cs`, `IUserLookup.cs` | Buyers' addresses and drivers (implemented by Identity) |
+| `FosolHat.Infrastructure/Fulfillment/DeliveryLookup.cs` | Implements `IDeliveryLookup` (`Application/Common`): how Money reads delivered orders to charge them |
 | `FosolHat.Infrastructure/Fulfillment/FulfillmentDbContext.cs` | EF Core context for schema `fulfillment`; also the unit of work |
 | `FosolHat.Infrastructure/Fulfillment/DeliveryRepository.cs`, `*Configuration.cs` | Queries and tables |
 | `FosolHat.Api/Controllers/Fulfillment/AdminDeliveriesController.cs`, `FieldPackingController.cs`, `FieldDeliveriesController.cs` | The endpoints above |
@@ -150,7 +151,6 @@ Frontend (admin app, `apps/admin/src/`):
 ## What's next
 
 - **Order status for buyers:** show "Packed / Out for delivery / Delivered" on the buyer's orders (Ordering reading delivery status through a lookup, or events).
-- **Money:** charge the buyer the `DeliveredTotal` and refund the difference (needs Money and events).
 - **Proof of delivery:** signature, photo and GPS (needs uploads), and camera QR scanning in the browser.
 - **Shipments:** the truck run from the hubs to Dhaka, grouping crates.
 - **Delivery slots:** B2B 6–10 am, homes 2–8 pm.

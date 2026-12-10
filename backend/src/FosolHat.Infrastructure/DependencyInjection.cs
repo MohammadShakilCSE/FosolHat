@@ -4,6 +4,7 @@ using FosolHat.Application.Cycles.Interfaces;
 using FosolHat.Application.Fulfillment.Interfaces;
 using FosolHat.Application.Identity;
 using FosolHat.Application.Identity.Interfaces;
+using FosolHat.Application.Money.Interfaces;
 using FosolHat.Application.Ordering.Interfaces;
 using FosolHat.Application.Settings.Interfaces;
 using FosolHat.Application.Supply.Interfaces;
@@ -11,6 +12,7 @@ using FosolHat.Infrastructure.Catalog;
 using FosolHat.Infrastructure.Cycles;
 using FosolHat.Infrastructure.Fulfillment;
 using FosolHat.Infrastructure.Identity;
+using FosolHat.Infrastructure.Money;
 using FosolHat.Infrastructure.Ordering;
 using FosolHat.Infrastructure.Settings;
 using FosolHat.Infrastructure.Supply;
@@ -124,6 +126,9 @@ public static class DependencyInjection
         // How other business areas (Fulfillment: packing hubs) read hubs.
         services.AddScoped<IHubLookup, HubLookup>();
 
+        // How other business areas (Money: farmer payouts) read what farmers earned.
+        services.AddScoped<IFarmerEarningsLookup, FarmerEarningsLookup>();
+
         // ---------- Fulfillment ----------
         services.AddDbContext<FulfillmentDbContext>(options => options
             .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", FulfillmentDbContext.Schema))
@@ -131,6 +136,21 @@ public static class DependencyInjection
 
         services.AddScoped<IFulfillmentUnitOfWork>(provider => provider.GetRequiredService<FulfillmentDbContext>());
         services.AddScoped<IDeliveryRepository, DeliveryRepository>();
+
+        // How other business areas (Money: charging buyers) read deliveries.
+        services.AddScoped<IDeliveryLookup, DeliveryLookup>();
+
+        // ---------- Money ----------
+        services.AddDbContext<MoneyDbContext>(options => options
+            .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", MoneyDbContext.Schema))
+            .UseSnakeCaseNamingConvention());
+
+        services.AddScoped<IMoneyUnitOfWork>(provider => provider.GetRequiredService<MoneyDbContext>());
+        services.AddScoped<ILedgerRepository, LedgerRepository>();
+        services.AddScoped<IPayoutBatchRepository, PayoutBatchRepository>();
+
+        // Charges delivered orders to buyers' wallets, every minute.
+        services.AddHostedService<MoneyJobsBackgroundService>();
 
         // ---------- Settings ----------
         services.AddDbContext<SettingsDbContext>(options => options
@@ -154,6 +174,7 @@ public static class DependencyInjection
         await scope.ServiceProvider.GetRequiredService<OrderingDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<SupplyDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<FulfillmentDbContext>().Database.MigrateAsync();
+        await scope.ServiceProvider.GetRequiredService<MoneyDbContext>().Database.MigrateAsync();
     }
 
     // Without it, photo URLs would have no host, and the website (on another address) couldn't load them.

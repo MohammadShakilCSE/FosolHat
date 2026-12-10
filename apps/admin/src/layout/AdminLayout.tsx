@@ -4,6 +4,7 @@ import {
   CalendarOutlined,
   CarOutlined,
   CarryOutOutlined,
+  DollarOutlined,
   EnvironmentOutlined,
   HomeOutlined,
   IdcardOutlined,
@@ -14,6 +15,7 @@ import {
   ShoppingCartOutlined,
   TagsOutlined,
   TeamOutlined,
+  WalletOutlined,
 } from "@ant-design/icons";
 import { Avatar, Button, Flex, Layout, Menu, Space, Tag, Typography, type MenuProps } from "antd";
 import dayjs from "dayjs";
@@ -47,6 +49,10 @@ export function AdminLayout() {
     ] },
     { type: "group", label: "Fulfillment", children: [
       { key: "/admin/deliveries", icon: <CarOutlined />, label: "Deliveries" },
+    ] },
+    { type: "group", label: "Money", children: [
+      { key: "/admin/wallets", icon: <WalletOutlined />, label: "Wallets" },
+      { key: "/admin/payouts", icon: <DollarOutlined />, label: "Farmer payouts" },
     ] },
     { type: "group", label: "Cycles", children: [
       { key: "/admin/cycles", icon: <CalendarOutlined />, label: "Cycles" },

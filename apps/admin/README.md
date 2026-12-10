@@ -57,8 +57,10 @@ src/
     ├── farmers/          FarmersPage (hub filter in the address ?hubId=, search, show inactive), FarmerFormModal
     ├── allocations/      AllocationsPage (pick cycle + hub: ordered vs planned per product, allocations),
     │                     AllocationFormModal (plan or change), supplyRows.ts (puts demand and allocations side by side)
-    └── deliveries/       DeliveriesPage (pick cycle + hub, create deliveries, status counts), DeliveryDetails,
-                          AssignDeliveryModal (packing hub and driver)
+    ├── deliveries/       DeliveriesPage (pick cycle + hub, create deliveries, status counts), DeliveryDetails,
+    │                     AssignDeliveryModal (packing hub and driver)
+    ├── wallets/          WalletsPage (balances, lowest first), WalletDrawer (history), TopUpModal, AdjustWalletModal
+    └── payouts/          PayoutsPage (build a farmer payout batch per cycle, bKash CSV, mark paid, delete draft)
 field/                    the hub agents' and drivers' pages at /field, made for a phone
 ├── FieldLayout.tsx       who is working, Log out; agents get Harvest / Packing / Farmers tabs
 ├── FieldHomePage.tsx     /field: the harvest page for agents, the deliveries page for drivers

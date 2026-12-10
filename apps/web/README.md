@@ -1,6 +1,6 @@
 # Buyer website
 
-The public Fosol Hat website for buyers, in **English** (`/`) and **Bangla** (`/bn`). The home page is a landing page: our purpose, what we do for farmers, businesses and families, how a week works, our promises, this week's ordering windows (cycles) with a countdown to the cut-off, and the list of produce with this week's prices. Buyers can log in with their phone number, order for this week on `/order` (until the cut-off), and see their latest orders on their account page. A **standing order** (`/standing-order`) repeats an order every week.
+The public Fosol Hat website for buyers, in **English** (`/`) and **Bangla** (`/bn`). The home page is a landing page: our purpose, what we do for farmers, businesses and families, how a week works, our promises, this week's ordering windows (cycles) with a countdown to the cut-off, and the list of produce with this week's prices. Buyers can log in with their phone number, order for this week on `/order` (until the cut-off), and see their latest orders on their account page. A **standing order** (`/standing-order`) repeats an order every week. The **wallet** (`/wallet`, also shown on the account page) shows the balance and every payment and delivery charge.
 
 Stack: [Next.js 16](https://nextjs.org) (App Router, Cache Components), [next-intl](https://next-intl.dev) for the two languages, [Tailwind CSS 4](https://tailwindcss.com) for styling. API calls go through the typed client in [`packages/api-client`](../../packages/api-client/README.md).
 
@@ -42,10 +42,11 @@ src/
 │       ├── layout.tsx      <html>, fonts, header and footer
 │       ├── page.tsx        the landing page: puts the sections from components/home/ in order
 │       ├── login/          phone → SMS code → logged in
-│       ├── account/        the logged-in buyer's details, their latest orders, "Log out"
+│       ├── account/        the logged-in buyer's details, wallet balance, latest orders, "Log out"
 │       ├── order/          this week's order: OrderForm (products + summary), QuantityControl (Add, −, +)
 │       ├── organization/   the buyer's business: OrganizationManager, OrganizationForm (set up / edit), StaffList
 │       ├── standing-order/ the order repeated every week: StandingOrderManager (pause, resume, delete)
+│       ├── wallet/         the buyer's wallet: balance (or what they owe) and history
 │       ├── produce/        every product with this week's price, grouped by category (the home page shows the first 8)
 │       ├── not-found.tsx   404 page
 │       └── [...rest]/      sends unknown addresses to the 404 page
