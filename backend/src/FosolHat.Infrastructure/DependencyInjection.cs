@@ -11,6 +11,7 @@ using FosolHat.Application.Ordering.Interfaces;
 using FosolHat.Application.Settings.Interfaces;
 using FosolHat.Application.Supply.Interfaces;
 using FosolHat.Infrastructure.Catalog;
+using FosolHat.Infrastructure.Common.Sms;
 using FosolHat.Infrastructure.Cycles;
 using FosolHat.Infrastructure.Fulfillment;
 using FosolHat.Infrastructure.Identity;
@@ -35,6 +36,25 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         var connectionString = configuration.GetConnectionString("Database");
+
+        // ---------- SMS gateway (shared: Identity login codes and Notifications messages) ----------
+        var smsSection = configuration.GetSection(SmsSettings.SectionName);
+        var smsSettings = smsSection.Get<SmsSettings>() ?? new SmsSettings();
+        ValidateSmsSettings(smsSettings);
+        services.Configure<SmsSettings>(smsSection);
+
+        if (smsSettings.Provider == SmsProviders.BulkSmsBd)
+        {
+            services.AddHttpClient<ISmsSender, BulkSmsBdSender>(client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(smsSettings.BulkSmsBd.TimeoutSeconds);
+            });
+        }
+        else
+        {
+            // "Log": nothing is sent, so a laptop never texts real people.
+            services.AddSingleton<ISmsSender, LogSmsSender>();
+        }
 
         // ---------- Catalog ----------
         services.AddDbContext<CatalogDbContext>(options => options
@@ -91,7 +111,7 @@ public static class DependencyInjection
 
         var identitySection = configuration.GetSection(IdentitySettings.SectionName);
         var identitySettings = identitySection.Get<IdentitySettings>() ?? new IdentitySettings();
-        ValidateIdentitySettings(identitySettings);
+        ValidateIdentitySettings(identitySettings, smsSettings);
 
         services.Configure<IdentitySettings>(identitySection);
         services.AddSingleton<ITokenService, JwtTokenService>();
@@ -100,6 +120,10 @@ public static class DependencyInjection
         if (identitySettings.LogOtpCodesInsteadOfSending)
         {
             services.AddSingleton<IOtpSender, LogOtpSender>();
+        }
+        else
+        {
+            services.AddTransient<IOtpSender, SmsOtpSender>();
         }
 
         // ---------- Ordering ----------
@@ -167,9 +191,6 @@ public static class DependencyInjection
         services.AddScoped<INotificationsUnitOfWork>(provider => provider.GetRequiredService<NotificationsDbContext>());
         services.AddScoped<INotificationRepository, NotificationRepository>();
 
-        // No SMS gateway is connected yet: messages are written to the log. Register the gateway's class here instead.
-        services.AddSingleton<ISmsSender, LogSmsSender>();
-
         // Queues delivery SMS and sends the messages that are due, every minute.
         services.AddHostedService<NotificationJobsBackgroundService>();
 
@@ -224,7 +245,7 @@ public static class DependencyInjection
     }
 
     // Fail at startup, not at the first login, when the settings are missing or unsafe.
-    private static void ValidateIdentitySettings(IdentitySettings settings)
+    private static void ValidateIdentitySettings(IdentitySettings settings, SmsSettings smsSettings)
     {
         if (settings.Jwt.SigningKey.Length < 32)
         {
@@ -232,10 +253,31 @@ public static class DependencyInjection
                 "Identity:Jwt:SigningKey must be at least 32 characters. Set it in appsettings or the environment variable Identity__Jwt__SigningKey.");
         }
 
-        if (!settings.LogOtpCodesInsteadOfSending)
+        // With the "Log" provider nobody could ever receive a login code, so nobody could log in.
+        if (!settings.LogOtpCodesInsteadOfSending && smsSettings.Provider == SmsProviders.Log)
         {
             throw new InvalidOperationException(
-                "No SMS sender is configured for login codes. Until an SMS gateway is added, only development can run (Identity:LogOtpCodesInsteadOfSending = true).");
+                "No SMS gateway is configured for login codes. Set Sms:Provider to \"BulkSmsBd\" (with Sms:BulkSmsBd:ApiKey and SenderId), " +
+                "or, in development only, Identity:LogOtpCodesInsteadOfSending = true.");
+        }
+    }
+
+    private static void ValidateSmsSettings(SmsSettings settings)
+    {
+        if (settings.Provider == SmsProviders.Log)
+        {
+            return;
+        }
+
+        if (settings.Provider != SmsProviders.BulkSmsBd)
+        {
+            throw new InvalidOperationException($"Sms:Provider must be \"{SmsProviders.Log}\" or \"{SmsProviders.BulkSmsBd}\".");
+        }
+
+        if (string.IsNullOrWhiteSpace(settings.BulkSmsBd.ApiKey) || string.IsNullOrWhiteSpace(settings.BulkSmsBd.SenderId))
+        {
+            throw new InvalidOperationException(
+                "Sms:BulkSmsBd:ApiKey and Sms:BulkSmsBd:SenderId are required. Set the key with the environment variable Sms__BulkSmsBd__ApiKey.");
         }
     }
 }

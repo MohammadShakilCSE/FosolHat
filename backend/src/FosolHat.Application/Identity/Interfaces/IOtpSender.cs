@@ -1,8 +1,7 @@
 namespace FosolHat.Application.Identity.Interfaces;
 
 /// <summary>
-/// Delivers a login code to a phone. Today only LogOtpSender (Infrastructure) exists (development);
-/// a real SMS gateway implementation will be added before going live.
+/// Delivers a login code to a phone: SmsOtpSender (through the SMS gateway), or LogOtpSender in development.
 /// </summary>
 public interface IOtpSender
 {

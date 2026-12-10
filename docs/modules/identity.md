@@ -177,6 +177,7 @@ Content-Type: application/json
 | `otp.code_required` | 400 | `/auth/otp/verify` without `code` while OTP is required |
 | `otp.too_soon` | 429 | A code was sent less than 60 seconds ago |
 | `otp.too_many_requests` | 429 | 5 codes were sent to this number in the last hour |
+| `otp.sms_failed` | 503 | The SMS gateway refused the code or couldn't be reached (logged as an error for ops). The code is already saved, so the user can ask again after the 60-second wait |
 | `otp.invalid` | 401 | Wrong code, already used, or no code was requested |
 | `otp.expired` | 401 | The code is older than 5 minutes |
 | `otp.too_many_attempts` | 401 | 5 wrong guesses; ask for a new code |
@@ -215,7 +216,7 @@ Old `otp_codes` and expired `refresh_tokens` rows are not cleaned up yet (see Wh
 
 ## Settings
 
-Section `Identity` in `appsettings.json`. **The API refuses to start** when the signing key is missing or no SMS sender is configured.
+Section `Identity` in `appsettings.json`. **The API refuses to start** when the signing key is missing, or when codes are neither logged (`LogOtpCodesInsteadOfSending`) nor sent through an SMS gateway (`Sms:Provider` other than `Log`, see [notifications.md](notifications.md#the-sms-gateway)).
 
 | Setting | Default | Notes |
 |---|---|---|
@@ -275,6 +276,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Infrastructure/Identity/*Repository.cs`, `*Configuration.cs` | The EF Core queries; tables, indexes, versions |
 | `FosolHat.Infrastructure/Identity/JwtTokenService.cs` | Creates signed access tokens |
 | `FosolHat.Infrastructure/Identity/LogOtpSender.cs` | Writes codes to the log (development only) |
+| `FosolHat.Infrastructure/Common/Sms/SmsOtpSender.cs` | Sends codes through the SMS gateway (the text is Bangla: "ফসল হাট লগইন কোড: 123456 …") |
 | `FosolHat.Infrastructure/DependencyInjection.cs` | Registers the above; checks the `Identity` settings at startup |
 | `FosolHat.Api/Common/AuthenticationSetup.cs` | JWT validation on every request; the `auth` rate limit |
 | `FosolHat.Api/Controllers/Identity/AuthController.cs` | `/auth/*` |
@@ -283,7 +285,6 @@ All paths are under `backend/src/`.
 Tests: `backend/tests/FosolHat.Domain.Tests/Identity/` (`PhoneNumberTests`, `OtpCodeTests`, `RefreshTokenTests`, `OrganizationTests`) and `backend/tests/FosolHat.Application.Tests/Identity/` (`AuthServiceTests`, `UserAdminServiceTests`, `OrganizationServiceTests` with fake repositories; `RolesTests` keeps `Roles` and `UserRole` in sync).
 ## What's next
 
-- **Real SMS sending** through the Notifications module (an `IOtpSender` that calls an SMS gateway). Until then, production can't start.
 - **Payment terms** on organizations (`payment_terms` Prepaid/Credit 7 days, `credit_limit`, `is_trusted`), together with Money: nothing uses them until wallets and invoices exist.
 - **More than one organization per user** (e.g. a chef who orders for two restaurants) would need a way to pick the active organization; today a user belongs to one.
 - **Hub scoping:** hub agents only see their own hub's data.

@@ -10,9 +10,31 @@
 
 Messages are not sent straight away. They go into an **outbox** table, and a background job sends them every minute. This way a slow or broken SMS gateway never blocks a delivery or an admin page, and a failed send is **retried** later.
 
-**No SMS gateway is connected yet.** `LogSmsSender` writes each message to the API log instead of sending it. To connect a gateway:
-1. Write a class that implements `ISmsSender`.
-2. Register it in `Infrastructure/DependencyInjection.cs` instead of `LogSmsSender`.
+### The SMS gateway
+
+Which gateway sends the messages is chosen in the `Sms` section of `appsettings.json`. Login codes from Identity go through the same gateway.
+
+| Setting | Default | Notes |
+|---|---|---|
+| `Provider` | `Log` | `Log`: nothing is sent; `LogSmsSender` writes each text to the log (laptops, test servers). `BulkSmsBd`: send through [BulkSMSBD](https://bulksmsbd.com/bulksms-api-bangladesh.php) |
+| `BulkSmsBd:Url` | `https://bulksmsbd.net/api/smsapi` | The single-SMS endpoint |
+| `BulkSmsBd:ApiKey` | empty | **Required with `BulkSmsBd`. Set the environment variable `Sms__BulkSmsBd__ApiKey`; never commit it** |
+| `BulkSmsBd:SenderId` | empty | **Required with `BulkSmsBd`.** The sender ID BulkSMSBD approved for the account |
+| `BulkSmsBd:TimeoutSeconds` | 15 | How long to wait for the gateway |
+
+The API **refuses to start** when `Provider` is unknown, or is `BulkSmsBd` without an API key and sender ID.
+
+**How `BulkSmsBdSender` sends** (`Infrastructure/Common/Sms/`):
+- It sends a form POST with `api_key`, `senderid`, `number` (`8801…`, without the `+`), `message` and `type=text`. With a POST, the key stays out of URLs and their logs.
+- Answer code `202` means accepted. BulkSMSBD's documentation doesn't show the answer's format, so both JSON (`{"response_code": 202, ...}`) and a plain `202` are understood.
+- Any other code, an HTTP error, a timeout or an answer without a code throws `SmsGatewayException`. Known codes come with their meaning, e.g. `1007 (balance insufficient)` or `1032 (this server's IP address is not whitelisted)`. In the outbox this becomes the message's `LastError`, and the message is retried later.
+- The phone number and the text are never logged.
+
+**Before going live**, test with a real account:
+1. Whitelist the server's IP address in the BulkSMSBD dashboard (error 1032 otherwise).
+2. Send one login code to your own phone.
+
+To use another gateway, write a class that implements `ISmsSender` next to `BulkSmsBdSender`, add a provider name to `SmsProviders`, and register it in `Infrastructure/DependencyInjection.cs`.
 
 Login codes (OTP) don't go through the outbox. They are sent immediately by Identity (`IOtpSender`), because the user is waiting for them.
 
@@ -119,7 +141,8 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Common/IComplaintLookup.cs` | How Notifications reads resolved complaints (implemented by Support) |
 | `FosolHat.Infrastructure/Notifications/NotificationsDbContext.cs` | EF Core context for schema `notifications`; also the unit of work |
 | `FosolHat.Infrastructure/Notifications/NotificationRepository.cs`, `NotificationConfiguration.cs` | Queries and the table |
-| `FosolHat.Infrastructure/Notifications/LogSmsSender.cs` | Writes messages to the log until a gateway is connected |
+| `FosolHat.Infrastructure/Notifications/LogSmsSender.cs` | Writes messages to the log when `Sms:Provider` is `Log` |
+| `FosolHat.Infrastructure/Common/Sms/SmsSettings.cs`, `BulkSmsBdSender.cs`, `SmsGatewayException.cs` | The `Sms` settings and the BulkSMSBD gateway (shared with Identity's login codes) |
 | `FosolHat.Infrastructure/Notifications/NotificationJobsBackgroundService.cs` | Runs the job every minute |
 | `FosolHat.Api/Controllers/Notifications/AdminNotificationsController.cs` | The endpoints above |
 
@@ -128,6 +151,7 @@ Registration: services in `FosolHat.Application/DependencyInjection.cs`. The DbC
 Tests:
 - `backend/tests/FosolHat.Domain.Tests/Notifications/NotificationTests.cs`
 - `backend/tests/FosolHat.Application.Tests/Notifications/`: `NotificationJobServiceTests`, `AdminNotificationServiceTests`
+- `backend/tests/FosolHat.Infrastructure.Tests/Common/BulkSmsBdSenderTests.cs`: the form sent to BulkSMSBD, JSON and plain answers, refusals, and login codes (`otp.sms_failed`)
 
 Frontend (admin app, `apps/admin/src/`):
 
@@ -136,7 +160,7 @@ Frontend (admin app, `apps/admin/src/`):
 
 ## What's next
 
-- **A real SMS gateway** behind `ISmsSender`, with its delivery reports.
+- **Delivery reports** from the gateway (delivered to the phone or not), and a low-balance warning for ops.
 - **WhatsApp** for business buyers, through the same outbox with a channel column.
 - **More messages:** cut-off reminders, order confirmations, and payment received.
 - **Language preference** per user, for English messages.

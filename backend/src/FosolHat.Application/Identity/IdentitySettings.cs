@@ -9,7 +9,7 @@ public class IdentitySettings
 
     /// <summary>
     /// Development only: write SMS codes to the log instead of sending them.
-    /// Production must leave this false and configure a real SMS sender (not built yet), or the API will not start.
+    /// Production must leave this false and configure an SMS gateway (the "Sms" section), or the API will not start.
     /// </summary>
     public bool LogOtpCodesInsteadOfSending { get; set; }
 
