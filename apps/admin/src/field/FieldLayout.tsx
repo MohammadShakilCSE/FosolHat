@@ -3,13 +3,14 @@ import { Alert, Button, Flex, Layout, Segmented, Spin, Typography } from "antd";
 import type { ReactNode } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { api, fetchClient } from "../api";
+import { ChangePasswordButton } from "../auth/ChangePasswordButton";
 import { isHubAgent, saveSession, useSession } from "../auth/session";
 import { getErrorMessage } from "../common/errors";
 import { Brand } from "../layout/Brand";
 import { colors } from "../theme";
 
 /**
- * The frame around the field pages, made for a phone: who is working (the hub's name for agents) and Log out on top.
+ * The frame around the field pages, made for a phone: who is working (the hub's name for agents), Change password and Log out on top.
  * Hub agents get four tabs: Harvest, Packing, Loading (the truck) and Farmers. Drivers have one page: their deliveries.
  */
 export function FieldLayout() {
@@ -52,9 +53,12 @@ export function FieldLayout() {
               {subtitle}
             </Typography.Text>
           </div>
-          <Button icon={<LogoutOutlined />} onClick={logout}>
-            Log out
-          </Button>
+          <Flex gap={8}>
+            <ChangePasswordButton compact />
+            <Button icon={<LogoutOutlined />} onClick={logout}>
+              Log out
+            </Button>
+          </Flex>
         </Flex>
       </Layout.Header>
 

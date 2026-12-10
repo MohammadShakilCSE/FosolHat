@@ -6,7 +6,7 @@ import { logIn, requestCode, setPassword, startLogin } from "@/auth/actions";
 
 // "login": mobile number and password (then the SMS code, when codes are switched on).
 // "setPassword": for a new account, an account without a password yet, or a forgotten password:
-// mobile number → SMS code and the new password.
+// mobile number → SMS code (always required) and the new password.
 type Mode = "login" | "setPassword";
 
 /**
@@ -23,7 +23,6 @@ export function LoginForm() {
   const [code, setCode] = useState("");
   // false = first step (number, and the password when logging in); true = the code step.
   const [codeSent, setCodeSent] = useState(false);
-  const [codeRequired, setCodeRequired] = useState(true);
   const [errorCode, setErrorCode] = useState<string | null>(null);
   const [isBusy, startTransition] = useTransition();
 
@@ -37,7 +36,6 @@ export function LoginForm() {
           return;
         }
         if (result.codeRequired) {
-          setCodeRequired(true);
           setCodeSent(true);
           return;
         }
@@ -53,16 +51,16 @@ export function LoginForm() {
     event.preventDefault();
     startTransition(async () => {
       if (!codeSent) {
-        const result = await requestCode(phoneNumber);
-        setErrorCode(result.errorCode);
-        if (result.errorCode === null) {
-          setCodeRequired(result.codeRequired);
+        const error = await requestCode(phoneNumber);
+        setErrorCode(error);
+        if (error === null) {
           setCodeSent(true);
         }
         return;
       }
 
-      const result = await setPassword(locale, phoneNumber, codeRequired ? code : null, password);
+      // The SMS code is always needed here, even while login codes are switched off.
+      const result = await setPassword(locale, phoneNumber, code, password);
       setErrorCode(result.errorCode);
     });
   }
@@ -165,8 +163,8 @@ export function LoginForm() {
             </>
           ) : (
             <>
-              <p>{codeRequired ? t("Login.codeSentTo", { phone: phoneNumber }) : t("Login.noCodeNeeded")}</p>
-              {codeRequired && codeField}
+              <p>{t("Login.codeSentTo", { phone: phoneNumber })}</p>
+              {codeField}
               <label className="block">
                 <span className="font-medium">{t("Login.newPasswordLabel")}</span>
                 <input

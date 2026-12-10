@@ -12737,7 +12737,7 @@
         "tags": [
           "Auth"
         ],
-        "summary": "Sends a 6-digit code by SMS, to set a password (sign-up, first password, forgotten password).\r\nIn development the code is written to the API log instead. Sends nothing when OTP is switched off.",
+        "summary": "Sends a 6-digit code by SMS, to set a password (sign-up, first password, forgotten password).\r\nIn development the code is written to the API log instead. Always sends a code, even while login codes are off.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -12760,7 +12760,7 @@
         },
         "responses": {
           "202": {
-            "description": "The code was sent (or, with otpRequired = false, none is needed).",
+            "description": "The code was sent.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -13147,7 +13147,7 @@
         "tags": [
           "Auth"
         ],
-        "summary": "Sets a password with the SMS code from /auth/otp/request (when OTP is on) and logs in. Works for a new number\r\n(creates a Buyer account), an account without a password, and a forgotten password. Other devices are logged out.",
+        "summary": "Sets a password with the SMS code from /auth/otp/request (always required) and logs in. Works for a new number\r\n(creates a Buyer account), an account without a password, and a forgotten password. Other devices are logged out.",
         "requestBody": {
           "content": {
             "application/json": {
@@ -13190,7 +13190,7 @@
             }
           },
           "400": {
-            "description": "Validation failed (password must be 8–128 characters), or `otp.code_required`.",
+            "description": "Validation failed (code missing, or the password isn't 8–128 characters).",
             "content": {
               "text/plain": {
                 "schema": {
@@ -13251,6 +13251,136 @@
           },
           "409": {
             "description": "`request.conflict`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/password/change": {
+      "post": {
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Changes the logged-in user's password. Every other device is logged out; the answer has new tokens for this one.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthTokensDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthTokensDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthTokensDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Validation failed (the new password must be 8–128 characters).",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Not logged in.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`password.wrong_current` or `request.conflict`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "`password.locked`: too many wrong passwords.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -22355,6 +22485,24 @@
         },
         "description": "Body for changing an organization's market."
       },
+      "ChangePasswordRequest": {
+        "required": [
+          "currentPassword",
+          "newPassword"
+        ],
+        "type": "object",
+        "properties": {
+          "currentPassword": {
+            "type": "string",
+            "description": "The password now in use."
+          },
+          "newPassword": {
+            "type": "string",
+            "description": "8 to 128 characters."
+          }
+        },
+        "description": "Body for changing the password while logged in."
+      },
       "ChangeUserRoleRequest": {
         "required": [
           "role"
@@ -25580,7 +25728,7 @@
         "properties": {
           "otpRequired": {
             "type": "boolean",
-            "description": "True: a code was sent; show the code screen. False: OTP is switched off (Development only), no code was sent;\r\ngo on (/auth/login or /auth/password/set) without a code."
+            "description": "True: a code was sent; show the code screen. False (login only): OTP is switched off (Development only), no code\r\nwas sent; call /auth/login without a code. /auth/otp/request always sends a code."
           },
           "expiresInSeconds": {
             "type": "integer",
@@ -26556,18 +26704,15 @@
             "description": "A Bangladeshi mobile number."
           },
           "code": {
-            "type": [
-              "null",
-              "string"
-            ],
-            "description": "The 6-digit SMS code. Leave it out only when /auth/otp/request answered otpRequired = false."
+            "type": "string",
+            "description": "The 6-digit SMS code."
           },
           "newPassword": {
             "type": "string",
             "description": "8 to 128 characters."
           }
         },
-        "description": "Body for setting a password: for a new account (sign-up), a user who has none yet, or a forgotten one.\r\nThe phone is proven with an SMS code from /auth/otp/request when OTP is on."
+        "description": "Body for setting a password: for a new account (sign-up), a user who has none yet, or a forgotten one.\r\nThe phone is always proven with an SMS code from /auth/otp/request, even while login codes are switched off."
       },
       "SetPriceItemRequest": {
         "required": [

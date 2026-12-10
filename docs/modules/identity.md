@@ -6,7 +6,7 @@
 
 Identity answers two questions for the whole API: **who is calling** and **what may they do**.
 
-- **Login with phone number and password**, plus a 6-digit SMS code while OTP is switched on (always in production; see below). A new account, a first password for an older account, and a forgotten password all go the same way: prove the number with an SMS code, then choose a password. Too many wrong passwords lock the account for a while.
+- **Login with phone number and password**, plus a 6-digit SMS code while OTP is switched on (always in production; see below). A new account, a first password for an older account, and a forgotten password all go the same way: prove the number with an SMS code (**always required**, even while login codes are off), then choose a password. Logged-in users can **change their password** with the current one. Too many wrong passwords lock the account for a while.
 - **Tokens.** After login the app gets a short-lived **access token** (JWT, 15 minutes) for API calls and a long-lived **refresh token** (30 days) to get new access tokens without logging in again.
 - **Roles.** Every user has one role: `Buyer`, `HubAgent`, `Driver`, `Ops` or `Admin`. Controllers check it with `[Authorize(Roles = Roles.X)]`.
   A role doesn't say *which* records someone may touch; the services check that. **Hub agents** work at one hub and only see and change their hub's farmers, allocations, weighings and deliveries ([Supply](supply.md), [Fulfillment](fulfillment.md): `*.not_in_your_hub`, `field.no_hub`). **Drivers** only handle the deliveries assigned to them (`delivery.not_yours`). **Buyers** only see their organization's orders, wallet and invoices.
@@ -46,10 +46,10 @@ App                                   API
 ### Switching OTP off (Development only)
 
 An admin can set the runtime setting `identity.otp.enabled` to `false` (`PUT /admin/settings/identity.otp.enabled`, see [Settings](settings.md)). Then:
-- `/auth/login/start` and `/auth/otp/request` send nothing and answer `{ "otpRequired": false, ... }`. The app skips the code screen.
+- `/auth/login/start` sends nothing and answers `{ "otpRequired": false, ... }`. The app skips the code screen.
 - `/auth/login` needs only the phone number and **password** (the password is always required).
-- `/auth/password/set` accepts a request **without** `code`: anyone can set a new password for any number, and so log in as that user.
-- Every such login or password change is logged as a warning: `User <id> logged in WITHOUT an SMS code`.
+- Every such login is logged as a warning: `User <id> logged in WITHOUT an SMS code`.
+- **Setting a password is not affected:** `/auth/otp/request` always sends a code and `/auth/password/set` always requires it. Otherwise anyone could set a new password for any number and take over the account.
 
 **Safety lock:** this only works on servers where `Identity:AllowLoginWithoutOtp` is `true` in appsettings (Development). Everywhere else the code is always required, whatever the setting says, so one wrong click in the admin app cannot open every account in production.
 
@@ -80,7 +80,8 @@ The number `01700000000` becomes **Admin** when its account is created (its firs
 - **Passwords:** 8 to 128 characters (`password.invalid_length`). Only the hash is kept; passwords are never logged.
 - **Same answer for every login failure:** a wrong password, an unknown number and an account without a password all get `auth.invalid_credentials`, and take about as long (a dummy hash is checked), so nobody can find out which numbers have an account. The message points to "set a password".
 - **Lock-out:** after 5 wrong passwords in a row the account is locked for 15 minutes (`password.locked`, 429), even for the right password. Setting a new password by SMS lifts the lock. Both numbers are runtime settings.
-- **Setting a password logs out every other device** (all refresh tokens revoked): if someone knew the old password, they are out.
+- **Changing the password** (`/auth/password/change`, logged in) needs the current one; a wrong one is `password.wrong_current` (409) and counts towards the lock-out.
+- **Setting or changing a password logs out every other device** (all refresh tokens revoked): if someone knew the old password, they are out.
 - **Users are never deleted**, because orders and payments will point to them. Block them instead.
 - A blocked user cannot log in or refresh (`user.deactivated`). Blocking also revokes all their refresh tokens, so they are out within 15 minutes (when the access token expires).
 - An admin cannot change their own role or block themselves (`user.cannot_change_self`), so nobody locks themselves out by accident.
@@ -146,8 +147,9 @@ Rules:
 |---|---|---|---|---|---|
 | POST | `/auth/login/start` | anyone | Check phone + password, send the SMS code | 202 | 400, 401, 403, 429, 503 |
 | POST | `/auth/login` | anyone | Phone + password + code → tokens | 200 | 400, 401, 403, 409, 429 |
-| POST | `/auth/otp/request` | anyone | Send a code for setting a password | 202 | 400, 429, 503 |
-| POST | `/auth/password/set` | anyone | Code + new password → tokens; creates the account for a new number | 200 | 400, 401, 403, 409 |
+| POST | `/auth/otp/request` | anyone | Send a code for setting a password (always sent) | 202 | 400, 429, 503 |
+| POST | `/auth/password/set` | anyone | Code (required) + new password → tokens; creates the account for a new number | 200 | 400, 401, 403, 409 |
+| POST | `/auth/password/change` | logged in | Current + new password → new tokens; other devices logged out | 200 | 400, 401, 409, 429 |
 | POST | `/auth/refresh` | anyone with a refresh token | New token pair | 200 | 400, 401, 403, 409 |
 | POST | `/auth/logout` | anyone with a refresh token | Revoke the refresh token | 204 | 400 |
 | GET | `/auth/me` | logged in | The current user | 200 | 401 |
@@ -198,8 +200,9 @@ Content-Type: application/json
 
 | Code (`title` in the response) | HTTP | Meaning |
 |---|---|---|
-| `otp.code_required` | 400 | `/auth/login` or `/auth/password/set` without `code` while OTP is required |
+| `otp.code_required` | 400 | `/auth/login` without `code` while OTP is required (`/auth/password/set` without `code` is a validation error) |
 | `auth.invalid_credentials` | 401 | Wrong phone number or password, or the account has no password yet |
+| `password.wrong_current` | 409 | Changing the password with a wrong current one |
 | `password.locked` | 429 | Too many wrong passwords: locked for 15 minutes, or set a new password by SMS |
 | `password.invalid_length` | 409 | New password shorter than 8 or longer than 128 characters (the request validation normally catches this as 400) |
 | `otp.too_soon` | 429 | A code was sent less than 60 seconds ago |
@@ -269,7 +272,7 @@ Changed by admins through `/admin/settings` without a restart (declared in `Iden
 
 | Key | Default | Allowed | What it does |
 |---|---|---|---|
-| `identity.otp.enabled` | `true` | true/false | Require an SMS code at login and to set a password (off only works with `AllowLoginWithoutOtp`) |
+| `identity.otp.enabled` | `true` | true/false | Require an SMS code at login (off only works with `AllowLoginWithoutOtp`). Setting a password always needs the code |
 | `identity.otp.lifetime_minutes` | 5 | 1–30 | How long a code works |
 | `identity.otp.resend_wait_seconds` | 60 | 0–3600 | Wait before another code |
 | `identity.otp.max_codes_per_hour` | 5 | 1–50 | Codes per number per hour |
@@ -323,7 +326,6 @@ All paths are under `backend/src/`.
 Tests: `backend/tests/FosolHat.Domain.Tests/Identity/` (`PhoneNumberTests`, `OtpCodeTests`, `RefreshTokenTests`, `OrganizationTests`) and `backend/tests/FosolHat.Application.Tests/Identity/` (`AuthServiceTests`, `UserAdminServiceTests`, `OrganizationServiceTests`, `IdentityCleanupServiceTests` with fake repositories; `RolesTests` keeps `Roles` and `UserRole` in sync).
 ## What's next
 
-- **Change password while logged in** (current + new password) on the account pages; today users use "forgot password" with an SMS code.
 
 - **More than one organization per user** (e.g. a chef who orders for two restaurants) would need a way to pick the active organization; today a user belongs to one.
 - **Deploying behind a proxy:** configure forwarded headers, or the per-IP limit sees every user as the proxy's IP.

@@ -27,14 +27,21 @@ public record LoginRequest(
 
 /// <summary>
 /// Body for setting a password: for a new account (sign-up), a user who has none yet, or a forgotten one.
-/// The phone is proven with an SMS code from /auth/otp/request when OTP is on.
+/// The phone is always proven with an SMS code from /auth/otp/request, even while login codes are switched off.
 /// </summary>
 /// <param name="PhoneNumber">A Bangladeshi mobile number.</param>
-/// <param name="Code">The 6-digit SMS code. Leave it out only when /auth/otp/request answered otpRequired = false.</param>
+/// <param name="Code">The 6-digit SMS code.</param>
 /// <param name="NewPassword">8 to 128 characters.</param>
 public record SetPasswordRequest(
     [Required, StringLength(20), BangladeshMobileNumber] string PhoneNumber,
-    [RegularExpression(@"^\d{6}$", ErrorMessage = "The code must be 6 digits.")] string? Code,
+    [Required, RegularExpression(@"^\d{6}$", ErrorMessage = "The code must be 6 digits.")] string Code,
+    [Required, StringLength(Passwords.MaxLength, MinimumLength = Passwords.MinLength)] string NewPassword);
+
+/// <summary>Body for changing the password while logged in.</summary>
+/// <param name="CurrentPassword">The password now in use.</param>
+/// <param name="NewPassword">8 to 128 characters.</param>
+public record ChangePasswordRequest(
+    [Required, StringLength(Passwords.MaxLength)] string CurrentPassword,
     [Required, StringLength(Passwords.MaxLength, MinimumLength = Passwords.MinLength)] string NewPassword);
 
 /// <summary>Body for getting new tokens, or for logging out.</summary>
@@ -44,8 +51,8 @@ public record RefreshTokenRequest(
 
 /// <summary>Answer to a code request.</summary>
 /// <param name="OtpRequired">
-/// True: a code was sent; show the code screen. False: OTP is switched off (Development only), no code was sent;
-/// go on (/auth/login or /auth/password/set) without a code.
+/// True: a code was sent; show the code screen. False (login only): OTP is switched off (Development only), no code
+/// was sent; call /auth/login without a code. /auth/otp/request always sends a code.
 /// </param>
 /// <param name="ExpiresInSeconds">How long the code works. 0 when no code was sent.</param>
 /// <param name="ResendAfterSeconds">How long the app must wait before offering "send again". 0 when no code was sent.</param>

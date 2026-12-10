@@ -32,9 +32,9 @@ public class AuthController : ControllerBase
 
     /// <summary>
     /// Sends a 6-digit code by SMS, to set a password (sign-up, first password, forgotten password).
-    /// In development the code is written to the API log instead. Sends nothing when OTP is switched off.
+    /// In development the code is written to the API log instead. Always sends a code, even while login codes are off.
     /// </summary>
-    /// <response code="202">The code was sent (or, with otpRequired = false, none is needed).</response>
+    /// <response code="202">The code was sent.</response>
     /// <response code="400">Not a Bangladeshi mobile number.</response>
     /// <response code="429">`otp.too_soon` (wait 60 seconds), `otp.too_many_requests` (5 codes per hour), or too many requests from this IP.</response>
     /// <response code="503">`otp.sms_failed`: the SMS gateway refused the code or couldn't be reached. Try again in a minute.</response>
@@ -91,10 +91,10 @@ public class AuthController : ControllerBase
     }
 
     /// <summary>
-    /// Sets a password with the SMS code from /auth/otp/request (when OTP is on) and logs in. Works for a new number
+    /// Sets a password with the SMS code from /auth/otp/request (always required) and logs in. Works for a new number
     /// (creates a Buyer account), an account without a password, and a forgotten password. Other devices are logged out.
     /// </summary>
-    /// <response code="400">Validation failed (password must be 8–128 characters), or `otp.code_required`.</response>
+    /// <response code="400">Validation failed (code missing, or the password isn't 8–128 characters).</response>
     /// <response code="401">`otp.invalid`, `otp.expired` or `otp.too_many_attempts`.</response>
     /// <response code="403">`user.deactivated`.</response>
     /// <response code="409">`request.conflict`.</response>
@@ -107,6 +107,27 @@ public class AuthController : ControllerBase
     public async Task<ActionResult<AuthTokensDto>> SetPassword(SetPasswordRequest request, CancellationToken cancellationToken)
     {
         var tokens = await _authService.SetPasswordAsync(request, cancellationToken);
+        return Ok(tokens);
+    }
+
+    /// <summary>
+    /// Changes the logged-in user's password. Every other device is logged out; the answer has new tokens for this one.
+    /// </summary>
+    /// <response code="400">Validation failed (the new password must be 8–128 characters).</response>
+    /// <response code="401">Not logged in.</response>
+    /// <response code="409">`password.wrong_current` or `request.conflict`.</response>
+    /// <response code="429">`password.locked`: too many wrong passwords.</response>
+    [HttpPost("password/change")]
+    [Authorize]
+    [ProducesResponseType<AuthTokensDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
+    public async Task<ActionResult<AuthTokensDto>> ChangePassword(ChangePasswordRequest request, CancellationToken cancellationToken)
+    {
+        // [Authorize] guarantees a valid token, so UserId is set.
+        var tokens = await _authService.ChangePasswordAsync(_currentUser.UserId!.Value, request, cancellationToken);
         return Ok(tokens);
     }
 

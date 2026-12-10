@@ -123,7 +123,6 @@
     "phoneLabel": "Mobile number",
     "sendCode": "Send code",
     "codeSentTo": "Enter the 6-digit code we sent to {phone}.",
-    "noCodeNeeded": "No code is needed right now. Tap “Log in”.",
     "codeLabel": "Code",
     "logIn": "Log in",
     "otherNumber": "Use another number",
@@ -147,7 +146,13 @@
     "walletHint": "Balance and payment history",
     "view": "View",
     "complaints": "Report a problem",
-    "complaintsHint": "Something wrong with a delivery? Tell us within 24 hours"
+    "complaintsHint": "Something wrong with a delivery? Tell us within 24 hours",
+    "password": "Password",
+    "passwordHint": "Changing it logs you out on your other devices.",
+    "changePassword": "Change password",
+    "currentPassword": "Current password",
+    "savePassword": "Save new password",
+    "passwordChanged": "Your password has been changed. Other devices have been logged out."
   },
   "Errors": {
     "network": "We couldn't reach Fosol Hat. Check your internet connection and try again.",
@@ -247,7 +252,8 @@
     },
     "password": {
       "locked": "Too many wrong passwords. Try again in a few minutes, or set a new password with an SMS code.",
-      "invalid_length": "The password must be 8 to 128 characters."
+      "invalid_length": "The password must be 8 to 128 characters.",
+      "wrong_current": "The current password is wrong. Forgot it? Log out and set a new one with an SMS code."
     }
   },
   "NotFound": {

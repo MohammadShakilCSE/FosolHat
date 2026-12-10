@@ -154,12 +154,16 @@ public class AuthServiceTests
     }
 
     [Fact]
-    public async Task Set_password_without_a_code_while_otp_is_required_returns_code_required()
+    public async Task Set_password_needs_the_code_even_with_otp_switched_off()
     {
-        var error = await Assert.ThrowsAsync<BadRequestException>(
-            () => _authService.SetPasswordAsync(new SetPasswordRequest(Phone, null, Password), CancellationToken.None));
+        GivenOtpSwitchedOff(allowedByServer: true);
+        var user = GivenUserWithPassword("the-old-password");
 
-        Assert.Equal("otp.code_required", error.Code);
+        var error = await Assert.ThrowsAsync<UnauthorizedException>(
+            () => _authService.SetPasswordAsync(new SetPasswordRequest(Phone, "123456", Password), CancellationToken.None));
+
+        Assert.Equal("otp.invalid", error.Code);
+        Assert.True(Passwords.Verify("the-old-password", user.PasswordHash!));
     }
 
     [Fact]
@@ -297,18 +301,51 @@ public class AuthServiceTests
         _refreshTokenRepository.DidNotReceive().Add(Arg.Any<RefreshToken>());
     }
 
+    // ---------- Change password (logged in) ----------
+
+    [Fact]
+    public async Task Change_password_sets_the_new_one_and_logs_out_other_devices()
+    {
+        var user = GivenUserWithPassword(Password);
+        _userRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+        var otherDevice = new RefreshToken(user.Id, "hash", _timeProvider.Now.AddDays(-1), TimeSpan.FromDays(30));
+        _refreshTokenRepository.ListActiveForUserAsync(user.Id, Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([otherDevice]);
+
+        var tokens = await _authService.ChangePasswordAsync(
+            user.Id, new ChangePasswordRequest(Password, "ripe-jackfruit-7"), CancellationToken.None);
+
+        Assert.True(Passwords.Verify("ripe-jackfruit-7", user.PasswordHash!));
+        Assert.True(otherDevice.IsRevoked);
+        Assert.Equal(user.Id, tokens.User.Id);
+        _refreshTokenRepository.Received(1).Add(Arg.Any<RefreshToken>());
+    }
+
+    [Fact]
+    public async Task Change_password_with_a_wrong_current_password_is_refused_and_counted()
+    {
+        var user = GivenUserWithPassword(Password);
+        _userRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+
+        var error = await Assert.ThrowsAsync<BusinessRuleException>(() => _authService.ChangePasswordAsync(
+            user.Id, new ChangePasswordRequest("wrong-password", "ripe-jackfruit-7"), CancellationToken.None));
+
+        Assert.Equal("password.wrong_current", error.Code);
+        Assert.Equal(1, user.FailedPasswordAttempts);
+        Assert.True(Passwords.Verify(Password, user.PasswordHash!));
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
     // ---------- OTP switched off ----------
 
     [Fact]
-    public async Task With_otp_off_and_allowed_request_sends_no_code()
+    public async Task Asking_for_a_code_sends_one_even_with_otp_switched_off()
     {
         GivenOtpSwitchedOff(allowedByServer: true);
 
         var result = await _authService.RequestOtpAsync(new RequestOtpRequest(Phone), CancellationToken.None);
 
-        Assert.False(result.OtpRequired);
-        await _otpSender.DidNotReceive().SendAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
-        _otpCodeRepository.DidNotReceive().Add(Arg.Any<OtpCode>());
+        Assert.True(result.OtpRequired);
+        await _otpSender.Received(1).SendAsync(Phone, Arg.Any<string>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]
