@@ -43,3 +43,11 @@ public sealed class TooManyRequestsException : AppException
     {
     }
 }
+
+/// <summary>HTTP 503: an outside service we depend on (e.g. the SMS gateway) isn't working right now. Trying again later may work.</summary>
+public sealed class ServiceUnavailableException : AppException
+{
+    public ServiceUnavailableException(string code, string message) : base(code, message)
+    {
+    }
+}

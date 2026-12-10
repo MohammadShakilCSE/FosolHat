@@ -9,5 +9,6 @@
     <Project Path="tests/FosolHat.Domain.Tests/FosolHat.Domain.Tests.csproj" />
     <Project Path="tests/FosolHat.Application.Tests/FosolHat.Application.Tests.csproj" />
     <Project Path="tests/FosolHat.ArchitectureTests/FosolHat.ArchitectureTests.csproj" />
+    <Project Path="tests/FosolHat.Infrastructure.Tests/FosolHat.Infrastructure.Tests.csproj" />
   </Folder>
 </Solution>

@@ -150,7 +150,8 @@
       "invalid": "That code is not right. Check the SMS and try again.",
       "too_many_attempts": "Too many wrong codes. Ask for a new code.",
       "too_many_requests": "Too many codes were sent to this number. Try again in an hour.",
-      "too_soon": "A code was just sent. Wait a minute before asking for another."
+      "too_soon": "A code was just sent. Wait a minute before asking for another.",
+      "sms_failed": "We couldn't send the SMS right now. Please try again in a minute."
     },
     "phone": {
       "invalid": "Enter a Bangladeshi mobile number, for example 01712345678."

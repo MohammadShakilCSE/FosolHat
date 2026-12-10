@@ -80,7 +80,7 @@ Inside each layer there is **one folder per business area**. Each area owns its 
 | [Supply](../modules/supply.md) | Hubs, farmers, allocations, harvest | **Done** (hubs, agents, farmers, allocations, harvest logs; field app; farmers' weekly SMS through Notifications) |
 | [Fulfillment](../modules/fulfillment.md) | Crates, shipments, deliveries | **Started** (deliveries, packing with crate QR codes, driver hand-over); shipments, proof photos and slots next |
 | [Money](../modules/money.md) | Wallets, ledger, invoices, payouts | **Started** (double-entry ledger, buyer wallets with manual top-ups and delivery charges, farmer payout batches with bKash CSV); online payments, credit and invoices next |
-| [Notifications](../modules/notifications.md) | SMS and WhatsApp messages | **Started** (SMS outbox with retries, delivery SMS to buyers, weekly SMS to farmers); a real gateway and WhatsApp next |
+| [Notifications](../modules/notifications.md) | SMS and WhatsApp messages | **Started** (SMS outbox with retries, delivery SMS to buyers, weekly SMS to farmers, BulkSMSBD gateway shared with login codes); WhatsApp next |
 | [Support](../modules/support.md) | Complaints | **Done** (complaints within 24 h with private photos, credit or reject; credits booked by Money, SMS by Notifications) |
 | [Settings](../modules/settings.md) | Runtime settings admins change without a restart (feature switches, limits) | **Done** |
 
@@ -104,6 +104,7 @@ backend/
 └── tests/
     ├── FosolHat.Domain.Tests/       # entity rule tests, folder per business area
     ├── FosolHat.Application.Tests/  # service tests with fake repositories, folder per business area
+    ├── FosolHat.Infrastructure.Tests/ # outside services (SMS gateway) against fake HTTP answers
     └── FosolHat.ArchitectureTests/  # checks the layer rules (section 10)
 ```
 
@@ -186,6 +187,7 @@ Services and entities **throw** these exceptions (`BusinessRuleException` from `
 | `NotFoundException` | 404 | The record doesn't exist |
 | `BusinessRuleException` | 409 | The request is valid, but a business rule forbids it (cut-off passed, name taken) |
 | `TooManyRequestsException` | 429 | Asked too often (a new SMS code within a minute) |
+| `ServiceUnavailableException` | 503 | An outside service isn't working right now (the SMS gateway refused a login code) |
 | `DbUpdateConcurrencyException` (EF Core) | 409 `request.conflict` | Two requests changed the same versioned row at the same moment; the second one loses and can retry |
 | *(invalid request body)* | 400 | Automatic, from the validation attributes on request DTOs |
 | *(no token / wrong role)* | 401 / 403 | Automatic, from `[Authorize]` (see below) |
@@ -314,6 +316,7 @@ dotnet test            # from backend/: runs everything
 | Architecture tests | `tests/FosolHat.ArchitectureTests` | No | "Controllers don't use the database directly" |
 | Entity tests | `tests/FosolHat.Domain.Tests/<Area>` | No | "Skip after cut-off is not allowed" |
 | Service tests | `tests/FosolHat.Application.Tests/<Area>` | No (fake repositories with NSubstitute) | "Create with a taken name returns category.name_taken" |
+| Gateway tests | `tests/FosolHat.Infrastructure.Tests` | No (a fake `HttpMessageHandler` answers) | "BulkSMSBD code 1007 throws with 'balance insufficient'" |
 
 Test names are sentences (`Deactivate_marks_the_product_inactive_and_saves`). A failing test should tell you what broke without opening it.
 
@@ -353,7 +356,7 @@ The main rule: **a developer with about 2 years of experience must be able to re
 | API starts on port 5000 in `Production` | You ran it without the launch profile. Use `--launch-profile http`. |
 | `Unable to connect` on startup | Docker Desktop isn't running, or the container stopped: `docker compose up -d`. |
 | `dotnet ef` not found | Run `dotnet tool restore` in `backend/`. |
-| API won't start: `Identity:Jwt:SigningKey must be at least 32 characters` or `No SMS sender is configured` | You're not running in Development (use `--launch-profile http`). Other environments need a real signing key (`Identity__Jwt__SigningKey`) and, later, an SMS gateway. |
+| API won't start: `Identity:Jwt:SigningKey must be at least 32 characters` or `No SMS gateway is configured` | You're not running in Development (use `--launch-profile http`). Other environments need a real signing key (`Identity__Jwt__SigningKey`) and an SMS gateway (`Sms__Provider=BulkSmsBd`, `Sms__BulkSmsBd__ApiKey`, `Sms__BulkSmsBd__SenderId`). |
 | 401 on every endpoint in Scalar | No token, or it expired after 15 minutes. Log in again (section 1) and paste the new `accessToken`. |
 | 403 on admin endpoints | Your user's role isn't allowed. Log in as `01700000000` (Admin in Development), or have an admin change your role. |
 | 429 on `/auth/...` | Wait a minute: there's a 60-second wait between codes per number and a limit of 20 auth requests per minute per IP. |

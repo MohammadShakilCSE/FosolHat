@@ -8255,6 +8255,26 @@
                 }
               }
             }
+          },
+          "503": {
+            "description": "`otp.sms_failed`: the SMS gateway refused the code or couldn't be reached. Try again in a minute.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
           }
         }
       }

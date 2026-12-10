@@ -33,10 +33,12 @@ public class AuthController : ControllerBase
     /// <response code="202">The code was sent. It works for 5 minutes.</response>
     /// <response code="400">Not a Bangladeshi mobile number.</response>
     /// <response code="429">`otp.too_soon` (wait 60 seconds), `otp.too_many_requests` (5 codes per hour), or too many requests from this IP.</response>
+    /// <response code="503">`otp.sms_failed`: the SMS gateway refused the code or couldn't be reached. Try again in a minute.</response>
     [HttpPost("otp/request")]
     [ProducesResponseType<OtpRequestedDto>(StatusCodes.Status202Accepted)]
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<ActionResult<OtpRequestedDto>> RequestOtp(RequestOtpRequest request, CancellationToken cancellationToken)
     {
         var result = await _authService.RequestOtpAsync(request, cancellationToken);
