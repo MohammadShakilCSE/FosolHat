@@ -68,7 +68,8 @@ src/
     │                     weighings and photos (HarvestPhotoModal), "SMS farmers"),
     │                     AllocationFormModal (plan or change), SuggestionsModal (from crops), supplyRows.ts (puts demand and allocations side by side)
     ├── deliveries/       DeliveriesPage (pick cycle + hub, create deliveries, status counts), DeliveryDetails
-    │                     (with the proof photo in DeliveryPhotoModal and a map link), AssignDeliveryModal (packing hub and driver)
+    │                     (with the proof photo in DeliveryPhotoModal, a map link and DeliverySources: which farmers each product
+    │                     came from), AssignDeliveryModal (packing hub and driver)
     ├── shipments/        ShipmentsPage (trucks from a hub to Dhaka), ShipmentCard (load, take off, left, arrived,
     │                     loading list), ShipmentFormModal (number plate and truck driver),
     │                     ShipmentPrintPage (/print/shipments/:id: an A4 loading list with signature lines, no menu)

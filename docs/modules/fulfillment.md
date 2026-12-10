@@ -8,7 +8,8 @@
 2. The **hub agent** packs it into crates. Each crate has a pre-printed **QR sticker**: the agent scans (or types) its code, then presses "Packing done" (field app, Packing tab).
 3. **Shipments** (optional, for hubs outside Dhaka): ops create a **truck run** for the hub (admin page "Shipments"). The **hub agent** loads it by **scanning every crate** as it goes on the truck (field app, Loading tab), or ops load it from the admin page. When the truck **leaves**, its buyers get an SMS ([Notifications](notifications.md)); at the Dhaka depot ops mark it **arrived**. A delivery on a truck can only be picked up after the truck arrived. Ops can print a **loading list** for each truck.
 4. The **driver** sees their route, marks the delivery **picked up**, and at the buyer's door records **who received it** and **how much of each product the buyer accepted** (field app for drivers).
-5. **Proof of delivery:** the driver takes a **photo at the door** and the phone sends its **GPS position** with the hand-over. Ops see both on the delivery (photo, and a Google Maps link).
+5. **Traceability:** ops can see where each product of a delivery came from: the farmers whose harvest of it was accepted at the delivery's hub that week ([Supply](supply.md) weighings). One farmer means certain; several means one or more of them, because crates aren't linked to individual weighings. Used to follow up complaints.
+6. **Proof of delivery:** the driver takes a **photo at the door** and the phone sends its **GPS position** with the hand-over. Ops see both on the delivery (photo, and a Google Maps link).
 
 The buyer pays for the accepted quantities only (`DeliveredTotal`). [Money](money.md) charges it to the buyer's wallet once the delivery is delivered: it reads delivered orders through `IDeliveryLookup`.
 
@@ -80,6 +81,7 @@ Rules:
 | GET | `/admin/deliveries/{deliveryId}/photo` | The driver's photo at the door (image file) |
 | POST | `/admin/deliveries/generate` | Body `{ cycleId }`. Creates the missing deliveries. Returns `{ created }` |
 | PUT | `/admin/deliveries/{deliveryId}/assignment` | Body `{ hubId, driverUserId }` (null = not chosen). Returns the delivery |
+| GET | `/admin/deliveries/{deliveryId}/sources` | Where each product came from: `{ deliveryId, hubId, products: [{ productId, names, unit, farmers: [{ farmerName, farmerPhone, village, gradeAQuantity, gradeBQuantity, lastWeighedAt, allocationId, photoHarvestLogId }] }] }`. Farmers largest quantity first; empty when nothing was weighed at the hub, or no hub was chosen |
 | GET | `/admin/deliveries/drivers` | Active users with the Driver role: `{ userId, phoneNumber }` |
 
 ### Shipments (`[Authorize(Roles = OpsOrAdmin)]`)
@@ -212,6 +214,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Fulfillment/Services/DeliveryPhotos.cs`, `Interfaces/IDeliveryPhotoStorage.cs` | Checking, saving and reading proof photos (shared by the driver and admin services) |
 | `FosolHat.Application/Fulfillment/FulfillmentRuntimeSettings.cs` | `fulfillment.proof_photo_required` |
 | `FosolHat.Infrastructure/Fulfillment/LocalDeliveryPhotoStorage.cs`, `DeliveryPhotoSettings.cs` | Photos as files in a private folder (replace with private object storage when there are several servers) |
+| `FosolHat.Application/Fulfillment/Services/ITraceabilityService.cs`, `TraceabilityService.cs`, `Dtos/TraceabilityDtos.cs` | Ops: a delivery's products traced to farmers (reads Supply through `IHarvestSourceLookup`) |
 | `FosolHat.Application/Fulfillment/Services/DeliveryDtoBuilder.cs` | Builds `DeliveryDto`s with hub names and driver phone numbers (shared by the three services) |
 | `FosolHat.Application/Common/IOrderLookup.cs`, `IHubLookup.cs` | How Fulfillment reads locked orders (implemented by Ordering) and hubs (implemented by Supply) |
 | `FosolHat.Application/Common/IOrganizationLookup.cs`, `IUserLookup.cs` | Buyers' addresses and drivers (implemented by Identity) |
@@ -222,11 +225,11 @@ All paths are under `backend/src/`.
 
 Registration: services in `FosolHat.Application/DependencyInjection.cs`; DbContext, unit of work and repository in `FosolHat.Infrastructure/DependencyInjection.cs`.
 
-Tests: `backend/tests/FosolHat.Domain.Tests/Fulfillment/DeliveryTests.cs` and `backend/tests/FosolHat.Application.Tests/Fulfillment/` (`DeliveryServiceTests`, `PackingServiceTests`, `DriverServiceTests`, `ShipmentServiceTests`, `FieldLoadingServiceTests`); entity tests also in `ShipmentTests.cs`.
+Tests: `backend/tests/FosolHat.Domain.Tests/Fulfillment/DeliveryTests.cs` and `backend/tests/FosolHat.Application.Tests/Fulfillment/` (`DeliveryServiceTests`, `PackingServiceTests`, `DriverServiceTests`, `ShipmentServiceTests`, `FieldLoadingServiceTests`, `TraceabilityServiceTests`); entity tests also in `ShipmentTests.cs`.
 
 Frontend (admin app, `apps/admin/src/`):
 
-- `pages/deliveries/`: pick a cycle (and hub), "Create deliveries", counts per status, the table (open a row for address, crates, accepted quantities, the photo in `DeliveryPhotoModal` and a map link), and `AssignDeliveryModal` (drivers searchable by phone number).
+- `pages/deliveries/`: pick a cycle (and hub), "Create deliveries", counts per status, the table (open a row for address, crates, accepted quantities, the photo in `DeliveryPhotoModal`, a map link and "Where it came from" in `DeliverySources`, also used by the complaints page), and `AssignDeliveryModal` (drivers searchable by phone number).
 - `pages/shipments/`: `ShipmentsPage` (cycle and hub, "New truck"), `ShipmentCard` (load one or all packed, take off, "Truck left", "Arrived in Dhaka", "Loading list"; scanned crates are green), `ShipmentFormModal`, and `ShipmentPrintPage` at `/print/shipments/:shipmentId` (A4 loading list: buyers, crate codes, a tick box, signature lines for the hub agent, truck driver and depot). The deliveries table shows the truck's status next to packed deliveries.
 - `field/FieldPackingPage.tsx`: the hub agent's Packing tab.
 - `field/CameraScanButton.tsx`: "Scan with camera" on the Packing and Loading tabs. Opens the back camera ([qr-scanner](https://github.com/nimiq/qr-scanner)) and sends every sticker it reads to the same endpoint as the typed code box (the same code is ignored for 3 seconds; the phone buzzes on each read). The camera stays open for the next crate until "Done". Needs https (or localhost).
@@ -237,6 +240,6 @@ Frontend (admin app, `apps/admin/src/`):
 
 - **Proof of delivery, more:** the buyer's signature. Clean up photos after some months.
 - **Shipments, more:** an SMS to the buyer when the truck arrives in Dhaka is not needed yet (the driver's "on the way" follows soon); hub agents creating the truck themselves.
-- Linking crates to the **harvest logs** they came from (traceability).
+- **Exact traceability:** linking each crate to the weighings packed into it, so a product with several farmers points to one. Today the hub agent would have to record it at packing; worth it only if complaints show the need.
 
 More detail: [docs/architecture.md](../architecture.md), sections 4.3, 4.4 and 5.

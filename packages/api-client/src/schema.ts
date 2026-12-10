@@ -9647,6 +9647,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/deliveries/{deliveryId}/sources": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where the delivery's products came from: for each product, the farmers whose harvest of it was accepted at the
+         *     delivery's hub that week (one farmer = certain; several = one or more of them).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    deliveryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["DeliverySourcesDto"];
+                        "application/json": components["schemas"]["DeliverySourcesDto"];
+                        "text/json": components["schemas"]["DeliverySourcesDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `delivery.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/deliveries/drivers": {
         parameters: {
             query?: never;
@@ -14930,6 +15006,21 @@ export interface components {
          * @enum {unknown}
          */
         DeliverySlot: "Morning" | "Afternoon";
+        /** @description Where the products of a delivery came from: the farmers who brought each product to the delivery's hub that week. */
+        DeliverySourcesDto: {
+            /**
+             * Format: uuid
+             * @description The delivery.
+             */
+            deliveryId: string;
+            /**
+             * Format: uuid
+             * @description The hub that packed it, or null if none was chosen (then no farmers can be found).
+             */
+            hubId: null | string;
+            /** @description One per product of the delivery, in the order of the delivery's lines. */
+            products: components["schemas"]["ProductSourcesDto"][];
+        };
         /**
          * @description Where a delivery is, from packing at the hub to the buyer's door.
          * @enum {unknown}
@@ -15209,6 +15300,45 @@ export interface components {
             loggedAt: string;
             /** @description True when the agent added a photo of the produce. */
             hasPhoto: boolean;
+        };
+        /** @description One farmer's accepted harvest of a product at the hub that week. */
+        HarvestSourceDto: {
+            /**
+             * Format: uuid
+             * @description The farmer.
+             */
+            farmerId: string;
+            /** @description The farmer's name. */
+            farmerName: string;
+            /** @description The farmer's phone number. */
+            farmerPhone: string;
+            /** @description The farmer's village. */
+            village: string;
+            /**
+             * Format: double
+             * @description Accepted as grade A.
+             */
+            gradeAQuantity: number;
+            /**
+             * Format: double
+             * @description Accepted as grade B.
+             */
+            gradeBQuantity: number;
+            /**
+             * Format: date-time
+             * @description When the latest weighing was logged (UTC).
+             */
+            lastWeighedAt: string;
+            /**
+             * Format: uuid
+             * @description The farmer's allocation (with PhotoHarvestLogId, opens the harvest photo).
+             */
+            allocationId: string;
+            /**
+             * Format: uuid
+             * @description The latest weighing with a photo of the produce, or null.
+             */
+            photoHarvestLogId: null | string;
         };
         /** @description A hub agent working at a hub. */
         HubAgentDto: {
@@ -15976,6 +16106,26 @@ export interface components {
             isActive: boolean;
             /** @description Full address of the product photo, or null when it has none. */
             imageUrl: null | string;
+        };
+        /** @description The farmers one product of a delivery can have come from. */
+        ProductSourcesDto: {
+            /**
+             * Format: uuid
+             * @description The product.
+             */
+            productId: string;
+            /** @description Name in Bangla. */
+            productNameBn: string;
+            /** @description Name in English. */
+            productNameEn: string;
+            /** @description "Kg", "Piece" or "Dozen". */
+            unit: string;
+            /**
+             * @description The farmers whose produce was accepted at the hub that week, largest quantity first. One farmer: the product
+             *     certainly came from them. Several: it came from one or more of them (crates aren't linked to weighings).
+             *     Empty: nothing was weighed for it at that hub (e.g. bought elsewhere).
+             */
+            farmers: components["schemas"]["HarvestSourceDto"][];
         };
         /**
          * @description How a product is sold and counted in orders. Stored and sent as text ("Kg").

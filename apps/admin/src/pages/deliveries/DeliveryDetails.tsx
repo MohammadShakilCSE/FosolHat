@@ -1,8 +1,9 @@
 import type { Schema } from "@fosolhat/api-client";
-import { Button, Descriptions, Table, Tag, type TableColumnsType } from "antd";
+import { Button, Descriptions, Table, Tag, Typography, type TableColumnsType } from "antd";
 import { useState } from "react";
 import { formatDateTime, formatTaka } from "../../common/format";
 import { DeliveryPhotoModal } from "./DeliveryPhotoModal";
+import { DeliverySources } from "./DeliverySources";
 
 type Delivery = Schema<"DeliveryDto">;
 type DeliveryLine = Schema<"DeliveryLineDto">;
@@ -23,9 +24,11 @@ const lineColumns: TableColumnsType<DeliveryLine> = [
   },
 ];
 
-/** The opened row of the deliveries table: address, crates, products and the hand-over. */
+/** The opened row of the deliveries table: address, crates, products, the hand-over and where the products came from. */
 export function DeliveryDetails({ delivery }: { delivery: Delivery }) {
   const [showPhoto, setShowPhoto] = useState(false);
+  // Loaded only when asked for: most opened rows are about the address or the hand-over.
+  const [showSources, setShowSources] = useState(false);
 
   return (
     <>
@@ -62,6 +65,18 @@ export function DeliveryDetails({ delivery }: { delivery: Delivery }) {
       </Descriptions>
       {showPhoto && <DeliveryPhotoModal deliveryId={delivery.id} onClose={() => setShowPhoto(false)} />}
       <Table<DeliveryLine> rowKey="productId" size="small" columns={lineColumns} dataSource={delivery.lines} pagination={false} />
+      <div style={{ marginTop: 12 }}>
+        {showSources ? (
+          <>
+            <Typography.Title level={5}>Where it came from</Typography.Title>
+            <DeliverySources deliveryId={delivery.id} />
+          </>
+        ) : (
+          <Button size="small" onClick={() => setShowSources(true)}>
+            Where it came from
+          </Button>
+        )}
+      </div>
     </>
   );
 }

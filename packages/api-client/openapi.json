@@ -14205,6 +14205,107 @@
         }
       }
     },
+    "/admin/deliveries/{deliveryId}/sources": {
+      "get": {
+        "tags": [
+          "AdminDeliveries"
+        ],
+        "summary": "Where the delivery's products came from: for each product, the farmers whose harvest of it was accepted at the\r\ndelivery's hub that week (one farmer = certain; several = one or more of them).",
+        "parameters": [
+          {
+            "name": "deliveryId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliverySourcesDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliverySourcesDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeliverySourcesDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`delivery.not_found`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/deliveries/drivers": {
       "get": {
         "tags": [
@@ -22507,6 +22608,37 @@
         ],
         "description": "When on delivery day an order reaches the buyer (Bangladesh time). Chosen on the order (Ordering) and copied to the\r\ndelivery (Fulfillment), so it lives in Common."
       },
+      "DeliverySourcesDto": {
+        "required": [
+          "deliveryId",
+          "hubId",
+          "products"
+        ],
+        "type": "object",
+        "properties": {
+          "deliveryId": {
+            "type": "string",
+            "description": "The delivery.",
+            "format": "uuid"
+          },
+          "hubId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The hub that packed it, or null if none was chosen (then no farmers can be found).",
+            "format": "uuid"
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProductSourcesDto"
+            },
+            "description": "One per product of the delivery, in the order of the delivery's lines."
+          }
+        },
+        "description": "Where the products of a delivery came from: the farmers who brought each product to the delivery's hub that week."
+      },
       "DeliveryStatus": {
         "enum": [
           "Pending",
@@ -23058,6 +23190,68 @@
           }
         },
         "description": "One weighing on harvest day."
+      },
+      "HarvestSourceDto": {
+        "required": [
+          "farmerId",
+          "farmerName",
+          "farmerPhone",
+          "village",
+          "gradeAQuantity",
+          "gradeBQuantity",
+          "lastWeighedAt",
+          "allocationId",
+          "photoHarvestLogId"
+        ],
+        "type": "object",
+        "properties": {
+          "farmerId": {
+            "type": "string",
+            "description": "The farmer.",
+            "format": "uuid"
+          },
+          "farmerName": {
+            "type": "string",
+            "description": "The farmer's name."
+          },
+          "farmerPhone": {
+            "type": "string",
+            "description": "The farmer's phone number."
+          },
+          "village": {
+            "type": "string",
+            "description": "The farmer's village."
+          },
+          "gradeAQuantity": {
+            "type": "number",
+            "description": "Accepted as grade A.",
+            "format": "double"
+          },
+          "gradeBQuantity": {
+            "type": "number",
+            "description": "Accepted as grade B.",
+            "format": "double"
+          },
+          "lastWeighedAt": {
+            "type": "string",
+            "description": "When the latest weighing was logged (UTC).",
+            "format": "date-time"
+          },
+          "allocationId": {
+            "type": "string",
+            "description": "The farmer's allocation (with PhotoHarvestLogId, opens the harvest photo).",
+            "format": "uuid"
+          },
+          "photoHarvestLogId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The latest weighing with a photo of the produce, or null.",
+            "format": "uuid"
+          }
+        },
+        "description": "One farmer's accepted harvest of a product at the hub that week."
       },
       "HubAgentDto": {
         "required": [
@@ -24459,6 +24653,43 @@
           }
         },
         "description": "A product as returned by the API."
+      },
+      "ProductSourcesDto": {
+        "required": [
+          "productId",
+          "productNameBn",
+          "productNameEn",
+          "unit",
+          "farmers"
+        ],
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "description": "The product.",
+            "format": "uuid"
+          },
+          "productNameBn": {
+            "type": "string",
+            "description": "Name in Bangla."
+          },
+          "productNameEn": {
+            "type": "string",
+            "description": "Name in English."
+          },
+          "unit": {
+            "type": "string",
+            "description": "\"Kg\", \"Piece\" or \"Dozen\"."
+          },
+          "farmers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/HarvestSourceDto"
+            },
+            "description": "The farmers whose produce was accepted at the hub that week, largest quantity first. One farmer: the product\r\ncertainly came from them. Several: it came from one or more of them (crates aren't linked to weighings).\r\nEmpty: nothing was weighed for it at that hub (e.g. bought elsewhere)."
+          }
+        },
+        "description": "The farmers one product of a delivery can have come from."
       },
       "ProductUnit": {
         "enum": [
