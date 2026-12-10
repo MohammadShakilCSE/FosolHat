@@ -4,8 +4,7 @@ import { Suspense } from "react";
 import { Container } from "@/components/Container";
 import { logOut } from "@/auth/actions";
 import { ACCESS_TOKEN_COOKIE } from "@/auth/cookies";
-import { redirect } from "@/i18n/navigation";
-import { Link } from "@/i18n/navigation";
+import { Link, redirect } from "@/i18n/navigation";
 import { apiClient, bearer } from "@/lib/api";
 import { takaFormat } from "@/lib/money";
 import { loadMyOrganization } from "@/organizations/load";
@@ -179,6 +178,7 @@ async function MyComplaintsLink({ accessToken }: { accessToken: string }) {
 /** The buyer's latest orders, and a button to this week's order page. Team accounts (Ops, Admin) can't order: nothing shown. */
 async function MyOrders({ accessToken }: { accessToken: string }) {
   const t = await getTranslations("Order");
+  const tDetails = await getTranslations("OrderDetails");
   const format = await getFormatter();
 
   const { data: orders } = await apiClient.GET("/orders", { headers: bearer(accessToken) });
@@ -195,14 +195,24 @@ async function MyOrders({ accessToken }: { accessToken: string }) {
       ) : (
         <ul className="divide-y divide-border-light">
           {orders.slice(0, 5).map((order) => (
-            <li key={order.id} className="flex items-center justify-between gap-4 py-2.5">
-              <div>
-                <p className="font-medium">
-                  {t("orderFor", { cutoff: format.dateTime(new Date(order.cutoffAt), { day: "numeric", month: "long" }) })}
-                </p>
-                <p className="text-sm text-text-secondary">{t(`status.${order.status}`)}</p>
-              </div>
-              <span className="font-semibold">{format.number(order.total, takaFormat(order.total))}</span>
+            <li key={order.id}>
+              <Link
+                href={{ pathname: "/orders", query: { id: order.id } }}
+                className="flex items-center justify-between gap-4 py-2.5 transition-colors duration-200 hover:text-primary"
+              >
+                <div>
+                  <p className="font-medium">
+                    {t("orderFor", { cutoff: format.dateTime(new Date(order.cutoffAt), { day: "numeric", month: "long" }) })}
+                  </p>
+                  {/* Once there is a delivery, where it is says more than "Final". */}
+                  <p className="text-sm text-text-secondary">
+                    {order.delivery ? tDetails(`progress.${order.delivery.progress}`) : t(`status.${order.status}`)}
+                  </p>
+                </div>
+                <span className="font-semibold">
+                  {format.number(order.delivery?.deliveredTotal ?? order.total, takaFormat(order.delivery?.deliveredTotal ?? order.total))}
+                </span>
+              </Link>
             </li>
           ))}
         </ul>

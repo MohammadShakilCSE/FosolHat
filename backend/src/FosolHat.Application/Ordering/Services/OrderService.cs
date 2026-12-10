@@ -12,6 +12,8 @@ public class OrderService : IOrderService
     private readonly ICycleLookup _cycleLookup;
     private readonly ICatalogLookup _catalogLookup;
     private readonly IOrganizationLookup _organizationLookup;
+    private readonly IDeliveryLookup _deliveryLookup;
+    private readonly IUserLookup _userLookup;
     private readonly ICurrentUser _currentUser;
     private readonly IOrderingUnitOfWork _unitOfWork;
     private readonly TimeProvider _timeProvider;
@@ -21,6 +23,8 @@ public class OrderService : IOrderService
         ICycleLookup cycleLookup,
         ICatalogLookup catalogLookup,
         IOrganizationLookup organizationLookup,
+        IDeliveryLookup deliveryLookup,
+        IUserLookup userLookup,
         ICurrentUser currentUser,
         IOrderingUnitOfWork unitOfWork,
         TimeProvider timeProvider)
@@ -29,6 +33,8 @@ public class OrderService : IOrderService
         _cycleLookup = cycleLookup;
         _catalogLookup = catalogLookup;
         _organizationLookup = organizationLookup;
+        _deliveryLookup = deliveryLookup;
+        _userLookup = userLookup;
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
         _timeProvider = timeProvider;
@@ -46,9 +52,11 @@ public class OrderService : IOrderService
         }
 
         var orders = await _orderRepository.ListForOrganizationAsync(organization.Id, cycleId, cancellationToken);
+        var deliveries = await LoadDeliveriesAsync(orders, cancellationToken);
         foreach (var order in orders)
         {
-            result.Add(OrderDto.From(order));
+            deliveries.TryGetValue(order.Id, out var delivery);
+            result.Add(OrderDto.From(order, delivery));
         }
 
         return result;
@@ -57,7 +65,47 @@ public class OrderService : IOrderService
     public async Task<OrderDto> GetMyOrderAsync(Guid orderId, CancellationToken cancellationToken)
     {
         var order = await LoadMyOrderAsync(orderId, cancellationToken);
-        return OrderDto.From(order);
+        var deliveries = await LoadDeliveriesAsync([order], cancellationToken);
+        deliveries.TryGetValue(order.Id, out var delivery);
+        return OrderDto.From(order, delivery);
+    }
+
+    // The delivery of each locked order, by order id, with the driver's number while it is on the way.
+    private async Task<Dictionary<Guid, OrderDeliveryDto>> LoadDeliveriesAsync(List<Order> orders, CancellationToken cancellationToken)
+    {
+        var result = new Dictionary<Guid, OrderDeliveryDto>();
+
+        // Only locked orders are delivered; skip the lookup when there are none (e.g. this week's draft).
+        var lockedOrderIds = orders.Where(o => o.Status == OrderStatus.Locked).Select(o => o.Id).ToList();
+        if (lockedOrderIds.Count == 0)
+        {
+            return result;
+        }
+
+        var deliveries = await _deliveryLookup.ListForOrdersAsync(lockedOrderIds, cancellationToken);
+
+        var driverIds = deliveries
+            .Where(d => d.Progress == DeliveryProgress.OutForDelivery && d.DriverUserId != null)
+            .Select(d => d.DriverUserId!.Value)
+            .Distinct()
+            .ToList();
+        var drivers = driverIds.Count == 0 ? [] : await _userLookup.ListByIdsAsync(driverIds, cancellationToken);
+
+        foreach (var delivery in deliveries)
+        {
+            string? driverPhone = null;
+            if (delivery.Progress == DeliveryProgress.OutForDelivery)
+            {
+                driverPhone = drivers.Find(d => d.Id == delivery.DriverUserId)?.PhoneNumber;
+            }
+
+            var acceptedLines = delivery.AcceptedLines.Select(l => new AcceptedLineDto(l.ProductId, l.AcceptedQuantity)).ToList();
+            result[delivery.OrderId] = new OrderDeliveryDto(
+                delivery.DeliveryId, delivery.Progress, delivery.PackedAt, delivery.PickedUpAt, delivery.DeliveredAt,
+                delivery.DeliveredTotal, delivery.ReceiverName, driverPhone, acceptedLines);
+        }
+
+        return result;
     }
 
     public async Task<OrderDto> SetLineAsync(Guid cycleId, Guid productId, SetOrderLineRequest request, CancellationToken cancellationToken)

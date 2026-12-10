@@ -9470,6 +9470,19 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description How much of one product the buyer accepted at the door. */
+        AcceptedLineDto: {
+            /**
+             * Format: uuid
+             * @description The product.
+             */
+            productId: string;
+            /**
+             * Format: double
+             * @description The accepted quantity (the rest was refused and is not paid for).
+             */
+            acceptedQuantity: number;
+        };
         /** @description How much of one product the buyer accepted. */
         AcceptedLineRequest: {
             /**
@@ -10178,6 +10191,11 @@ export interface components {
             acceptedTotal: null | number;
         };
         /**
+         * @description Where a delivery is, as other business areas see it.
+         * @enum {unknown}
+         */
+        DeliveryProgress: "Packing" | "Packed" | "OutForDelivery" | "Delivered";
+        /**
          * @description Where a delivery is, from packing at the hub to the buyer's door.
          * @enum {unknown}
          */
@@ -10420,6 +10438,42 @@ export interface components {
          * @enum {unknown}
          */
         NotificationTemplate: "DeliveryOnTheWay" | "DeliveryCompleted" | "FarmerAllocation" | "ComplaintResolved";
+        /** @description Where an order's delivery is, for the buyer. */
+        OrderDeliveryDto: {
+            /**
+             * Format: uuid
+             * @description The delivery.
+             */
+            deliveryId: string;
+            /** @description Packing, Packed, OutForDelivery or Delivered. */
+            progress: components["schemas"]["DeliveryProgress"];
+            /**
+             * Format: date-time
+             * @description When packing was done (UTC), or null.
+             */
+            packedAt: null | string;
+            /**
+             * Format: date-time
+             * @description When the driver picked it up (UTC), or null.
+             */
+            pickedUpAt: null | string;
+            /**
+             * Format: date-time
+             * @description When it was handed over (UTC), or null.
+             */
+            deliveredAt: null | string;
+            /**
+             * Format: double
+             * @description What the buyer pays for what they accepted (BDT), or null before delivery.
+             */
+            deliveredTotal: null | number;
+            /** @description Who received it, or null before delivery. */
+            receiverName: null | string;
+            /** @description The driver's number while the order is on the way; otherwise null. */
+            driverPhoneNumber: null | string;
+            /** @description What was accepted per product, once delivered. */
+            acceptedLines: components["schemas"]["AcceptedLineDto"][];
+        };
         /** @description A buyer organization's order for one cycle, with its lines. */
         OrderDto: {
             /**
@@ -10475,6 +10529,7 @@ export interface components {
              * @description When it was cancelled (UTC), or null.
              */
             cancelledAt: null | string;
+            delivery: null | components["schemas"]["OrderDeliveryDto"];
         };
         /** @description One product in an order. */
         OrderLineDto: {

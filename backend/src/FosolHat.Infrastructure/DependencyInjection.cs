@@ -144,7 +144,7 @@ public static class DependencyInjection
         services.AddScoped<IFulfillmentUnitOfWork>(provider => provider.GetRequiredService<FulfillmentDbContext>());
         services.AddScoped<IDeliveryRepository, DeliveryRepository>();
 
-        // How other business areas (Money: charging buyers; Notifications: SMS to buyers; Support: complaints) read deliveries.
+        // How other business areas (Money, Notifications, Support, Ordering: delivery status for buyers) read deliveries.
         services.AddScoped<IDeliveryLookup, DeliveryLookup>();
 
         // ---------- Money ----------

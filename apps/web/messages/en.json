@@ -377,5 +377,31 @@
     "noOrganization": "Set up your business or household first.",
     "notABuyer": "Team accounts can't report problems. Log in with a buyer account.",
     "loadError": "We couldn't load your deliveries. Please try again."
+  },
+  "OrderDetails": {
+    "title": "Order for {cutoff}",
+    "back": "My account",
+    "notFound": "This order doesn't exist, or it belongs to another account.",
+    "waitingForPacking": "Final. We're getting it from the farms.",
+    "progress": {
+      "Packing": "Being packed at the hub",
+      "Packed": "Packed, waiting for the driver",
+      "OutForDelivery": "On the way to you",
+      "Delivered": "Delivered"
+    },
+    "deliveryTitle": "Where is my order?",
+    "steps": {
+      "ordered": "Order final",
+      "packed": "Packed at the hub",
+      "onTheWay": "On the way",
+      "delivered": "Delivered"
+    },
+    "driver": "Your driver:",
+    "receivedBy": "Received by {name}.",
+    "products": "Products",
+    "accepted": "You accepted {quantity} {unit}",
+    "youPay": "You pay",
+    "reportProblem": "Something wrong? Report a problem",
+    "view": "Details"
   }
 }
