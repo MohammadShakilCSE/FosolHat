@@ -21,6 +21,13 @@ public static class SmsTexts
         return $"ফসল হাট: আপনার অর্ডার পথে আছে। ড্রাইভার: {LocalPhone(driverPhone)}";
     }
 
+    /// <summary>"ফসল হাট: আপনার অর্ডার ট্রাকে ঢাকার পথে রওনা হয়েছে। সকালে পৌঁছে দেওয়া হবে।"</summary>
+    public static string TruckLeft(string deliverySlot)
+    {
+        var when = deliverySlot == "Afternoon" ? "বিকেলে" : "সকালে";
+        return $"ফসল হাট: আপনার অর্ডার ট্রাকে ঢাকার পথে রওনা হয়েছে। {when} পৌঁছে দেওয়া হবে।";
+    }
+
     /// <summary>"ফসল হাট: আপনার অর্ডার পৌঁছেছে। মোট ৳930। ধন্যবাদ!"</summary>
     public static string DeliveryCompleted(decimal deliveredTotal)
     {

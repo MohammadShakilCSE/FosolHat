@@ -68,8 +68,10 @@ public static class DependencyInjection
         services.AddScoped<IPackingService, PackingService>();
         services.AddScoped<IDriverService, DriverService>();
         services.AddScoped<IShipmentService, ShipmentService>();
+        services.AddScoped<IFieldLoadingService, FieldLoadingService>();
         // Helper classes shared by the services above, not a boundary: no interface needed.
         services.AddScoped<DeliveryDtoBuilder>();
+        services.AddScoped<ShipmentDtoBuilder>();
         services.AddScoped<DeliveryPhotos>();
         AddRuntimeSettings(services, FulfillmentRuntimeSettings.All);
 

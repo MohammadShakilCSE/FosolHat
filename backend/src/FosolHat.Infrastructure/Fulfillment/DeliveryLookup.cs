@@ -59,6 +59,29 @@ public class DeliveryLookup : IDeliveryLookup
         return result;
     }
 
+    public async Task<List<DeliveryOnTruckInfo>> ListOnDispatchedTrucksAsync(
+        DateTimeOffset dispatchedSince, CancellationToken cancellationToken)
+    {
+        var rows = await (
+            from delivery in _db.Deliveries.AsNoTracking()
+            join shipment in _db.Shipments.AsNoTracking() on delivery.ShipmentId equals shipment.Id
+            // A truck that already arrived is left out: "on the way to Dhaka" would come too late.
+            where shipment.DispatchedAt >= dispatchedSince
+                && shipment.Status == ShipmentStatus.InTransit
+                && delivery.Status == DeliveryStatus.Packed
+            orderby shipment.DispatchedAt
+            select new { delivery.Id, delivery.ContactPhone, delivery.DeliverySlot })
+            .ToListAsync(cancellationToken);
+
+        var result = new List<DeliveryOnTruckInfo>();
+        foreach (var row in rows)
+        {
+            result.Add(new DeliveryOnTruckInfo(row.Id, row.ContactPhone, row.DeliverySlot.ToString()));
+        }
+
+        return result;
+    }
+
     public async Task<List<DeliveredOrderDetailsInfo>> ListDeliveredForOrganizationAsync(
         Guid organizationId, DateTimeOffset deliveredSince, CancellationToken cancellationToken)
     {

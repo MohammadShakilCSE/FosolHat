@@ -23,6 +23,9 @@ public interface IDeliveryRepository
     /// <summary>True if another delivery of the cycle already has a crate with this code.</summary>
     Task<bool> IsCrateInUseAsync(Guid cycleId, string qrCode, Guid exceptDeliveryId, CancellationToken cancellationToken);
 
+    /// <summary>The cycle's delivery with a crate of this code (stored form), with its lines and crates, tracked; or null.</summary>
+    Task<Delivery?> FindByCrateCodeAsync(Guid cycleId, string qrCode, CancellationToken cancellationToken);
+
     /// <summary>The cycle of the hub's most recently created delivery, or null if the hub has none.</summary>
     Task<Guid?> FindLatestCycleIdForHubAsync(Guid hubId, CancellationToken cancellationToken);
 

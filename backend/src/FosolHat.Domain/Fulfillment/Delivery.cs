@@ -336,6 +336,24 @@ public class Delivery : Entity
     internal void UnloadFromShipment(DateTimeOffset now)
     {
         ShipmentId = null;
+        foreach (var crate in _crates)
+        {
+            crate.ClearLoaded();
+        }
+        UpdatedAt = now;
+    }
+
+    // Called by Shipment.LoadCrate once the delivery is on the truck.
+    internal void MarkCrateLoaded(string qrCode, DateTimeOffset now)
+    {
+        var code = NormalizeQrCode(qrCode);
+        var crate = _crates.Find(c => c.QrCode == code);
+        if (crate == null)
+        {
+            throw new BusinessRuleException("crate.not_found", "This crate isn't part of this delivery.");
+        }
+
+        crate.MarkLoaded(now);
         UpdatedAt = now;
     }
 
@@ -347,7 +365,11 @@ public class Delivery : Entity
         }
     }
 
-    private static string NormalizeQrCode(string qrCode)
+    /// <summary>
+    /// The code as stored: trimmed, in capital letters. Throws BusinessRuleException (crate.invalid_code) unless it has
+    /// 3–50 letters, digits or dashes.
+    /// </summary>
+    public static string NormalizeQrCode(string qrCode)
     {
         var code = qrCode.Trim().ToUpperInvariant();
         if (!QrCodePattern.IsMatch(code))

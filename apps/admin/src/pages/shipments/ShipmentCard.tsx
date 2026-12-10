@@ -1,4 +1,4 @@
-import { DeleteOutlined, EditOutlined, InboxOutlined } from "@ant-design/icons";
+import { DeleteOutlined, EditOutlined, InboxOutlined, PrinterOutlined } from "@ant-design/icons";
 import type { Schema } from "@fosolhat/api-client";
 import { App, Button, Card, Descriptions, Flex, Popconfirm, Select, Space, Table, Tag, type TableColumnsType } from "antd";
 import { useState } from "react";
@@ -69,7 +69,13 @@ export function ShipmentCard({ shipment, waitingDeliveries, onEdit }: Props) {
     { title: "Area", dataIndex: "area" },
     {
       title: "Crates",
-      render: (_, row) => row.crateCodes.map((code) => <Tag key={code}>{code}</Tag>),
+      // Green: the hub agent scanned the crate onto the truck in the field app.
+      render: (_, row) =>
+        row.crateCodes.map((code) => (
+          <Tag key={code} color={row.loadedCrateCodes.includes(code) ? "green" : undefined}>
+            {code}
+          </Tag>
+        )),
     },
     {
       title: "Status",
@@ -108,6 +114,9 @@ export function ShipmentCard({ shipment, waitingDeliveries, onEdit }: Props) {
       }
       extra={
         <Space wrap>
+          <Button icon={<PrinterOutlined />} href={`/print/shipments/${shipment.id}`} target="_blank">
+            Loading list
+          </Button>
           {isLoading && (
             <>
               <Button icon={<EditOutlined />} onClick={onEdit}>

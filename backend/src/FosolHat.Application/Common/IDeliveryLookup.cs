@@ -17,6 +17,12 @@ public interface IDeliveryLookup
     /// </summary>
     Task<List<DeliveryProgressInfo>> ListPickedUpAsync(DateTimeOffset pickedUpSince, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Deliveries on trucks that left their hub at or after <paramref name="dispatchedSince"/> and haven't arrived in
+    /// Dhaka yet (so no driver has picked them up), oldest truck first.
+    /// </summary>
+    Task<List<DeliveryOnTruckInfo>> ListOnDispatchedTrucksAsync(DateTimeOffset dispatchedSince, CancellationToken cancellationToken);
+
     /// <summary>One organization's deliveries handed over at or after <paramref name="deliveredSince"/>, newest first, with their products.</summary>
     Task<List<DeliveredOrderDetailsInfo>> ListDeliveredForOrganizationAsync(
         Guid organizationId, DateTimeOffset deliveredSince, CancellationToken cancellationToken);
@@ -53,6 +59,12 @@ public record DeliveryProgressInfo(
     Guid? DriverUserId,
     DateTimeOffset? DeliveredAt,
     decimal? DeliveredTotal);
+
+/// <summary>A delivery on a truck on its way to Dhaka, as other business areas see it.</summary>
+/// <param name="DeliveryId">Delivery id.</param>
+/// <param name="ContactPhone">The buyer's phone number for deliveries.</param>
+/// <param name="DeliverySlot">"Morning" or "Afternoon": when the buyer gets it.</param>
+public record DeliveryOnTruckInfo(Guid DeliveryId, string ContactPhone, string DeliverySlot);
 
 /// <summary>A delivered order with what the buyer accepted.</summary>
 /// <param name="DeliveryId">Delivery id.</param>

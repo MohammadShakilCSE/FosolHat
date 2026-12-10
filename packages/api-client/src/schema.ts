@@ -9862,7 +9862,64 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /** One shipment with its deliveries and crates (the printed loading list uses it). */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    shipmentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentDto"];
+                        "application/json": components["schemas"]["ShipmentDto"];
+                        "text/json": components["schemas"]["ShipmentDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `shipment.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         /** Changes the truck and its driver, while loading. */
         put: {
             parameters: {
@@ -10288,7 +10345,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** The truck leaves the hub. */
+        /** The truck leaves the hub. The buyers on it get an SMS. */
         post: {
             parameters: {
                 query?: never;
@@ -10843,6 +10900,342 @@ export interface paths {
                     };
                 };
                 /** @description `delivery.not_out_for_delivery`: not picked up yet. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field/loading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The hub's trucks and the packed deliveries still waiting for one, for the hub's latest cycle. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FieldLoadingDto"];
+                        "application/json": components["schemas"]["FieldLoadingDto"];
+                        "text/json": components["schemas"]["FieldLoadingDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field/loading/{shipmentId}/crates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A crate scanned (or typed) at the truck. Its delivery goes on the truck if it isn't yet, and the crate counts as loaded.
+         *     Scanning the same crate twice is fine. Returns the truck.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    shipmentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ScanCrateRequest"];
+                    "text/json": components["schemas"]["ScanCrateRequest"];
+                    "application/*+json": components["schemas"]["ScanCrateRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentDto"];
+                        "application/json": components["schemas"]["ShipmentDto"];
+                        "text/json": components["schemas"]["ShipmentDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `field.no_hub`, `shipment.not_in_your_hub`. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `shipment.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /**
+                 * @description `crate.invalid_code`, `crate.not_found`, `shipment.already_dispatched`, `delivery.not_packed`,
+                 *         `delivery.already_on_shipment` (on another truck).
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field/loading/{shipmentId}/deliveries/{deliveryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Takes a delivery (all its crates) off the truck again. Returns the truck. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    shipmentId: string;
+                    deliveryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentDto"];
+                        "application/json": components["schemas"]["ShipmentDto"];
+                        "text/json": components["schemas"]["ShipmentDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `field.no_hub`, `shipment.not_in_your_hub`. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `shipment.not_found`, `delivery.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `shipment.already_dispatched`, `shipment.delivery_not_on_it`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/field/loading/{shipmentId}/dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The truck leaves the hub. The buyers on it get an SMS. Returns the truck. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    shipmentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentDto"];
+                        "application/json": components["schemas"]["ShipmentDto"];
+                        "text/json": components["schemas"]["ShipmentDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `field.no_hub`, `shipment.not_in_your_hub`. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `shipment.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `shipment.already_dispatched`, `shipment.empty`. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -14743,6 +15136,18 @@ export interface components {
             /** @description What the farmer grows, ordered by English name. */
             crops: components["schemas"]["FarmerCropDto"][];
         };
+        /** @description Truck loading at the hub agent's hub, for the latest cycle. */
+        FieldLoadingDto: {
+            /**
+             * Format: uuid
+             * @description The cycle (week) shown, or null if the hub has no deliveries yet.
+             */
+            cycleId: null | string;
+            /** @description The hub's shipments of that cycle, oldest first (loading ones and those that left). */
+            trucks: components["schemas"]["ShipmentDto"][];
+            /** @description Packed deliveries that are not on a truck yet. */
+            waiting: components["schemas"]["ShipmentDeliveryDto"][];
+        };
         FileContentResult: {
             /** Format: byte */
             fileContents?: string;
@@ -15025,7 +15430,7 @@ export interface components {
              * @description Message id.
              */
             id: string;
-            /** @description DeliveryOnTheWay, DeliveryCompleted or FarmerAllocation. */
+            /** @description Which message, e.g. TruckLeft, DeliveryOnTheWay or FarmerAllocation. */
             template: components["schemas"]["NotificationTemplate"];
             /** @description The phone number it goes to. */
             recipientPhone: string;
@@ -15065,7 +15470,7 @@ export interface components {
          * @description Which message it is. The text itself is written when the message is queued.
          * @enum {unknown}
          */
-        NotificationTemplate: "DeliveryOnTheWay" | "DeliveryCompleted" | "FarmerAllocation" | "ComplaintResolved" | "OrderOnHold" | "InvoiceIssued" | "InvoiceDueTomorrow" | "InvoiceOverdue" | "CutoffReminder" | "OrderConfirmed" | "PaymentReceived" | "HoldEnding";
+        NotificationTemplate: "TruckLeft" | "DeliveryOnTheWay" | "DeliveryCompleted" | "FarmerAllocation" | "ComplaintResolved" | "OrderOnHold" | "InvoiceIssued" | "InvoiceDueTomorrow" | "InvoiceOverdue" | "CutoffReminder" | "OrderConfirmed" | "PaymentReceived" | "HoldEnding";
         /** @description An online top-up. */
         OnlineTopUpDto: {
             /**
@@ -15740,6 +16145,11 @@ export interface components {
             /** @description Kg, Piece or Dozen. */
             unit: components["schemas"]["ProductUnit"];
         };
+        /** @description A crate scanned at the truck. */
+        ScanCrateRequest: {
+            /** @description The code on the QR sticker: 3–50 letters, digits or dashes. */
+            qrCode: string;
+        };
         /** @description Send each farmer an SMS with what to bring this week. */
         SendFarmerAllocationsRequest: {
             /**
@@ -15862,6 +16272,8 @@ export interface components {
             status: components["schemas"]["DeliveryStatus"];
             /** @description The codes of its crates. */
             crateCodes: string[];
+            /** @description The crates the hub agent has scanned onto the truck (a subset of CrateCodes). */
+            loadedCrateCodes: string[];
         };
         /** @description A truck run from a hub to the Dhaka depot, with the deliveries it carries. */
         ShipmentDto: {

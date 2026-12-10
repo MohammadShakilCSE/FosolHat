@@ -12,6 +12,7 @@ public class ShipmentService : IShipmentService
     private readonly IDeliveryRepository _deliveryRepository;
     private readonly ICycleLookup _cycleLookup;
     private readonly IHubLookup _hubLookup;
+    private readonly ShipmentDtoBuilder _dtoBuilder;
     private readonly IFulfillmentUnitOfWork _unitOfWork;
     private readonly TimeProvider _timeProvider;
 
@@ -20,6 +21,7 @@ public class ShipmentService : IShipmentService
         IDeliveryRepository deliveryRepository,
         ICycleLookup cycleLookup,
         IHubLookup hubLookup,
+        ShipmentDtoBuilder dtoBuilder,
         IFulfillmentUnitOfWork unitOfWork,
         TimeProvider timeProvider)
     {
@@ -27,6 +29,7 @@ public class ShipmentService : IShipmentService
         _deliveryRepository = deliveryRepository;
         _cycleLookup = cycleLookup;
         _hubLookup = hubLookup;
+        _dtoBuilder = dtoBuilder;
         _unitOfWork = unitOfWork;
         _timeProvider = timeProvider;
     }
@@ -34,7 +37,18 @@ public class ShipmentService : IShipmentService
     public async Task<List<ShipmentDto>> GetAllAsync(Guid cycleId, Guid? hubId, CancellationToken cancellationToken)
     {
         var shipments = await _shipmentRepository.ListAsync(cycleId, hubId, cancellationToken);
-        return await BuildDtosAsync(shipments, cancellationToken);
+        return await _dtoBuilder.BuildAsync(shipments, cancellationToken);
+    }
+
+    public async Task<ShipmentDto> GetAsync(Guid shipmentId, CancellationToken cancellationToken)
+    {
+        var shipment = await _shipmentRepository.GetByIdAsync(shipmentId, cancellationToken);
+        if (shipment == null)
+        {
+            throw new NotFoundException("shipment.not_found", "There is no shipment with this id.");
+        }
+
+        return await _dtoBuilder.BuildAsync(shipment, cancellationToken);
     }
 
     public async Task<ShipmentDto> CreateAsync(CreateShipmentRequest request, CancellationToken cancellationToken)
@@ -62,7 +76,7 @@ public class ShipmentService : IShipmentService
         _shipmentRepository.Add(shipment);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return await BuildDtoAsync(shipment, cancellationToken);
+        return await _dtoBuilder.BuildAsync(shipment, cancellationToken);
     }
 
     public async Task<ShipmentDto> UpdateAsync(Guid shipmentId, UpdateShipmentRequest request, CancellationToken cancellationToken)
@@ -72,7 +86,7 @@ public class ShipmentService : IShipmentService
         shipment.SetTruck(request.VehicleNumber, request.TruckDriverName, request.TruckDriverPhone, _timeProvider.GetUtcNow());
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return await BuildDtoAsync(shipment, cancellationToken);
+        return await _dtoBuilder.BuildAsync(shipment, cancellationToken);
     }
 
     public async Task<ShipmentDto> LoadAsync(Guid shipmentId, LoadDeliveryRequest request, CancellationToken cancellationToken)
@@ -83,7 +97,7 @@ public class ShipmentService : IShipmentService
         shipment.Load(delivery, _timeProvider.GetUtcNow());
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return await BuildDtoAsync(shipment, cancellationToken);
+        return await _dtoBuilder.BuildAsync(shipment, cancellationToken);
     }
 
     public async Task<ShipmentDto> LoadAllPackedAsync(Guid shipmentId, CancellationToken cancellationToken)
@@ -100,7 +114,7 @@ public class ShipmentService : IShipmentService
         }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
-        return await BuildDtoAsync(shipment, cancellationToken);
+        return await _dtoBuilder.BuildAsync(shipment, cancellationToken);
     }
 
     public async Task<ShipmentDto> UnloadAsync(Guid shipmentId, Guid deliveryId, CancellationToken cancellationToken)
@@ -111,7 +125,7 @@ public class ShipmentService : IShipmentService
         shipment.Unload(delivery, _timeProvider.GetUtcNow());
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return await BuildDtoAsync(shipment, cancellationToken);
+        return await _dtoBuilder.BuildAsync(shipment, cancellationToken);
     }
 
     public async Task<ShipmentDto> DispatchAsync(Guid shipmentId, CancellationToken cancellationToken)
@@ -122,7 +136,7 @@ public class ShipmentService : IShipmentService
         shipment.Dispatch(deliveryCount, _timeProvider.GetUtcNow());
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return await BuildDtoAsync(shipment, cancellationToken);
+        return await _dtoBuilder.BuildAsync(shipment, cancellationToken);
     }
 
     public async Task<ShipmentDto> ArriveAsync(Guid shipmentId, CancellationToken cancellationToken)
@@ -132,7 +146,7 @@ public class ShipmentService : IShipmentService
         shipment.Arrive(_timeProvider.GetUtcNow());
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
-        return await BuildDtoAsync(shipment, cancellationToken);
+        return await _dtoBuilder.BuildAsync(shipment, cancellationToken);
     }
 
     public async Task DeleteAsync(Guid shipmentId, CancellationToken cancellationToken)
@@ -170,40 +184,5 @@ public class ShipmentService : IShipmentService
         }
 
         return delivery;
-    }
-
-    private async Task<ShipmentDto> BuildDtoAsync(Shipment shipment, CancellationToken cancellationToken)
-    {
-        var list = await BuildDtosAsync([shipment], cancellationToken);
-        return list[0];
-    }
-
-    private async Task<List<ShipmentDto>> BuildDtosAsync(List<Shipment> shipments, CancellationToken cancellationToken)
-    {
-        // Hubs and deliveries are read once for the whole list, not once per shipment.
-        var hubs = await _hubLookup.ListAsync(cancellationToken);
-        var shipmentIds = shipments.Select(shipment => shipment.Id).ToList();
-        var deliveries = await _deliveryRepository.ListByShipmentsAsync(shipmentIds, cancellationToken);
-
-        var result = new List<ShipmentDto>();
-        foreach (var shipment in shipments)
-        {
-            var onThisTruck = new List<ShipmentDeliveryDto>();
-            var crateCount = 0;
-            foreach (var delivery in deliveries.Where(d => d.ShipmentId == shipment.Id))
-            {
-                var crateCodes = delivery.Crates.Select(crate => crate.QrCode).ToList();
-                onThisTruck.Add(new ShipmentDeliveryDto(delivery.Id, delivery.OrganizationName, delivery.Area, delivery.Status, crateCodes));
-                crateCount += crateCodes.Count;
-            }
-
-            var hub = hubs.Find(h => h.Id == shipment.HubId);
-            result.Add(new ShipmentDto(
-                shipment.Id, shipment.CycleId, shipment.HubId, hub?.Name, shipment.VehicleNumber, shipment.TruckDriverName,
-                shipment.TruckDriverPhone, shipment.Status, onThisTruck, crateCount, shipment.DispatchedAt, shipment.ArrivedAt,
-                shipment.CreatedAt));
-        }
-
-        return result;
     }
 }

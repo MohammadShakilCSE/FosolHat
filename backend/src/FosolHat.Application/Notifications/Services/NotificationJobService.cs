@@ -119,6 +119,40 @@ public class NotificationJobService : INotificationJobService
         return queued;
     }
 
+    public async Task<int> QueueTruckLeftMessagesAsync(CancellationToken cancellationToken)
+    {
+        var now = _timeProvider.GetUtcNow();
+        var deliveries = await _deliveryLookup.ListOnDispatchedTrucksAsync(now - LookBack, cancellationToken);
+        if (deliveries.Count == 0)
+        {
+            return 0;
+        }
+
+        var keys = deliveries.Select(d => TruckLeftKey(d.DeliveryId)).ToList();
+        var existingKeys = await _notificationRepository.ListExistingKeysAsync(keys, cancellationToken);
+
+        var queued = 0;
+        foreach (var delivery in deliveries)
+        {
+            if (existingKeys.Contains(TruckLeftKey(delivery.DeliveryId)))
+            {
+                continue;
+            }
+
+            var text = SmsTexts.TruckLeft(delivery.DeliverySlot);
+            Queue(NotificationTemplate.TruckLeft, delivery.ContactPhone, text, TruckLeftKey(delivery.DeliveryId), now);
+            queued++;
+        }
+
+        if (queued > 0)
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            _logger.LogInformation("Queued {Count} truck-left messages", queued);
+        }
+
+        return queued;
+    }
+
     public async Task<int> QueueComplaintMessagesAsync(CancellationToken cancellationToken)
     {
         var now = _timeProvider.GetUtcNow();
@@ -407,6 +441,11 @@ public class NotificationJobService : INotificationJobService
     private void Queue(NotificationTemplate template, string phone, string text, string dedupeKey, DateTimeOffset now)
     {
         _notificationRepository.Add(new Notification(template, phone, text, dedupeKey, now));
+    }
+
+    private static string TruckLeftKey(Guid deliveryId)
+    {
+        return $"truck-left:{deliveryId}";
     }
 
     private static string OnTheWayKey(Guid deliveryId)
