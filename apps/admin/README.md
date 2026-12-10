@@ -1,6 +1,6 @@
 # Admin app
 
-The web app for the Fosol Hat team (**Ops** and **Admin** roles): products and categories, weekly price lists, cycle schedules and cycles, orders, organizations, hubs, farmers and allocations, users and runtime settings. **Hub agents** and **drivers** use the phone-sized `/field` pages of the same app: agents weigh harvests, pack crates and manage their hub's farmers; drivers pick up and deliver.
+The web app for the Fosol Hat team (**Ops** and **Admin** roles): products and categories, weekly price lists, cycle schedules and cycles, orders, organizations, hubs, farmers and allocations, deliveries and shipments, users and runtime settings. **Hub agents** and **drivers** use the phone-sized `/field` pages of the same app: agents weigh harvests, pack crates and manage their hub's farmers; drivers pick up and deliver.
 
 Stack: React 19 + TypeScript, [Vite](https://vite.dev), [Ant Design](https://ant.design) for the components, [TanStack Query](https://tanstack.com/query) for loading and caching API data, [React Router](https://reactrouter.com) for pages. API calls go through the typed client in [`packages/api-client`](../../packages/api-client/README.md), generated from the backend's OpenAPI description.
 
@@ -42,7 +42,8 @@ src/
 ├── common/
 │   ├── errors.ts         getErrorMessage(error): API error → sentence for a message box
 │   ├── format.ts         dates and times in Bangladesh time, week days, units, markets, taka amounts
-│   └── deliveryStatus.ts delivery status labels and colours (admin and field pages)
+│   ├── deliveryStatus.ts delivery status labels and colours (admin and field pages)
+│   └── shipmentStatus.ts truck status labels and colours
 └── pages/                one folder per area; a page lists, a *FormModal creates and edits
     ├── HomePage.tsx      cycles taking orders now, with the time left to the cut-off
     ├── categories/  products/  cycles/  settings/  users/
@@ -60,6 +61,8 @@ src/
     │                     AllocationFormModal (plan or change), supplyRows.ts (puts demand and allocations side by side)
     ├── deliveries/       DeliveriesPage (pick cycle + hub, create deliveries, status counts), DeliveryDetails
     │                     (with the proof photo in DeliveryPhotoModal and a map link), AssignDeliveryModal (packing hub and driver)
+    ├── shipments/        ShipmentsPage (trucks from a hub to Dhaka), ShipmentCard (load, take off, left, arrived),
+    │                     ShipmentFormModal (number plate and truck driver)
     ├── wallets/          WalletsPage (balances, lowest first), WalletDrawer (history, credit terms), TopUpModal,
     │                     AdjustWalletModal, CreditTermsModal (prepaid or credit: limit and payment days)
     ├── invoices/         InvoicesPage (weekly invoices of credit buyers, overdue filter, issue now), InvoiceDrawer

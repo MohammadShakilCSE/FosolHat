@@ -29,6 +29,12 @@ public class DeliveryConfiguration : IEntityTypeConfiguration<Delivery>
         builder.HasIndex(d => new { d.CycleId, d.HubId });
         builder.HasIndex(d => d.DriverUserId);
 
+        // A shipment can only be deleted when empty, so Restrict keeps a delivery from pointing at a missing truck.
+        builder.HasOne<Shipment>()
+            .WithMany()
+            .HasForeignKey(d => d.ShipmentId)
+            .OnDelete(DeleteBehavior.Restrict);
+
         builder.HasMany(d => d.Lines)
             .WithOne()
             .HasForeignKey("DeliveryId")

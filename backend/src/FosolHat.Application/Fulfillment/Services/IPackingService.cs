@@ -25,6 +25,8 @@ public interface IPackingService
     /// <summary>Packing is done. Throws BusinessRuleException (delivery.no_crates, delivery.already_packed).</summary>
     Task<DeliveryDto> MarkPackedAsync(Guid deliveryId, CancellationToken cancellationToken);
 
-    /// <summary>Back to packing before the driver picks it up. Throws BusinessRuleException (delivery.not_packed).</summary>
+    /// <summary>
+    /// Back to packing before the driver picks it up. Throws BusinessRuleException (delivery.not_packed, delivery.on_shipment).
+    /// </summary>
     Task<DeliveryDto> ReopenAsync(Guid deliveryId, CancellationToken cancellationToken);
 }

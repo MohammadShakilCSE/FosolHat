@@ -39,7 +39,7 @@ public class DeliveryServiceTests
         _userLookup.ListByIdsAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(_driver.Id)), Arg.Any<CancellationToken>()).Returns([_driver]);
         _userLookup.ListByIdsAsync(Arg.Is<IReadOnlyCollection<Guid>>(ids => ids.Contains(_buyer.Id)), Arg.Any<CancellationToken>()).Returns([_buyer]);
 
-        var dtoBuilder = new DeliveryDtoBuilder(_hubLookup, _userLookup);
+        var dtoBuilder = new DeliveryDtoBuilder(_hubLookup, _userLookup, Substitute.For<IShipmentRepository>());
         _service = new DeliveryService(
             _deliveryRepository, dtoBuilder, new DeliveryPhotos(Substitute.For<IDeliveryPhotoStorage>()), _cycleLookup, _orderLookup, _organizationLookup, _hubLookup, _userLookup, _unitOfWork, _timeProvider);
     }

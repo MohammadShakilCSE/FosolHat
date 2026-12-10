@@ -6,8 +6,9 @@
 
 1. **Ops** create the week's deliveries and choose, for each one, the **hub** that packs it and the **driver** who delivers it (admin page "Deliveries").
 2. The **hub agent** packs it into crates. Each crate has a pre-printed **QR sticker**: the agent scans (or types) its code, then presses "Packing done" (field app, Packing tab).
-3. The **driver** sees their route, marks the delivery **picked up**, and at the buyer's door records **who received it** and **how much of each product the buyer accepted** (field app for drivers).
-4. **Proof of delivery:** the driver takes a **photo at the door** and the phone sends its **GPS position** with the hand-over. Ops see both on the delivery (photo, and a Google Maps link).
+3. **Shipments** (optional, for hubs outside Dhaka): ops create a **truck run** for the hub, load its packed deliveries, mark the truck **left** and, at the Dhaka depot, **arrived** (admin page "Shipments"). A delivery on a truck can only be picked up after the truck arrived.
+4. The **driver** sees their route, marks the delivery **picked up**, and at the buyer's door records **who received it** and **how much of each product the buyer accepted** (field app for drivers).
+5. **Proof of delivery:** the driver takes a **photo at the door** and the phone sends its **GPS position** with the hand-over. Ops see both on the delivery (photo, and a Google Maps link).
 
 The buyer pays for the accepted quantities only (`DeliveredTotal`). [Money](money.md) charges it to the buyer's wallet once the delivery is delivered: it reads delivered orders through `IDeliveryLookup`.
 
@@ -23,6 +24,7 @@ Status: `Pending` (packing) → `Packed` → `OutForDelivery` → `Delivered`.
 | `OrganizationId`, `OrganizationName`, `ContactPhone`, `DeliveryAddress`, `Area` | The buyer, **copied in** from Identity when the delivery is created |
 | `HubId` | The hub that packs it (Supply), or null until ops choose one |
 | `DriverUserId` | The driver (Identity user with the Driver role), or null |
+| `ShipmentId` | The truck run it travels on to Dhaka, or null (picked up at the hub) |
 | `Status` | `Pending`, `Packed`, `OutForDelivery`, `Delivered` |
 | `Lines` | `DeliveryLine`: product id and names, `Unit`, `OrderedQuantity`, `UnitPrice` (copied from the order), `AcceptedQuantity` (null before delivery) |
 | `Crates` | `Crate`: `QrCode` (capital letters), `CycleId`, `PackedByUserId`, `PackedAt` |
@@ -39,12 +41,32 @@ Rules:
 - **Assigning** (`Delivery.Assign`): the hub must be open (`hub.inactive`) and the driver an active user with the Driver role (`delivery.driver_not_driver`). The **hub can't change once packed** (`delivery.already_packed`); the driver can change until pick-up. Nothing can change after pick-up (`delivery.already_picked_up`).
 - **Crates** (`AddCrate`, `RemoveCrate`): codes are 3–50 letters, digits or dashes, stored in capitals (`crate.invalid_code`). Stickers are reused every week, so a code is unique **per cycle**: the same code on another buyer's delivery that week is refused (`crate.in_use`, plus a unique index on `(cycle_id, qr_code)`). Crates can only change while packing (`delivery.already_packed`).
 - **Packing done** (`MarkPacked`) needs at least one crate (`delivery.no_crates`). **Reopen** (`ReopenPacking`) goes back to packing until the driver picks it up.
-- **Pick-up** (`PickUp`) only when packed (`delivery.not_packed`).
+- **Pick-up** (`PickUp`) only when packed (`delivery.not_packed`). A delivery on a truck only after that truck **arrived** (`delivery.shipment_not_arrived`). **Reopening** a delivery that is on a truck is refused (`delivery.on_shipment`): take it off the truck first.
 - **Delivering** (`Complete`): only after pick-up (`delivery.not_out_for_delivery`); a receiver name of 2–100 characters (`delivery.receiver_required`); an accepted quantity for **every** product (`delivery.line_missing`), between 0 and the ordered quantity (`delivery_line.invalid_quantity`), whole for pieces and dozens (`delivery_line.whole_units_only`).
 - **Proof photo** (`SetProofPhoto`): only after pick-up (`delivery.not_out_for_delivery`); it can also be added or retaken after delivery, and the old file is deleted. JPEG, PNG or WebP up to 5 MB, checked by the file's first bytes (`delivery.photo_invalid`, `delivery.photo_too_large`). With the setting **`fulfillment.proof_photo_required`** on (default off), completing needs a photo first (`delivery.photo_required`).
 - **GPS position** at hand-over: optional (the driver may refuse the browser's question); latitude and longitude are sent together (`delivery.location_incomplete`) and must be on Earth (`delivery.invalid_location`). Rounded to 6 decimals (about 10 cm).
 - **Photos are private:** they show buyers' doors, so they are kept outside the public files (`DeliveryPhotos:Folder` in appsettings, default `private-uploads/deliveries`) and served only through the API to the delivery's driver and to ops.
 - Agents only see and pack **their hub's** deliveries (`delivery.not_in_your_hub`, 403; `field.no_hub` without a hub). Drivers only handle **their own** (`delivery.not_yours`, 403).
+
+### Shipment (`Domain/Fulfillment/Shipment.cs`)
+
+One truck run from a hub to the Dhaka depot.
+
+| Field | Meaning |
+|---|---|
+| `CycleId`, `HubId` | The week and the hub the truck leaves from |
+| `VehicleNumber`, `TruckDriverName`, `TruckDriverPhone` | The truck and who drives it (often a hired driver, not an app user) |
+| `Status` | `Loading` → `InTransit` → `Arrived` |
+| `DispatchedAt`, `ArrivedAt`, `CreatedAt`, `UpdatedAt` | UTC |
+
+Rules:
+
+- Truck details are required: number plate 2–50 characters (`shipment.vehicle_required`), driver's name 2–100 (`shipment.driver_required`), phone 5–20 (`shipment.driver_phone_required`). The hub must be open (`hub.inactive`).
+- **Loading** (`Shipment.Load`): only **packed** deliveries (`delivery.not_packed`) of the **same hub** (`shipment.wrong_hub`) and **cycle** (`shipment.wrong_cycle`), and not already on a truck (`delivery.already_on_shipment`). "Load all packed" loads every packed delivery of the hub and cycle that isn't on a truck. **Unloading** only takes off a delivery that is on this truck (`shipment.delivery_not_on_it`).
+- Loading, unloading and changing the truck only while `Loading` (`shipment.already_dispatched`).
+- **Dispatch** needs at least one delivery (`shipment.empty`). **Arrive** only when `InTransit` (`shipment.not_in_transit`).
+- **Delete** a truck created by mistake: only while loading and empty (`shipment.not_empty`).
+- Shipments are optional: deliveries without one are picked up at their hub, as before.
 
 ## API
 
@@ -57,6 +79,22 @@ Rules:
 | POST | `/admin/deliveries/generate` | Body `{ cycleId }`. Creates the missing deliveries. Returns `{ created }` |
 | PUT | `/admin/deliveries/{deliveryId}/assignment` | Body `{ hubId, driverUserId }` (null = not chosen). Returns the delivery |
 | GET | `/admin/deliveries/drivers` | Active users with the Driver role: `{ userId, phoneNumber }` |
+
+### Shipments (`[Authorize(Roles = OpsOrAdmin)]`)
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/admin/shipments?cycleId=&hubId=` | A cycle's trucks (optionally one hub's), oldest first, with the deliveries and crate codes on each |
+| POST | `/admin/shipments` | Body `{ cycleId, hubId, vehicleNumber, truckDriverName, truckDriverPhone }`. 201 with the shipment |
+| PUT | `/admin/shipments/{shipmentId}` | Body `{ vehicleNumber, truckDriverName, truckDriverPhone }`, while loading |
+| DELETE | `/admin/shipments/{shipmentId}` | Only while loading and empty. 204 |
+| POST | `/admin/shipments/{shipmentId}/deliveries` | Body `{ deliveryId }`. Loads one packed delivery |
+| POST | `/admin/shipments/{shipmentId}/load-packed` | Loads every packed delivery of the hub and cycle that isn't on a truck |
+| DELETE | `/admin/shipments/{shipmentId}/deliveries/{deliveryId}` | Takes a delivery off |
+| POST | `/admin/shipments/{shipmentId}/dispatch` | The truck left the hub |
+| POST | `/admin/shipments/{shipmentId}/arrive` | The truck reached Dhaka |
+
+`DeliveryDto` has `shipmentId` and `shipmentStatus` (null when not on a truck), so the driver's app knows whether the delivery can be picked up yet.
 
 ### Field: hub agents (`[Authorize(Roles = HubAgent)]`)
 
@@ -110,6 +148,17 @@ POST /field/deliveries/01a2.../complete
 | `delivery.no_crates` | 409 | "Packing done" without crates |
 | `delivery.not_packed` | 409 | Picking up (or reopening) a delivery that isn't packed |
 | `delivery.not_out_for_delivery` | 409 | Completing (or adding a photo) before pick-up |
+| `delivery.shipment_not_arrived` | 409 | Picking up a delivery whose truck hasn't reached Dhaka |
+| `delivery.on_shipment` | 409 | Reopening packing of a delivery that is on a truck |
+| `delivery.already_on_shipment` | 409 | Loading a delivery that is already on a truck |
+| `shipment.not_found` | 404 | No shipment with this id |
+| `shipment.vehicle_required` / `shipment.driver_required` / `shipment.driver_phone_required` | 409 | Truck details missing or too long |
+| `shipment.wrong_hub` / `shipment.wrong_cycle` | 409 | Loading another hub's or another week's delivery |
+| `shipment.delivery_not_on_it` | 409 | Taking off a delivery that isn't on this truck |
+| `shipment.already_dispatched` | 409 | Changing a truck that has left |
+| `shipment.empty` | 409 | Dispatching an empty truck |
+| `shipment.not_in_transit` | 409 | Arriving a truck that isn't on the way |
+| `shipment.not_empty` | 409 | Deleting a truck with deliveries on it |
 | `delivery.photo_required` | 409 | Completing without a photo while `fulfillment.proof_photo_required` is on |
 | `delivery.photo_invalid` / `delivery.photo_too_large` | 400 | Not a JPEG, PNG or WebP image / over 5 MB |
 | `delivery.no_photo` | 404 | Reading the photo of a delivery that has none |
@@ -126,11 +175,12 @@ POST /field/deliveries/01a2.../complete
 
 ## Database
 
-Schema **`fulfillment`**. Migrations are in `FosolHat.Infrastructure/Fulfillment/Migrations/` (`InitialFulfillment`, `AddProofOfDelivery`), and the history table is `fulfillment.__ef_migrations_history`.
+Schema **`fulfillment`**. Migrations are in `FosolHat.Infrastructure/Fulfillment/Migrations/` (`InitialFulfillment`, `AddProofOfDelivery`, `AddShipments`), and the history table is `fulfillment.__ef_migrations_history`.
 
 | Table | Columns | Keys and indexes |
 |---|---|---|
-| `fulfillment.deliveries` | `id`, `cycle_id`, `order_id`, `organization_id`, `organization_name`, `contact_phone`, `delivery_address`, `area`, `hub_id`, `driver_user_id` (both nullable), `status` (text), `receiver_name`, `note`, `proof_photo_file_name` (nullable), `delivered_latitude`, `delivered_longitude` (9,6, nullable), `packed_at`, `picked_up_at`, `delivered_at` (nullable), `created_at`, `updated_at`, `xmin` (row version) | PK `id`; **unique** `order_id`; index (`cycle_id`, `hub_id`); index `driver_user_id`; no foreign keys to other schemas |
+| `fulfillment.deliveries` | `id`, `cycle_id`, `order_id`, `organization_id`, `organization_name`, `contact_phone`, `delivery_address`, `area`, `hub_id`, `driver_user_id`, `shipment_id` (nullable), `status` (text), `receiver_name`, `note`, `proof_photo_file_name` (nullable), `delivered_latitude`, `delivered_longitude` (9,6, nullable), `packed_at`, `picked_up_at`, `delivered_at` (nullable), `created_at`, `updated_at`, `xmin` (row version) | PK `id`; **unique** `order_id`; index (`cycle_id`, `hub_id`); index `driver_user_id`; no foreign keys to other schemas |
+| `fulfillment.shipments` | `id`, `cycle_id`, `hub_id`, `vehicle_number`, `truck_driver_name`, `truck_driver_phone`, `status` (text), `dispatched_at`, `arrived_at` (nullable), `created_at`, `updated_at`, `xmin` (row version) | PK `id`; index (`cycle_id`, `hub_id`); FK `deliveries.shipment_id → shipments.id` (restrict) |
 | `fulfillment.delivery_lines` | `id`, `delivery_id`, `product_id`, `product_name_bn`, `product_name_en`, `unit`, `ordered_quantity` (12,3), `unit_price` (12,2), `accepted_quantity` (12,3, nullable) | PK `id`; FK `delivery_id → deliveries.id` (cascade) |
 | `fulfillment.crates` | `id`, `delivery_id`, `cycle_id`, `qr_code`, `packed_by_user_id`, `packed_at` | PK `id`; FK `delivery_id → deliveries.id` (cascade); **unique** (`cycle_id`, `qr_code`) |
 
@@ -140,12 +190,13 @@ All paths are under `backend/src/`.
 
 | File | Purpose |
 |---|---|
-| `FosolHat.Domain/Fulfillment/Delivery.cs`, `DeliveryLine.cs`, `Crate.cs`, `DeliveryStatus.cs`, `DeliveryBuyer.cs`, `DeliveryOrderLine.cs` | The business objects and their rules |
+| `FosolHat.Domain/Fulfillment/Delivery.cs`, `DeliveryLine.cs`, `Crate.cs`, `DeliveryStatus.cs`, `DeliveryBuyer.cs`, `DeliveryOrderLine.cs`, `DeliveryLocation.cs`, `Shipment.cs`, `ShipmentStatus.cs` | The business objects and their rules |
 | `FosolHat.Application/Fulfillment/Dtos/DeliveryDtos.cs` | Request and response shapes |
 | `FosolHat.Application/Fulfillment/Interfaces/IDeliveryRepository.cs`, `IFulfillmentUnitOfWork.cs` | Interfaces the services use |
 | `FosolHat.Application/Fulfillment/Services/IDeliveryService.cs`, `DeliveryService.cs` | Ops: create, assign, list drivers |
 | `FosolHat.Application/Fulfillment/Services/IPackingService.cs`, `PackingService.cs` | Hub agents: packing list, crates, packing done, reopen |
 | `FosolHat.Application/Fulfillment/Services/IDriverService.cs`, `DriverService.cs` | Drivers: route, pick-up, hand-over |
+| `FosolHat.Application/Fulfillment/Services/IShipmentService.cs`, `ShipmentService.cs`, `Dtos/ShipmentDtos.cs`, `Interfaces/IShipmentRepository.cs` | Ops: truck runs |
 | `FosolHat.Application/Fulfillment/Services/DeliveryPhotos.cs`, `Interfaces/IDeliveryPhotoStorage.cs` | Checking, saving and reading proof photos (shared by the driver and admin services) |
 | `FosolHat.Application/Fulfillment/FulfillmentRuntimeSettings.cs` | `fulfillment.proof_photo_required` |
 | `FosolHat.Infrastructure/Fulfillment/LocalDeliveryPhotoStorage.cs`, `DeliveryPhotoSettings.cs` | Photos as files in a private folder (replace with private object storage when there are several servers) |
@@ -154,23 +205,24 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Common/IOrganizationLookup.cs`, `IUserLookup.cs` | Buyers' addresses and drivers (implemented by Identity) |
 | `FosolHat.Infrastructure/Fulfillment/DeliveryLookup.cs` | Implements `IDeliveryLookup` (`Application/Common`): how Money reads delivered orders to charge them, how Notifications reads picked-up deliveries to SMS buyers, how Support reads a buyer's delivered products for complaints, and how Ordering shows delivery progress on the buyer's orders (`ListForOrdersAsync`) |
 | `FosolHat.Infrastructure/Fulfillment/FulfillmentDbContext.cs` | EF Core context for schema `fulfillment`; also the unit of work |
-| `FosolHat.Infrastructure/Fulfillment/DeliveryRepository.cs`, `*Configuration.cs` | Queries and tables |
-| `FosolHat.Api/Controllers/Fulfillment/AdminDeliveriesController.cs`, `FieldPackingController.cs`, `FieldDeliveriesController.cs` | The endpoints above |
+| `FosolHat.Infrastructure/Fulfillment/DeliveryRepository.cs`, `ShipmentRepository.cs`, `*Configuration.cs` | Queries and tables |
+| `FosolHat.Api/Controllers/Fulfillment/AdminDeliveriesController.cs`, `AdminShipmentsController.cs`, `FieldPackingController.cs`, `FieldDeliveriesController.cs` | The endpoints above |
 
 Registration: services in `FosolHat.Application/DependencyInjection.cs`; DbContext, unit of work and repository in `FosolHat.Infrastructure/DependencyInjection.cs`.
 
-Tests: `backend/tests/FosolHat.Domain.Tests/Fulfillment/DeliveryTests.cs` and `backend/tests/FosolHat.Application.Tests/Fulfillment/` (`DeliveryServiceTests`, `PackingServiceTests`, `DriverServiceTests`).
+Tests: `backend/tests/FosolHat.Domain.Tests/Fulfillment/DeliveryTests.cs` and `backend/tests/FosolHat.Application.Tests/Fulfillment/` (`DeliveryServiceTests`, `PackingServiceTests`, `DriverServiceTests`, `ShipmentServiceTests`); entity tests also in `ShipmentTests.cs`.
 
 Frontend (admin app, `apps/admin/src/`):
 
 - `pages/deliveries/`: pick a cycle (and hub), "Create deliveries", counts per status, the table (open a row for address, crates, accepted quantities, the photo in `DeliveryPhotoModal` and a map link), and `AssignDeliveryModal` (drivers searchable by phone number).
+- `pages/shipments/`: `ShipmentsPage` (cycle and hub, "New truck"), `ShipmentCard` (load one or all packed, take off, "Truck left", "Arrived in Dhaka"), `ShipmentFormModal`. The deliveries table shows the truck's status next to packed deliveries.
 - `field/FieldPackingPage.tsx`: the hub agent's Packing tab.
-- `field/FieldDeliveriesPage.tsx` and `CompleteDeliveryModal.tsx`: the driver's page at `/field` (the login page sends drivers there). The modal opens the back camera for the photo (sent at once) and asks the phone for its position.
+- `field/FieldDeliveriesPage.tsx` and `CompleteDeliveryModal.tsx`: the driver's page at `/field` (the login page sends drivers there). A delivery on a truck that hasn't arrived shows "On the truck" instead of the pick-up button. The modal opens the back camera for the photo (sent at once) and asks the phone for its position.
 
 ## What's next
 
 - **Proof of delivery, more:** the buyer's signature, and camera QR scanning in the browser for packing. Clean up photos after some months.
-- **Shipments:** the truck run from the hubs to Dhaka, grouping crates.
+- **Shipments, more:** hub agents loading the truck by scanning crates in the field app; an SMS to buyers when the truck leaves; a printable loading list.
 - **Delivery slots:** B2B 6–10 am, homes 2–8 pm.
 - Linking crates to the **harvest logs** they came from (traceability).
 

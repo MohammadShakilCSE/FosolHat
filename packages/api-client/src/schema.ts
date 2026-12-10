@@ -7667,6 +7667,746 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/shipments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The cycle's shipments, oldest first, with the deliveries on each truck. */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The cycle (week). */
+                    cycleId?: string;
+                    /** @description Only this hub's. Leave empty for all. */
+                    hubId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentDto"][];
+                        "application/json": components["schemas"]["ShipmentDto"][];
+                        "text/json": components["schemas"]["ShipmentDto"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Creates a truck run for a hub. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateShipmentRequest"];
+                    "text/json": components["schemas"]["CreateShipmentRequest"];
+                    "application/*+json": components["schemas"]["CreateShipmentRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentDto"];
+                        "application/json": components["schemas"]["ShipmentDto"];
+                        "text/json": components["schemas"]["ShipmentDto"];
+                    };
+                };
+                /** @description A field missing or too long. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `cycle.not_found` or `hub.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `hub.inactive`, `shipment.vehicle_required`, `shipment.driver_required`, `shipment.driver_phone_required`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/shipments/{shipmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Changes the truck and its driver, while loading. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    shipmentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateShipmentRequest"];
+                    "text/json": components["schemas"]["UpdateShipmentRequest"];
+                    "application/*+json": components["schemas"]["UpdateShipmentRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentDto"];
+                        "application/json": components["schemas"]["ShipmentDto"];
+                        "text/json": components["schemas"]["ShipmentDto"];
+                    };
+                };
+                /** @description A field missing or too long. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `shipment.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `shipment.already_dispatched` and the checks of create. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Deletes a truck run created by mistake (only while loading and empty). */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    shipmentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `shipment.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `shipment.already_dispatched` or `shipment.not_empty`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/shipments/{shipmentId}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Puts one packed delivery of the hub on the truck. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    shipmentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["LoadDeliveryRequest"];
+                    "text/json": components["schemas"]["LoadDeliveryRequest"];
+                    "application/*+json": components["schemas"]["LoadDeliveryRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentDto"];
+                        "application/json": components["schemas"]["ShipmentDto"];
+                        "text/json": components["schemas"]["ShipmentDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `shipment.not_found` or `delivery.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `shipment.already_dispatched`, `shipment.wrong_cycle`, `shipment.wrong_hub`, `delivery.not_packed`, `delivery.already_on_shipment`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/shipments/{shipmentId}/load-packed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Puts every packed delivery of the hub and cycle that isn't on a truck yet on this one. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    shipmentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentDto"];
+                        "application/json": components["schemas"]["ShipmentDto"];
+                        "text/json": components["schemas"]["ShipmentDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `shipment.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `shipment.already_dispatched`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/shipments/{shipmentId}/deliveries/{deliveryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Takes a delivery off the truck, while loading. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    shipmentId: string;
+                    deliveryId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentDto"];
+                        "application/json": components["schemas"]["ShipmentDto"];
+                        "text/json": components["schemas"]["ShipmentDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `shipment.not_found` or `delivery.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `shipment.already_dispatched` or `shipment.delivery_not_on_it`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/shipments/{shipmentId}/dispatch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The truck leaves the hub. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    shipmentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentDto"];
+                        "application/json": components["schemas"]["ShipmentDto"];
+                        "text/json": components["schemas"]["ShipmentDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `shipment.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `shipment.already_dispatched` or `shipment.empty`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/shipments/{shipmentId}/arrive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The truck reached the Dhaka depot: drivers can now pick up its deliveries. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    shipmentId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ShipmentDto"];
+                        "application/json": components["schemas"]["ShipmentDto"];
+                        "text/json": components["schemas"]["ShipmentDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `shipment.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `shipment.not_in_transit`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/field/deliveries": {
         parameters: {
             query?: never;
@@ -7792,7 +8532,7 @@ export interface paths {
                         "text/json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description `delivery.not_packed`. */
+                /** @description `delivery.not_packed`, or `delivery.shipment_not_arrived` (its truck hasn't reached Dhaka). */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -8482,7 +9222,7 @@ export interface paths {
                         "text/json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description `delivery.not_packed`. */
+                /** @description `delivery.not_packed`, or `delivery.on_shipment` (loaded on a truck). */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -11200,6 +11940,25 @@ export interface components {
              */
             copyFromPriceListId: null | string;
         };
+        /** @description Creates a truck run for a hub. */
+        CreateShipmentRequest: {
+            /**
+             * Format: uuid
+             * @description The cycle (week).
+             */
+            cycleId: string;
+            /**
+             * Format: uuid
+             * @description The hub the truck leaves from (must be open).
+             */
+            hubId: string;
+            /** @description The truck's number plate. */
+            vehicleNumber: string;
+            /** @description Who drives the truck. */
+            truckDriverName: string;
+            /** @description The truck driver's phone number. */
+            truckDriverPhone: string;
+        };
         /** @description Gives money back to the buyer's wallet. */
         CreditComplaintRequest: {
             /**
@@ -11374,6 +12133,12 @@ export interface components {
             driverUserId: null | string;
             /** @description The driver's phone number, or null. */
             driverPhoneNumber: null | string;
+            /**
+             * Format: uuid
+             * @description The truck run it travels on to Dhaka, or null (picked up at the hub).
+             */
+            shipmentId: null | string;
+            shipmentStatus: null | components["schemas"]["ShipmentStatus"];
             /** @description Pending, Packed, OutForDelivery or Delivered. */
             status: components["schemas"]["DeliveryStatus"];
             /**
@@ -11767,6 +12532,14 @@ export interface components {
          * @enum {unknown}
          */
         JournalType: "TopUp" | "DeliveryCharge" | "FarmerPayout" | "Adjustment" | "ComplaintCredit";
+        /** @description Puts one packed delivery on the truck. */
+        LoadDeliveryRequest: {
+            /**
+             * Format: uuid
+             * @description The delivery (packed at the shipment's hub, same cycle).
+             */
+            deliveryId: string;
+        };
         /** @description Body for logging one weighing. */
         LogHarvestRequest: {
             /**
@@ -12568,6 +13341,74 @@ export interface components {
          * @enum {unknown}
          */
         SettingType: "Boolean" | "Integer";
+        /** @description A delivery on a truck. */
+        ShipmentDeliveryDto: {
+            /**
+             * Format: uuid
+             * @description Delivery id.
+             */
+            deliveryId: string;
+            /** @description The buyer's name. */
+            organizationName: string;
+            /** @description The buyer's area. */
+            area: string;
+            /** @description The delivery's status (Packed until a driver picks it up in Dhaka). */
+            status: components["schemas"]["DeliveryStatus"];
+            /** @description The codes of its crates. */
+            crateCodes: string[];
+        };
+        /** @description A truck run from a hub to the Dhaka depot, with the deliveries it carries. */
+        ShipmentDto: {
+            /**
+             * Format: uuid
+             * @description Shipment id.
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The cycle (week).
+             */
+            cycleId: string;
+            /**
+             * Format: uuid
+             * @description The hub the truck leaves from.
+             */
+            hubId: string;
+            /** @description The hub's name, or null if it can't be found. */
+            hubName: null | string;
+            /** @description The truck's number plate. */
+            vehicleNumber: string;
+            /** @description Who drives the truck. */
+            truckDriverName: string;
+            /** @description The truck driver's phone number. */
+            truckDriverPhone: string;
+            /** @description Loading, InTransit or Arrived. */
+            status: components["schemas"]["ShipmentStatus"];
+            /** @description The deliveries on the truck, by area and buyer. */
+            deliveries: components["schemas"]["ShipmentDeliveryDto"][];
+            /**
+             * Format: int32
+             * @description How many crates are on the truck in total.
+             */
+            crateCount: number;
+            /**
+             * Format: date-time
+             * @description When the truck left the hub (UTC), or null.
+             */
+            dispatchedAt: null | string;
+            /**
+             * Format: date-time
+             * @description When the truck reached Dhaka (UTC), or null.
+             */
+            arrivedAt: null | string;
+            /**
+             * Format: date-time
+             * @description When ops created it (UTC).
+             */
+            createdAt: string;
+        };
+        /** @enum {unknown} */
+        ShipmentStatus: "Loading" | "InTransit" | "Arrived" | null;
         /** @description An organization's standing order: what it wants every week. */
         StandingOrderDto: {
             /**
@@ -12681,6 +13522,15 @@ export interface components {
         UpdateSettingRequest: {
             /** @description "true" or "false" for Boolean settings; a whole number within the allowed range for Integer settings. */
             value: string;
+        };
+        /** @description Changes the truck and its driver (only while loading). */
+        UpdateShipmentRequest: {
+            /** @description The truck's number plate. */
+            vehicleNumber: string;
+            /** @description Who drives the truck. */
+            truckDriverName: string;
+            /** @description The truck driver's phone number. */
+            truckDriverPhone: string;
         };
         /** @description A user as returned by the API. */
         UserDto: {

@@ -13,6 +13,7 @@ public class DriverService : IDriverService
     private static readonly TimeSpan DeliveredStaysVisible = TimeSpan.FromHours(12);
 
     private readonly IDeliveryRepository _deliveryRepository;
+    private readonly IShipmentRepository _shipmentRepository;
     private readonly DeliveryDtoBuilder _dtoBuilder;
     private readonly DeliveryPhotos _photos;
     private readonly ICurrentUser _currentUser;
@@ -22,6 +23,7 @@ public class DriverService : IDriverService
 
     public DriverService(
         IDeliveryRepository deliveryRepository,
+        IShipmentRepository shipmentRepository,
         DeliveryDtoBuilder dtoBuilder,
         DeliveryPhotos photos,
         ICurrentUser currentUser,
@@ -30,6 +32,7 @@ public class DriverService : IDriverService
         TimeProvider timeProvider)
     {
         _deliveryRepository = deliveryRepository;
+        _shipmentRepository = shipmentRepository;
         _dtoBuilder = dtoBuilder;
         _photos = photos;
         _currentUser = currentUser;
@@ -49,7 +52,14 @@ public class DriverService : IDriverService
     {
         var delivery = await LoadMyDeliveryAsync(deliveryId, cancellationToken);
 
-        delivery.PickUp(_timeProvider.GetUtcNow());
+        // A delivery that travels on a truck can only be picked up in Dhaka after the truck arrived.
+        Shipment? shipment = null;
+        if (delivery.ShipmentId != null)
+        {
+            shipment = await _shipmentRepository.GetByIdAsync(delivery.ShipmentId.Value, cancellationToken);
+        }
+
+        delivery.PickUp(shipment, _timeProvider.GetUtcNow());
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return await _dtoBuilder.BuildAsync(delivery, cancellationToken);

@@ -6,6 +6,7 @@ import { api, queryClient } from "../api";
 import { deliveryStatusColors, deliveryStatusLabels } from "../common/deliveryStatus";
 import { getErrorMessage } from "../common/errors";
 import { formatDateTime, formatTaka } from "../common/format";
+import { shipmentStatusLabel } from "../common/shipmentStatus";
 import { CompleteDeliveryModal } from "./CompleteDeliveryModal";
 
 type Delivery = Schema<"DeliveryDto">;
@@ -93,7 +94,16 @@ export function FieldDeliveriesPage() {
                 Being packed at {delivery.hubName ?? "the hub"}.
               </Typography.Text>
             )}
-            {delivery.status === "Packed" && (
+            {/* On a truck that hasn't reached Dhaka: nothing to pick up yet (the API refuses it too). */}
+            {delivery.status === "Packed" && delivery.shipmentId !== null && delivery.shipmentStatus !== "Arrived" && (
+              <Alert type="info" title={`On the truck from ${delivery.hubName ?? "the hub"}: ${shipmentStatusLabel(delivery.shipmentStatus).toLowerCase()}.`} />
+            )}
+            {delivery.status === "Packed" && delivery.shipmentStatus === "Arrived" && (
+              <Button type="primary" size="large" block loading={pickUp.isPending} onClick={() => markPickedUp(delivery)}>
+                Picked up at the Dhaka depot
+              </Button>
+            )}
+            {delivery.status === "Packed" && delivery.shipmentId === null && (
               <Button type="primary" size="large" block loading={pickUp.isPending} onClick={() => markPickedUp(delivery)}>
                 Picked up from {delivery.hubName ?? "the hub"}
               </Button>

@@ -76,6 +76,32 @@ public class DeliveryRepository : IDeliveryRepository
             .FirstOrDefaultAsync(cancellationToken);
     }
 
+    public async Task<List<Delivery>> ListByShipmentsAsync(IReadOnlyCollection<Guid> shipmentIds, CancellationToken cancellationToken)
+    {
+        return await _db.Deliveries
+            .AsNoTracking()
+            .Include(d => d.Crates)
+            .Where(d => d.ShipmentId != null && shipmentIds.Contains(d.ShipmentId.Value))
+            .OrderBy(d => d.Area)
+            .ThenBy(d => d.OrganizationName)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<int> CountByShipmentAsync(Guid shipmentId, CancellationToken cancellationToken)
+    {
+        return await _db.Deliveries.CountAsync(d => d.ShipmentId == shipmentId, cancellationToken);
+    }
+
+    public async Task<List<Delivery>> ListPackedNotShippedAsync(Guid cycleId, Guid hubId, CancellationToken cancellationToken)
+    {
+        return await _db.Deliveries
+            .Include(d => d.Lines)
+            .Include(d => d.Crates)
+            .Where(d => d.CycleId == cycleId && d.HubId == hubId)
+            .Where(d => d.Status == DeliveryStatus.Packed && d.ShipmentId == null)
+            .ToListAsync(cancellationToken);
+    }
+
     public void Add(Delivery delivery)
     {
         _db.Deliveries.Add(delivery);

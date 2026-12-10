@@ -85,7 +85,7 @@ public class FieldPackingController : ControllerBase
     /// <summary>Back to packing (a crate was forgotten), before the driver picks it up.</summary>
     /// <response code="403">`field.no_hub`, `delivery.not_in_your_hub`.</response>
     /// <response code="404">`delivery.not_found`.</response>
-    /// <response code="409">`delivery.not_packed`.</response>
+    /// <response code="409">`delivery.not_packed`, or `delivery.on_shipment` (loaded on a truck).</response>
     [HttpPost("{deliveryId:guid}/reopen")]
     [ProducesResponseType<DeliveryDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]

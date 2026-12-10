@@ -155,6 +155,10 @@ namespace FosolHat.Infrastructure.Fulfillment.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("receiver_name");
 
+                    b.Property<Guid?>("ShipmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shipment_id");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -180,6 +184,9 @@ namespace FosolHat.Infrastructure.Fulfillment.Migrations
                     b.HasIndex("OrderId")
                         .IsUnique()
                         .HasDatabaseName("ix_deliveries_order_id");
+
+                    b.HasIndex("ShipmentId")
+                        .HasDatabaseName("ix_deliveries_shipment_id");
 
                     b.HasIndex("CycleId", "HubId")
                         .HasDatabaseName("ix_deliveries_cycle_id_hub_id");
@@ -243,6 +250,75 @@ namespace FosolHat.Infrastructure.Fulfillment.Migrations
                     b.ToTable("delivery_lines", "fulfillment");
                 });
 
+            modelBuilder.Entity("FosolHat.Domain.Fulfillment.Shipment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("ArrivedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("arrived_at");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CycleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cycle_id");
+
+                    b.Property<DateTimeOffset?>("DispatchedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("dispatched_at");
+
+                    b.Property<Guid>("HubId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("hub_id");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("TruckDriverName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("truck_driver_name");
+
+                    b.Property<string>("TruckDriverPhone")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("truck_driver_phone");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<string>("VehicleNumber")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("vehicle_number");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_shipments");
+
+                    b.HasIndex("CycleId", "HubId")
+                        .HasDatabaseName("ix_shipments_cycle_id_hub_id");
+
+                    b.ToTable("shipments", "fulfillment");
+                });
+
             modelBuilder.Entity("FosolHat.Domain.Fulfillment.Crate", b =>
                 {
                     b.HasOne("FosolHat.Domain.Fulfillment.Delivery", null)
@@ -251,6 +327,15 @@ namespace FosolHat.Infrastructure.Fulfillment.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_crates_deliveries_delivery_id");
+                });
+
+            modelBuilder.Entity("FosolHat.Domain.Fulfillment.Delivery", b =>
+                {
+                    b.HasOne("FosolHat.Domain.Fulfillment.Shipment", null)
+                        .WithMany()
+                        .HasForeignKey("ShipmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("fk_deliveries_shipments_shipment_id");
                 });
 
             modelBuilder.Entity("FosolHat.Domain.Fulfillment.DeliveryLine", b =>

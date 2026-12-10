@@ -170,6 +170,7 @@ public static class DependencyInjection
 
         services.AddScoped<IFulfillmentUnitOfWork>(provider => provider.GetRequiredService<FulfillmentDbContext>());
         services.AddScoped<IDeliveryRepository, DeliveryRepository>();
+        services.AddScoped<IShipmentRepository, ShipmentRepository>();
         services.Configure<DeliveryPhotoSettings>(configuration.GetSection(DeliveryPhotoSettings.SectionName));
         services.AddSingleton<IDeliveryPhotoStorage, LocalDeliveryPhotoStorage>();
 

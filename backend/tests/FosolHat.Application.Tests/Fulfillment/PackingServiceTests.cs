@@ -29,7 +29,7 @@ public class PackingServiceTests
         _hubLookup.ListAsync(Arg.Any<CancellationToken>()).Returns([_myHub]);
         _userLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
 
-        var dtoBuilder = new DeliveryDtoBuilder(_hubLookup, _userLookup);
+        var dtoBuilder = new DeliveryDtoBuilder(_hubLookup, _userLookup, Substitute.For<IShipmentRepository>());
         _service = new PackingService(_deliveryRepository, dtoBuilder, _hubLookup, _currentUser, _unitOfWork, _timeProvider);
     }
 
