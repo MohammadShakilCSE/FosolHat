@@ -25,6 +25,14 @@ public class RefreshTokenRepository : IRefreshTokenRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<int> DeleteExpiredBeforeAsync(DateTimeOffset before, CancellationToken cancellationToken)
+    {
+        // One DELETE statement instead of loading thousands of rows; it runs at once, outside the unit of work.
+        return await _db.RefreshTokens
+            .Where(t => t.ExpiresAt < before)
+            .ExecuteDeleteAsync(cancellationToken);
+    }
+
     public void Add(RefreshToken refreshToken)
     {
         _db.RefreshTokens.Add(refreshToken);

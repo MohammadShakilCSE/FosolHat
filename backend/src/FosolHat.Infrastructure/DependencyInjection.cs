@@ -104,6 +104,9 @@ public static class DependencyInjection
         services.AddScoped<IOtpCodeRepository, OtpCodeRepository>();
         services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
 
+        // Deletes old login codes and long-expired refresh tokens every hour.
+        services.AddHostedService<IdentityCleanupBackgroundService>();
+
         services.AddScoped<IOrganizationRepository, OrganizationRepository>();
 
         // How other business areas (Ordering) read organizations.

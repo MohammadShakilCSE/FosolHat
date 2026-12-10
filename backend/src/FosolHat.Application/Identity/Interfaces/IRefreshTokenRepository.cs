@@ -13,6 +13,11 @@ public interface IRefreshTokenRepository
     /// <summary>The user's tokens that are neither revoked nor expired, tracked (so they can be revoked).</summary>
     Task<List<RefreshToken>> ListActiveForUserAsync(Guid userId, DateTimeOffset now, CancellationToken cancellationToken);
 
+    /// <summary>
+    /// Deletes every token that expired before the given time, straight away (no save needed). Returns how many were deleted.
+    /// </summary>
+    Task<int> DeleteExpiredBeforeAsync(DateTimeOffset before, CancellationToken cancellationToken);
+
     /// <summary>Marks a new token to be inserted on the next save.</summary>
     void Add(RefreshToken refreshToken);
 }

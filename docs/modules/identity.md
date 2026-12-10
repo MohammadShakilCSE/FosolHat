@@ -214,7 +214,12 @@ Schema **`identity`**. Migrations are in `FosolHat.Infrastructure/Identity/Migra
 | `identity.organizations` | `id`, `name`, `type`, `contact_phone`, `delivery_address`, `area`, `market`, `created_at`, `updated_at` | PK `id`; version = `xmin` |
 | `identity.organization_members` | `id`, `organization_id`, `user_id`, `role`, `added_at` | PK `id`; FK `organization_id → organizations.id` (cascade); FK `user_id → users.id` (restrict); **unique** `user_id` (one organization per user) |
 
-Old `otp_codes` and expired `refresh_tokens` rows are not cleaned up yet (see What's next).
+**Cleanup job.** `IdentityCleanupBackgroundService` runs `IIdentityCleanupService.CleanUpAsync` at startup and then every hour:
+
+- `otp_codes` created **more than a day ago** are deleted. The hourly limit on codes only looks at the last hour, so nothing still needs them.
+- `refresh_tokens` that **expired more than 7 days ago** are deleted, used or not. A used token that comes back logs the user out everywhere (someone may have stolen it); keeping tokens a week after they expire keeps that check working for a while.
+
+Each run is one `DELETE` per table (`ExecuteDeleteAsync`), outside the unit of work, and logs how many rows it deleted (counts only, never phone numbers). A failed run is logged and the next one catches up. The two periods are constants in `IdentityCleanupService` (`OtpCodeRetention`, `RefreshTokenRetention`).
 
 ## Settings
 
@@ -260,6 +265,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Domain/Identity/User.cs`, `UserRole.cs`, `OtpCode.cs`, `RefreshToken.cs` | The business objects and rules |
 | `FosolHat.Domain/Common/PhoneNumber.cs`, `FosolHat.Application/Common/BangladeshMobileNumberAttribute.cs` | Phone number normalizing and validation, shared with other areas |
 | `FosolHat.Domain/Identity/Secrets.cs` | Random codes and tokens; SHA-256 hashing |
+| `FosolHat.Application/Identity/Services/IIdentityCleanupService.cs`, `IdentityCleanupService.cs`, `FosolHat.Infrastructure/Identity/IdentityCleanupBackgroundService.cs` | The hourly cleanup of old login codes and refresh tokens |
 | `FosolHat.Domain/Identity/Organization.cs`, `OrganizationMember.cs`, `OrganizationType.cs`, `OrganizationRole.cs` | Buyer organizations and their members |
 | `FosolHat.Application/Identity/Dtos/OrganizationDtos.cs` | Organization shapes with validation |
 | `FosolHat.Application/Identity/Services/IOrganizationService.cs`, `OrganizationService.cs` | The buyer's own organization: create, edit, add and remove staff |
@@ -284,9 +290,8 @@ All paths are under `backend/src/`.
 | `FosolHat.Api/Controllers/Identity/AuthController.cs` | `/auth/*` |
 | `FosolHat.Api/Controllers/Identity/AdminUsersController.cs` | `/admin/users/*` (Admin only) |
 
-Tests: `backend/tests/FosolHat.Domain.Tests/Identity/` (`PhoneNumberTests`, `OtpCodeTests`, `RefreshTokenTests`, `OrganizationTests`) and `backend/tests/FosolHat.Application.Tests/Identity/` (`AuthServiceTests`, `UserAdminServiceTests`, `OrganizationServiceTests` with fake repositories; `RolesTests` keeps `Roles` and `UserRole` in sync).
+Tests: `backend/tests/FosolHat.Domain.Tests/Identity/` (`PhoneNumberTests`, `OtpCodeTests`, `RefreshTokenTests`, `OrganizationTests`) and `backend/tests/FosolHat.Application.Tests/Identity/` (`AuthServiceTests`, `UserAdminServiceTests`, `OrganizationServiceTests`, `IdentityCleanupServiceTests` with fake repositories; `RolesTests` keeps `Roles` and `UserRole` in sync).
 ## What's next
 
 - **More than one organization per user** (e.g. a chef who orders for two restaurants) would need a way to pick the active organization; today a user belongs to one.
-- **Cleanup job** (Hangfire): delete old `otp_codes` and expired `refresh_tokens`.
 - **Deploying behind a proxy:** configure forwarded headers, or the per-IP limit sees every user as the proxy's IP.
