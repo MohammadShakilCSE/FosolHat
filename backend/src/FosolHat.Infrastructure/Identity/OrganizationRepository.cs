@@ -18,6 +18,7 @@ public class OrganizationRepository : IOrganizationRepository
         // Tracked on purpose (no AsNoTracking): services change this organization and then save it.
         return await _db.Organizations
             .Include(o => o.Members)
+            .Include(o => o.Invitations)
             .FirstOrDefaultAsync(o => o.Id == organizationId, cancellationToken);
     }
 
@@ -25,7 +26,25 @@ public class OrganizationRepository : IOrganizationRepository
     {
         return await _db.Organizations
             .Include(o => o.Members)
+            .Include(o => o.Invitations)
             .FirstOrDefaultAsync(o => o.Members.Any(m => m.UserId == userId), cancellationToken);
+    }
+
+    public async Task<Organization?> GetByInvitationIdAsync(Guid invitationId, CancellationToken cancellationToken)
+    {
+        return await _db.Organizations
+            .Include(o => o.Members)
+            .Include(o => o.Invitations)
+            .FirstOrDefaultAsync(o => o.Invitations.Any(i => i.Id == invitationId), cancellationToken);
+    }
+
+    public async Task<List<Organization>> ListInvitingAsync(string phoneNumber, CancellationToken cancellationToken)
+    {
+        return await _db.Organizations
+            .AsNoTracking()
+            .Include(o => o.Invitations)
+            .Where(o => o.Invitations.Any(i => i.PhoneNumber == phoneNumber))
+            .ToListAsync(cancellationToken);
     }
 
     public async Task<List<Organization>> ListAsync(CancellationToken cancellationToken)

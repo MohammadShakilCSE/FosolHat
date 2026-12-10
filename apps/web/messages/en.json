@@ -184,12 +184,14 @@
     },
     "organization": {
       "none": "You haven't set up your business yet.",
-      "already_member": "This person is already part of a business.",
+      "already_member": "This person is already part of your business.",
       "not_owner": "Only the owner can change this.",
-      "user_in_other_organization": "This person already orders for another business.",
-      "member_not_buyer": "This number belongs to the Fosol Hat team; it can't be staff.",
       "not_member": "This person is no longer a member. Reload the page.",
-      "cannot_remove_owner": "The owner can't be removed."
+      "cannot_remove_owner": "The owner can't be removed.",
+      "already_invited": "This number has already been invited.",
+      "too_many_invitations": "Too many invitations are waiting. Cancel some first.",
+      "invitation_not_found": "This invitation no longer exists. Reload the page.",
+      "owner_cannot_leave": "The owner can't leave the business."
     },
     "standing_order": {
       "none": "You have no standing order yet.",
@@ -324,12 +326,22 @@
       "Staff": "Staff"
     },
     "staffPhone": "Staff member's mobile number",
-    "addStaff": "Add staff",
     "remove": "Remove",
     "removeConfirm": "Remove {phone} from your business?",
     "startOrdering": "Order for this week",
     "notABuyer": "Team accounts don't have a business. Log in with a buyer account.",
-    "loadError": "We couldn't load your business. Please try again in a moment."
+    "loadError": "We couldn't load your business. Please try again in a moment.",
+    "inviteStaff": "Invite",
+    "inviteHelp": "They see the invitation when they log in with this number, and join when they accept.",
+    "invitations": "Invited, waiting for an answer",
+    "invitationWaiting": "Invited",
+    "cancelInvitation": "Cancel invitation",
+    "leave": "Leave this business",
+    "leaveConfirm": "Leave {name}? You will no longer see or change its orders.",
+    "invitedTitle": "You have been invited",
+    "invitedIntro": "Join to order together with this business, or set up your own below.",
+    "join": "Join",
+    "decline": "No, thanks"
   },
   "StandingOrder": {
     "title": "Standing order",

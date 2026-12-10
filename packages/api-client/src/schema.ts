@@ -9215,7 +9215,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/organizations/mine/members": {
+    "/organizations/mine/invitations": {
         parameters: {
             query?: never;
             header?: never;
@@ -9225,8 +9225,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Adds a staff member by phone number. If nobody has logged in with that number yet, a Buyer account is created for it,
-         *     so they can log in and order straight away. Owner only.
+         * Invites a phone number to join as staff. Owner only. The person sees the invitation after logging in with that
+         *     number and joins only if they accept. The answer never says whether the number has an account.
          */
         post: {
             parameters: {
@@ -9237,9 +9237,9 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["AddStaffRequest"];
-                    "text/json": components["schemas"]["AddStaffRequest"];
-                    "application/*+json": components["schemas"]["AddStaffRequest"];
+                    "application/json": components["schemas"]["InviteStaffRequest"];
+                    "text/json": components["schemas"]["InviteStaffRequest"];
+                    "application/*+json": components["schemas"]["InviteStaffRequest"];
                 };
             };
             responses: {
@@ -9299,9 +9299,395 @@ export interface paths {
                     };
                 };
                 /**
-                 * @description `organization.already_member`, `organization.user_in_other_organization`, `organization.member_not_buyer`
-                 *     (a Fosol Hat team number), or `request.conflict`.
+                 * @description `organization.already_member` (already in your organization), `organization.already_invited`,
+                 *     `organization.too_many_invitations` (20 waiting), or `request.conflict`.
                  */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizations/mine/invitations/{invitationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Takes back an invitation nobody has answered yet. Owner only. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    invitationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrganizationDto"];
+                        "application/json": components["schemas"]["OrganizationDto"];
+                        "text/json": components["schemas"]["OrganizationDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `organization.not_owner`. */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `organization.none`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `organization.invitation_not_found` (already answered or cancelled) or `request.conflict`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizations/mine/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Leaves the organization (staff only; the owner can't leave). */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `organization.none`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `organization.owner_cannot_leave` or `request.conflict`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizations/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Invitations waiting for the caller's phone number, oldest first. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["MyInvitationDto"][];
+                        "application/json": components["schemas"]["MyInvitationDto"][];
+                        "text/json": components["schemas"]["MyInvitationDto"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizations/invitations/{invitationId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accepts an invitation: the caller joins that organization as staff. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    invitationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["OrganizationDto"];
+                        "application/json": components["schemas"]["OrganizationDto"];
+                        "text/json": components["schemas"]["OrganizationDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `organization.invitation_not_found`: cancelled, already answered, or not for your number. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `organization.already_member` (you already belong to an organization) or `request.conflict`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/organizations/invitations/{invitationId}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Declines an invitation; it is removed. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    invitationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `organization.invitation_not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `request.conflict`. */
                 409: {
                     headers: {
                         [name: string]: unknown;
@@ -14038,11 +14424,6 @@ export interface components {
             /** @description The agent's mobile number. They need an account with the HubAgent role. */
             phoneNumber: string;
         };
-        /** @description Body for adding a staff member. */
-        AddStaffRequest: {
-            /** @description Their Bangladeshi mobile number. They log in with it; an account is created if they have none. */
-            phoneNumber: string;
-        };
         /** @description A manual correction of a wallet. */
         AdjustWalletRequest: {
             /**
@@ -15678,6 +16059,11 @@ export interface components {
         };
         /** Format: binary */
         IFormFile: string;
+        /** @description Body for inviting someone to join as staff. */
+        InviteStaffRequest: {
+            /** @description Their Bangladeshi mobile number. They log in with it and accept the invitation. */
+            phoneNumber: string;
+        };
         /** @description One invoice ready to print: the invoice with its lines, and who it is addressed to. */
         InvoiceDocumentDto: {
             /** @description The invoice with its lines. */
@@ -15843,6 +16229,30 @@ export interface components {
          * @enum {unknown}
          */
         Market: "Dhaka" | "HubLocal";
+        /** @description An invitation for the logged-in user to join an organization as staff. */
+        MyInvitationDto: {
+            /**
+             * Format: uuid
+             * @description Invitation id (to accept or decline it).
+             */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The organization.
+             */
+            organizationId: string;
+            /** @description Its name, so the user knows who is asking. */
+            organizationName: string;
+            /** @description Restaurant, Shop or Household. */
+            organizationType: components["schemas"]["OrganizationType"];
+            /** @description Its neighbourhood. */
+            area: string;
+            /**
+             * Format: date-time
+             * @description When (UTC).
+             */
+            invitedAt: string;
+        };
         /** @description One SMS in the outbox. */
         NotificationDto: {
             /**
@@ -16093,11 +16503,28 @@ export interface components {
             myRole: null | components["schemas"]["OrganizationRole"];
             /** @description Owner first, then staff in the order they were added. */
             members: components["schemas"]["OrganizationMemberDto"][];
+            /** @description Invitations not yet accepted or declined, oldest first. Shown to the owner only; empty for staff. */
+            invitations: components["schemas"]["OrganizationInvitationDto"][];
             /**
              * Format: date-time
              * @description When it was created (UTC).
              */
             createdAt: string;
+        };
+        /** @description An invitation the owner sent and nobody has answered yet. */
+        OrganizationInvitationDto: {
+            /**
+             * Format: uuid
+             * @description Invitation id (to cancel it).
+             */
+            id: string;
+            /** @description Who is invited, "+8801XXXXXXXXX". */
+            phoneNumber: string;
+            /**
+             * Format: date-time
+             * @description When (UTC).
+             */
+            invitedAt: string;
         };
         /** @description A member of an organization. */
         OrganizationMemberDto: {

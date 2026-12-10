@@ -13573,27 +13573,27 @@
         }
       }
     },
-    "/organizations/mine/members": {
+    "/organizations/mine/invitations": {
       "post": {
         "tags": [
           "Organizations"
         ],
-        "summary": "Adds a staff member by phone number. If nobody has logged in with that number yet, a Buyer account is created for it,\r\nso they can log in and order straight away. Owner only.",
+        "summary": "Invites a phone number to join as staff. Owner only. The person sees the invitation after logging in with that\r\nnumber and joins only if they accept. The answer never says whether the number has an account.",
         "requestBody": {
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/AddStaffRequest"
+                "$ref": "#/components/schemas/InviteStaffRequest"
               }
             },
             "text/json": {
               "schema": {
-                "$ref": "#/components/schemas/AddStaffRequest"
+                "$ref": "#/components/schemas/InviteStaffRequest"
               }
             },
             "application/*+json": {
               "schema": {
-                "$ref": "#/components/schemas/AddStaffRequest"
+                "$ref": "#/components/schemas/InviteStaffRequest"
               }
             }
           },
@@ -13701,7 +13701,525 @@
             }
           },
           "409": {
-            "description": "`organization.already_member`, `organization.user_in_other_organization`, `organization.member_not_buyer`\r\n(a Fosol Hat team number), or `request.conflict`.",
+            "description": "`organization.already_member` (already in your organization), `organization.already_invited`,\r\n`organization.too_many_invitations` (20 waiting), or `request.conflict`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organizations/mine/invitations/{invitationId}": {
+      "delete": {
+        "tags": [
+          "Organizations"
+        ],
+        "summary": "Takes back an invitation nobody has answered yet. Owner only.",
+        "parameters": [
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "`organization.not_owner`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`organization.none`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`organization.invitation_not_found` (already answered or cancelled) or `request.conflict`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organizations/mine/leave": {
+      "post": {
+        "tags": [
+          "Organizations"
+        ],
+        "summary": "Leaves the organization (staff only; the owner can't leave).",
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`organization.none`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`organization.owner_cannot_leave` or `request.conflict`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organizations/invitations": {
+      "get": {
+        "tags": [
+          "Organizations"
+        ],
+        "summary": "Invitations waiting for the caller's phone number, oldest first.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MyInvitationDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MyInvitationDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MyInvitationDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organizations/invitations/{invitationId}/accept": {
+      "post": {
+        "tags": [
+          "Organizations"
+        ],
+        "summary": "Accepts an invitation: the caller joins that organization as staff.",
+        "parameters": [
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizationDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`organization.invitation_not_found`: cancelled, already answered, or not for your number.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`organization.already_member` (you already belong to an organization) or `request.conflict`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/organizations/invitations/{invitationId}/decline": {
+      "post": {
+        "tags": [
+          "Organizations"
+        ],
+        "summary": "Declines an invitation; it is removed.",
+        "parameters": [
+          {
+            "name": "invitationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`organization.invitation_not_found`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`request.conflict`.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -20785,19 +21303,6 @@
         },
         "description": "Body for adding a hub agent."
       },
-      "AddStaffRequest": {
-        "required": [
-          "phoneNumber"
-        ],
-        "type": "object",
-        "properties": {
-          "phoneNumber": {
-            "type": "string",
-            "description": "Their Bangladeshi mobile number. They log in with it; an account is created if they have none."
-          }
-        },
-        "description": "Body for adding a staff member."
-      },
       "AdjustWalletRequest": {
         "required": [
           "amount",
@@ -23784,6 +24289,19 @@
         "type": "string",
         "format": "binary"
       },
+      "InviteStaffRequest": {
+        "required": [
+          "phoneNumber"
+        ],
+        "type": "object",
+        "properties": {
+          "phoneNumber": {
+            "type": "string",
+            "description": "Their Bangladeshi mobile number. They log in with it and accept the invitation."
+          }
+        },
+        "description": "Body for inviting someone to join as staff."
+      },
       "InvoiceDocumentDto": {
         "required": [
           "invoice",
@@ -24058,6 +24576,47 @@
           "HubLocal"
         ],
         "description": "Where produce is sold. Each market has its own price list per cycle (Catalog), and each buyer organization\r\nbuys in one market (Identity). Shared by several business areas, so it lives in Common."
+      },
+      "MyInvitationDto": {
+        "required": [
+          "id",
+          "organizationId",
+          "organizationName",
+          "organizationType",
+          "area",
+          "invitedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Invitation id (to accept or decline it).",
+            "format": "uuid"
+          },
+          "organizationId": {
+            "type": "string",
+            "description": "The organization.",
+            "format": "uuid"
+          },
+          "organizationName": {
+            "type": "string",
+            "description": "Its name, so the user knows who is asking."
+          },
+          "organizationType": {
+            "description": "Restaurant, Shop or Household.",
+            "$ref": "#/components/schemas/OrganizationType"
+          },
+          "area": {
+            "type": "string",
+            "description": "Its neighbourhood."
+          },
+          "invitedAt": {
+            "type": "string",
+            "description": "When (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "An invitation for the logged-in user to join an organization as staff."
       },
       "NotificationDto": {
         "required": [
@@ -24502,6 +25061,7 @@
           "market",
           "myRole",
           "members",
+          "invitations",
           "createdAt"
         ],
         "type": "object",
@@ -24553,6 +25113,13 @@
             },
             "description": "Owner first, then staff in the order they were added."
           },
+          "invitations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrganizationInvitationDto"
+            },
+            "description": "Invitations not yet accepted or declined, oldest first. Shown to the owner only; empty for staff."
+          },
           "createdAt": {
             "type": "string",
             "description": "When it was created (UTC).",
@@ -24560,6 +25127,31 @@
           }
         },
         "description": "A buyer organization with its members."
+      },
+      "OrganizationInvitationDto": {
+        "required": [
+          "id",
+          "phoneNumber",
+          "invitedAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Invitation id (to cancel it).",
+            "format": "uuid"
+          },
+          "phoneNumber": {
+            "type": "string",
+            "description": "Who is invited, \"+8801XXXXXXXXX\"."
+          },
+          "invitedAt": {
+            "type": "string",
+            "description": "When (UTC).",
+            "format": "date-time"
+          }
+        },
+        "description": "An invitation the owner sent and nobody has answered yet."
       },
       "OrganizationMemberDto": {
         "required": [

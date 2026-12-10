@@ -35,3 +35,15 @@ export async function loadMyOrganization(accessToken: string): Promise<MyOrganiz
     return { kind: "error" };
   }
 }
+
+type MyInvitation = Schema<"MyInvitationDto">;
+
+/** Invitations waiting for the logged-in user's phone number. Empty when they can't be loaded: the page still works. */
+export async function loadMyInvitations(accessToken: string): Promise<MyInvitation[]> {
+  try {
+    const { data } = await apiClient.GET("/organizations/invitations", { headers: bearer(accessToken) });
+    return data ?? [];
+  } catch {
+    return [];
+  }
+}

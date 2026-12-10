@@ -5,22 +5,26 @@ import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { Link } from "@/i18n/navigation";
 import { OrganizationForm } from "./OrganizationForm";
+import { InvitationList } from "./InvitationList";
 import { StaffList } from "./StaffList";
 
 type Organization = Schema<"OrganizationDto">;
+type MyInvitation = Schema<"MyInvitationDto">;
 
 interface OrganizationManagerProps {
   /** null = the buyer hasn't set one up yet: show the set-up form. */
   initialOrganization: Organization | null;
   /** The logged-in buyer's phone number, suggested as the contact phone. */
   myPhoneNumber: string;
+  /** Businesses that invited this buyer to join as staff (only loaded when they have no business yet). */
+  invitations: MyInvitation[];
 }
 
 /**
  * Without an organization: the set-up form. With one: its details (the owner can edit them) and its members
  * (the owner adds and removes staff). Every change comes back from the API as the whole organization.
  */
-export function OrganizationManager({ initialOrganization, myPhoneNumber }: OrganizationManagerProps) {
+export function OrganizationManager({ initialOrganization, myPhoneNumber, invitations }: OrganizationManagerProps) {
   const t = useTranslations("Organization");
   const [organization, setOrganization] = useState<Organization | null>(initialOrganization);
   const [editing, setEditing] = useState(false);
@@ -28,6 +32,7 @@ export function OrganizationManager({ initialOrganization, myPhoneNumber }: Orga
   if (organization === null) {
     return (
       <div className="mt-6 space-y-6">
+        {invitations.length > 0 && <InvitationList invitations={invitations} onJoined={setOrganization} />}
         <p className="text-lg text-text-secondary">{t("setUpIntro")}</p>
         <OrganizationForm
           mode="create"
@@ -79,7 +84,7 @@ export function OrganizationManager({ initialOrganization, myPhoneNumber }: Orga
         </section>
       )}
 
-      <StaffList organization={organization} isOwner={isOwner} onChanged={setOrganization} />
+      <StaffList organization={organization} isOwner={isOwner} onChanged={setOrganization} onLeft={() => setOrganization(null)} />
 
       <Link
         href="/order"
