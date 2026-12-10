@@ -46,8 +46,8 @@ public class AllocationServiceTests
 
         var dtoBuilder = new AllocationDtoBuilder(_farmerRepository, _hubRepository, _cycleLookup);
         _service = new AllocationService(
-            _allocationRepository, _farmerRepository, _hubRepository, _cycleLookup, _catalogLookup, dtoBuilder, _currentUser, _unitOfWork,
-            _timeProvider);
+            _allocationRepository, _farmerRepository, _hubRepository, _cycleLookup, _catalogLookup, dtoBuilder,
+            new HarvestPhotos(Substitute.For<IHarvestPhotoStorage>()), _currentUser, _unitOfWork, _timeProvider);
     }
 
     [Fact]

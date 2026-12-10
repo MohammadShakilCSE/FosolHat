@@ -8,7 +8,7 @@ Built so far:
 
 - **Hubs, hub agents and farmers**, with admin pages for ops.
 - **Allocations**: for each cycle (week), how much of each product each farmer is asked to bring, at the price list's farmer price. Ops plan them next to the week's demand.
-- **Harvest logs**: on harvest day the agent weighs each delivery and records it as grade `A`, `B` or `Reject`. What the farmer earns follows from these logs.
+- **Harvest logs**: on harvest day the agent weighs each delivery and records it as grade `A`, `B` or `Reject`. What the farmer earns follows from these logs. The agent can add a **photo** of the weighed produce to each weighing.
 - The **field app** for agents (phone-sized pages in the admin app): this week's allocations with weighing, and the hub's farmers.
 
 See "What's next" for what is still missing.
@@ -61,7 +61,7 @@ Rules:
 | `CreatedByUserId`, `CreatedAt`, `UpdatedAt` | Who planned it, and when (UTC) |
 | `HarvestLogs` | Every weighing, oldest first |
 
-A `HarvestLog` has `Quantity` (same rules as above), `Grade` (`A`, `B` or `Reject`), an optional `Note` (max 300), `ReplacesHarvestLogId`, `LoggedByUserId` and `LoggedAt`.
+A `HarvestLog` has `Quantity` (same rules as above), `Grade` (`A`, `B` or `Reject`), an optional `Note` (max 300), `ReplacesHarvestLogId`, `LoggedByUserId`, `LoggedAt` and `PhotoFileName` (null until a photo is added).
 
 Rules:
 
@@ -72,6 +72,8 @@ Rules:
 - The **client chooses the log's id** (a new GUID). Sending the same id again does nothing, so a retry after a lost connection doesn't record the weighing twice. An id already used by another allocation: `harvest_log.id_taken`.
 - **What the farmer earns** (`FarmerAmount`): grade A at `FarmerPrice × (1 + GradeAPremiumPercent / 100)`, grade B at `FarmerPrice`, Reject nothing; each rounded to 2 decimals. Harvesting more or less than planned is allowed.
 - Agents see and weigh only **their hub's** allocations (`allocation.not_in_your_hub`, 403).
+- **Harvest photos:** after a weighing, the agent can add a photo of the produce (JPEG, PNG or WebP, at most 5 MB, checked by the file's first bytes: `harvest_log.photo_invalid`, `harvest_log.photo_too_large`). A new photo replaces the old one, whose file is deleted. The photo is the only thing that changes on a log after it is written. Only a weighing of this allocation that still counts can get a photo (`harvest_log.not_found`, `harvest_log.already_replaced`); the photo of a corrected weighing stays readable. The rules are checked before the file is written, so a refused upload leaves nothing on disk.
+- **Photos are private:** they are kept outside the public files (`HarvestPhotos:Folder` in appsettings, default `private-uploads/harvests`) and served only through the API, to the hub's agents and to ops.
 
 ## API
 
@@ -95,6 +97,7 @@ Rules:
 | POST | `/admin/allocations` | Body `{ cycleId, farmerId, productId, quantity }`. Plans an allocation (201) |
 | PUT | `/admin/allocations/{allocationId}` | Body `{ quantity }`. Changes the quantity |
 | DELETE | `/admin/allocations/{allocationId}` | Deletes an allocation without weighings (204) |
+| GET | `/admin/allocations/{allocationId}/harvest-logs/{harvestLogId}/photo` | The photo of a weighing (image file) |
 
 ### Field (`[Authorize(Roles = HubAgent)]`)
 
@@ -106,6 +109,8 @@ Rules:
 | PUT | `/field/farmers/{farmerId}` | Same body. Only the hub's own farmers |
 | GET | `/field/allocations?cycleId=` | The hub's allocations for a cycle, with the harvest so far. Without `cycleId`: the week of the hub's most recently planned allocation (empty list if none) |
 | POST | `/field/allocations/{allocationId}/harvest-logs` | Body `{ id, quantity, grade, replacesHarvestLogId, note }`. Records a weighing (or a correction). Returns the allocation |
+| POST | `/field/allocations/{allocationId}/harvest-logs/{harvestLogId}/photo` | multipart/form-data with the image in a field named `photo`. Adds or replaces the weighing's photo. Returns the allocation (each log has `hasPhoto`) |
+| GET | `/field/allocations/{allocationId}/harvest-logs/{harvestLogId}/photo` | The photo of a weighing at the agent's hub (image file) |
 
 Example: weighing 12.5 kg of grade A, then correcting it to 12 kg:
 
@@ -144,13 +149,16 @@ POST /field/allocations/01a2.../harvest-logs
 | `harvest_log.id_taken` | 409 | The log id is used by another allocation |
 | `harvest_log.invalid_quantity` / `harvest_log.whole_units_only` | 409 | Same quantity rules for a weighing |
 | `harvest_log.not_found` | 409 | The log to correct isn't part of this allocation |
-| `harvest_log.already_replaced` | 409 | The log to correct was already corrected |
+| `harvest_log.already_replaced` | 409 | The log to correct (or to add a photo to) was already corrected |
+| `harvest_log.photo_invalid` | 400 | The file isn't a JPEG, PNG or WebP image |
+| `harvest_log.photo_too_large` | 400 | The photo is larger than 5 MB |
+| `harvest_log.no_photo` | 404 | The weighing has no photo (or its file is gone) |
 | *(validation)* | 400 | A field missing or too long, or a number that isn't a Bangladeshi mobile number |
 | *(no body)* | 401 / 403 | No valid access token / wrong role |
 
 ## Database
 
-Schema **`supply`**. Migrations are in `FosolHat.Infrastructure/Supply/Migrations/` (`InitialSupply`, `AddAllocationsAndHarvestLogs`), and the history table is `supply.__ef_migrations_history`.
+Schema **`supply`**. Migrations are in `FosolHat.Infrastructure/Supply/Migrations/` (`InitialSupply`, `AddAllocationsAndHarvestLogs`, `AddHarvestPhotos`), and the history table is `supply.__ef_migrations_history`.
 
 | Table | Columns | Keys and indexes |
 |---|---|---|
@@ -158,7 +166,7 @@ Schema **`supply`**. Migrations are in `FosolHat.Infrastructure/Supply/Migration
 | `supply.hub_agents` | `id`, `hub_id`, `user_id`, `added_at` | PK `id`; FK `hub_id → hubs.id` (cascade); **unique** `user_id` (one hub per agent); no FK to users (Identity's schema) |
 | `supply.farmers` | `id`, `hub_id`, `name`, `phone_number`, `village`, `bkash_number` (nullable), `is_active`, `registered_by_user_id`, `created_at`, `updated_at` | PK `id`; FK `hub_id → hubs.id` (restrict); **unique** `phone_number` |
 | `supply.allocations` | `id`, `cycle_id`, `hub_id`, `farmer_id`, `product_id`, `product_name_bn`, `product_name_en`, `unit`, `quantity` (12,3), `farmer_price` (12,2), `grade_a_premium_percent` (5,2), `created_by_user_id`, `created_at`, `updated_at`, `xmin` (row version) | PK `id`; **unique** (`cycle_id`, `farmer_id`, `product_id`); index (`cycle_id`, `hub_id`); FKs to `farmers` and `hubs` (restrict); no FK to cycles or products (other schemas) |
-| `supply.harvest_logs` | `id`, `allocation_id`, `quantity` (12,3), `grade` (text), `replaces_harvest_log_id` (nullable), `note` (nullable), `logged_by_user_id`, `logged_at` | PK `id` (chosen by the client); FK `allocation_id → allocations.id` (restrict) |
+| `supply.harvest_logs` | `id`, `allocation_id`, `quantity` (12,3), `grade` (text), `replaces_harvest_log_id` (nullable), `note` (nullable), `logged_by_user_id`, `logged_at`, `photo_file_name` (nullable, max 100) | PK `id` (chosen by the client); FK `allocation_id → allocations.id` (restrict) |
 
 ## Files
 
@@ -174,7 +182,9 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Supply/Services/IFarmerService.cs`, `FarmerService.cs` | Ops: farmers of every hub |
 | `FosolHat.Application/Supply/Services/IAllocationService.cs`, `AllocationService.cs` | Ops: plan, change and delete allocations |
 | `FosolHat.Application/Supply/Services/AllocationDtoBuilder.cs` | Builds `AllocationDto`s with farmer, hub and cycle names (shared by both services) |
-| `FosolHat.Application/Supply/Services/IFieldService.cs`, `FieldService.cs` | Hub agents: their hub, its farmers, allocations and weighings |
+| `FosolHat.Application/Supply/Services/IFieldService.cs`, `FieldService.cs` | Hub agents: their hub, its farmers, allocations, weighings and their photos |
+| `FosolHat.Application/Supply/Services/HarvestPhotos.cs`, `Interfaces/IHarvestPhotoStorage.cs` | Checking, saving and reading harvest photos (shared by the field and admin services) |
+| `FosolHat.Infrastructure/Supply/LocalHarvestPhotoStorage.cs`, `HarvestPhotoSettings.cs` | Harvest photos as files in a private folder (section `HarvestPhotos`) |
 | `FosolHat.Application/Common/IUserLookup.cs` | How Supply reads users (implemented by Identity) |
 | `FosolHat.Application/Common/ICatalogLookup.cs`, `ICycleLookup.cs` | How Supply reads farmer prices and cycles |
 | `FosolHat.Application/Common/IHubLookup.cs`, `FosolHat.Infrastructure/Supply/HubLookup.cs` | How other areas read hubs: Fulfillment chooses packing hubs and finds the agent's hub |
@@ -191,12 +201,11 @@ Tests: `backend/tests/FosolHat.Domain.Tests/Supply/` (`HubTests`, `FarmerTests`,
 Frontend (admin app, `apps/admin/src/`):
 
 - `pages/hubs/`, `pages/farmers/`: ops manage hubs, agents and farmers.
-- `pages/allocations/`: pick a cycle (and hub); "Ordered vs planned" per product (Ordering's demand next to allocations and harvest), the allocations table, and the "Plan allocation" form.
-- `field/`: the **field app** at `/field`, for users with the HubAgent role (the login page sends them there). Harvest tab: one card per farmer with their products, a "Weigh" form (quantity, grade, note) and "Correct" on each weighing. Farmers tab: search, register, edit.
+- `pages/allocations/`: pick a cycle (and hub); "Ordered vs planned" per product (Ordering's demand next to allocations and harvest), the allocations table (open a row to see its weighings and their photos), and the "Plan allocation" form.
+- `field/`: the **field app** at `/field`, for users with the HubAgent role (the login page sends them there). Harvest tab: one card per farmer with their products, a "Weigh" form (quantity, grade, note), and on each weighing "Photo" (camera on a phone, `HarvestPhotoButton`), "View" and "Correct". `common/HarvestPhotoModal.tsx` shows a photo for both the field app and ops. Farmers tab: search, register, edit.
 
 ## What's next
 
-- **Photos and crate QR codes** on harvest logs (uploads, Fulfillment).
 - **Offline weighing** in the field app (the client-chosen log id already makes retries safe).
 - **Farmer crops** (what each farmer grows), to suggest allocations.
 - Shortfall or surplus adjusting order lines (events to Ordering and Fulfillment). Farmer earnings are already paid through Money's payout batches.

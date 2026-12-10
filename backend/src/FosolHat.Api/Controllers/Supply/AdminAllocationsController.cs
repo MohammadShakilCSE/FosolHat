@@ -88,4 +88,15 @@ public class AdminAllocationsController : ControllerBase
         await _allocationService.DeleteAsync(allocationId, cancellationToken);
         return NoContent();
     }
+
+    /// <summary>The photo the hub agent took of a weighing.</summary>
+    /// <response code="404">`allocation.not_found`, `harvest_log.not_found` or `harvest_log.no_photo`.</response>
+    [HttpGet("{allocationId:guid}/harvest-logs/{harvestLogId:guid}/photo")]
+    [ProducesResponseType<FileContentResult>(StatusCodes.Status200OK, "image/jpeg", "image/png", "image/webp")]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetHarvestPhoto(Guid allocationId, Guid harvestLogId, CancellationToken cancellationToken)
+    {
+        var photo = await _allocationService.GetHarvestPhotoAsync(allocationId, harvestLogId, cancellationToken);
+        return File(photo.Content, photo.ContentType);
+    }
 }

@@ -153,6 +153,8 @@ public static class DependencyInjection
         services.AddScoped<IHubRepository, HubRepository>();
         services.AddScoped<IFarmerRepository, FarmerRepository>();
         services.AddScoped<IAllocationRepository, AllocationRepository>();
+        services.Configure<HarvestPhotoSettings>(configuration.GetSection(HarvestPhotoSettings.SectionName));
+        services.AddSingleton<IHarvestPhotoStorage, LocalHarvestPhotoStorage>();
 
         // How other business areas (Fulfillment: packing hubs) read hubs.
         services.AddScoped<IHubLookup, HubLookup>();

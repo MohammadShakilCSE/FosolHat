@@ -1,10 +1,11 @@
-import { DeleteOutlined, EditOutlined, MessageOutlined, PlusOutlined } from "@ant-design/icons";
+import { CameraOutlined, DeleteOutlined, EditOutlined, MessageOutlined, PlusOutlined } from "@ant-design/icons";
 import type { Schema } from "@fosolhat/api-client";
 import { Alert, App, Button, Card, Flex, Popconfirm, Select, Space, Table, Tag, Typography, type TableColumnsType } from "antd";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { api, queryClient } from "../../api";
 import { getErrorMessage } from "../../common/errors";
+import { HarvestPhotoModal } from "../../common/HarvestPhotoModal";
 import { formatDateTime, formatTaka } from "../../common/format";
 import { PageHeader } from "../../layout/PageHeader";
 import { cycleStatusColors } from "../cycles/cycleStatus";
@@ -13,6 +14,13 @@ import { AllocationFormModal } from "./AllocationFormModal";
 import { buildSupplyRows, type SupplyRow } from "./supplyRows";
 
 type Allocation = Schema<"AllocationDto">;
+type HarvestLog = Schema<"HarvestLogDto">;
+
+// The weighing whose photo is shown, or null.
+interface ShownPhoto {
+  allocationId: string;
+  harvestLogId: string;
+}
 
 // What the form modal shows: closed, planning a new allocation, or changing one.
 type ModalState = { mode: "closed" } | { mode: "create" } | { mode: "edit"; allocation: Allocation };
@@ -42,6 +50,7 @@ export function AllocationsPage() {
   const { message } = App.useApp();
   const [searchParams, setSearchParams] = useSearchParams();
   const [modal, setModal] = useState<ModalState>({ mode: "closed" });
+  const [shownPhoto, setShownPhoto] = useState<ShownPhoto | null>(null);
 
   const cycles = api.useQuery("get", "/admin/cycles");
   const currentCycles = api.useQuery("get", "/cycles/current");
@@ -165,6 +174,56 @@ export function AllocationsPage() {
     },
   ];
 
+  // The weighings of one allocation, shown when its row is expanded.
+  function renderHarvestLogs(allocation: Allocation) {
+    const logColumns: TableColumnsType<HarvestLog> = [
+      { title: "Weighed", render: (_, log) => formatDateTime(log.loggedAt) },
+      { title: "Grade", render: (_, log) => <Tag>{log.grade}</Tag> },
+      {
+        title: "Quantity",
+        align: "right",
+        render: (_, log) => (
+          <span style={{ textDecoration: log.isReplaced ? "line-through" : undefined }}>
+            {`${log.quantity} ${allocation.unit}`}
+          </span>
+        ),
+      },
+      {
+        title: "Note",
+        render: (_, log) => (
+          <Space size={4}>
+            {log.isReplaced && <Typography.Text type="secondary">(corrected)</Typography.Text>}
+            {log.note}
+          </Space>
+        ),
+      },
+      {
+        title: "",
+        align: "right",
+        render: (_, log) =>
+          log.hasPhoto && (
+            <Button
+              size="small"
+              icon={<CameraOutlined />}
+              onClick={() => setShownPhoto({ allocationId: allocation.id, harvestLogId: log.id })}
+            >
+              Photo
+            </Button>
+          ),
+      },
+    ];
+
+    return (
+      <Table<HarvestLog>
+        rowKey="id"
+        size="small"
+        columns={logColumns}
+        dataSource={allocation.harvestLogs}
+        pagination={false}
+      />
+    );
+  }
+
   const supplyRows = buildSupplyRows(demand.data ?? [], allocations.data ?? []);
   const loadError = cycles.error ?? hubs.error ?? allocations.error ?? demand.error;
 
@@ -253,6 +312,7 @@ export function AllocationsPage() {
           pagination={{ pageSize: 50, hideOnSinglePage: true }}
           locale={{ emptyText: "Nothing planned yet." }}
           scroll={{ x: true }}
+          expandable={{ expandedRowRender: renderHarvestLogs, rowExpandable: (row) => row.harvestLogs.length > 0 }}
         />
       </Card>
 
@@ -263,6 +323,15 @@ export function AllocationsPage() {
           defaultHubId={hubId}
           hubs={hubs.data ?? []}
           onClose={() => setModal({ mode: "closed" })}
+        />
+      )}
+
+      {shownPhoto !== null && (
+        <HarvestPhotoModal
+          allocationId={shownPhoto.allocationId}
+          harvestLogId={shownPhoto.harvestLogId}
+          source="admin"
+          onClose={() => setShownPhoto(null)}
         />
       )}
     </>

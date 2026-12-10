@@ -57,6 +57,7 @@ public static class DependencyInjection
         services.AddScoped<IAllocationService, AllocationService>();
         // A helper class shared by the two services above, not a boundary: no interface needed.
         services.AddScoped<AllocationDtoBuilder>();
+        services.AddScoped<HarvestPhotos>();
 
         // Fulfillment
         services.AddScoped<IDeliveryService, DeliveryService>();
