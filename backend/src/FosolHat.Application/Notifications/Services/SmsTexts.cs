@@ -1,5 +1,6 @@
 using System.Globalization;
 using FosolHat.Application.Common;
+using FosolHat.Domain.Common;
 
 namespace FosolHat.Application.Notifications.Services;
 
@@ -36,6 +37,13 @@ public static class SmsTexts
     public static string ComplaintRejected(string productNameBn)
     {
         return $"ফসল হাট: {productNameBn} নিয়ে আপনার অভিযোগটি গ্রহণ করা যায়নি। কারণ ওয়েবসাইটে দেখুন।";
+    }
+
+    /// <summary>"ফসল হাট: আপনার অর্ডার অপেক্ষায় আছে। 11/12 10:00-এর মধ্যে ওয়ালেটে ৳300 যোগ করুন, নইলে বাতিল হবে।"</summary>
+    public static string OrderOnHold(decimal amountToAdd, DateTimeOffset holdUntil)
+    {
+        var until = BangladeshTime.ToLocal(holdUntil).ToString("dd/MM HH:mm", CultureInfo.InvariantCulture);
+        return $"ফসল হাট: আপনার অর্ডার অপেক্ষায় আছে। {until}-এর মধ্যে ওয়ালেটে ৳{Amount(amountToAdd)} যোগ করুন, নইলে বাতিল হবে।";
     }
 
     /// <summary>"ফসল হাট: এই সপ্তাহে Dhamrai hub-এ আনুন: আলু 50 কেজি, ডিম 10 ডজন।"</summary>

@@ -164,4 +164,70 @@ public class OrderTests
 
         Assert.Equal("order.not_draft", exception.Code);
     }
+
+    private Order HeldOrder()
+    {
+        var order = CreateDraft();
+        order.SetLine(_tomato, 2, Now);
+        order.Hold(Cutoff, Cutoff.AddHours(12));
+        return order;
+    }
+
+    [Fact]
+    public void Hold_after_the_cutoff_waits_for_payment_and_nothing_can_change()
+    {
+        var order = HeldOrder();
+
+        Assert.Equal(OrderStatus.OnHold, order.Status);
+        Assert.Equal(Cutoff, order.HeldAt);
+        Assert.Equal(Cutoff.AddHours(12), order.HoldUntil);
+        Assert.Null(order.LockedAt);
+        var exception = Assert.Throws<BusinessRuleException>(() => order.SetLine(_tomato, 5, Cutoff.AddHours(1)));
+        Assert.Equal("order.cutoff_passed", exception.Code);
+    }
+
+    [Fact]
+    public void Hold_before_the_cutoff_or_of_an_empty_order_is_refused()
+    {
+        var full = CreateDraft();
+        full.SetLine(_tomato, 2, Now);
+        var empty = CreateDraft();
+
+        Assert.Equal("order.before_cutoff", Assert.Throws<BusinessRuleException>(() => full.Hold(Now, Cutoff)).Code);
+        Assert.Equal("order.empty", Assert.Throws<BusinessRuleException>(() => empty.Hold(Cutoff, Cutoff.AddHours(1))).Code);
+        Assert.Equal("order.invalid_hold", Assert.Throws<BusinessRuleException>(() => full.Hold(Cutoff, Cutoff)).Code);
+    }
+
+    [Fact]
+    public void Release_makes_a_held_order_final()
+    {
+        var order = HeldOrder();
+
+        order.Release(Cutoff.AddHours(2));
+
+        Assert.Equal(OrderStatus.Locked, order.Status);
+        Assert.Equal(Cutoff.AddHours(2), order.LockedAt);
+    }
+
+    [Fact]
+    public void CancelHold_cancels_a_held_order()
+    {
+        var order = HeldOrder();
+
+        order.CancelHold(Cutoff.AddHours(12));
+
+        Assert.Equal(OrderStatus.Cancelled, order.Status);
+        Assert.Equal(Cutoff.AddHours(12), order.CancelledAt);
+    }
+
+    [Fact]
+    public void Release_or_CancelHold_of_an_order_not_on_hold_is_refused()
+    {
+        var order = CreateDraft();
+        order.SetLine(_tomato, 2, Now);
+        order.Lock(Cutoff);
+
+        Assert.Equal("order.not_on_hold", Assert.Throws<BusinessRuleException>(() => order.Release(Cutoff)).Code);
+        Assert.Equal("order.not_on_hold", Assert.Throws<BusinessRuleException>(() => order.CancelHold(Cutoff)).Code);
+    }
 }

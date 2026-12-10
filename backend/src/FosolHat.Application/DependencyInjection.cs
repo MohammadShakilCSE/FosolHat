@@ -7,6 +7,7 @@ using FosolHat.Application.Identity.Services;
 using FosolHat.Application.Money.Services;
 using FosolHat.Application.Notifications.Services;
 using FosolHat.Application.Support.Services;
+using FosolHat.Application.Ordering;
 using FosolHat.Application.Ordering.Services;
 using FosolHat.Application.Fulfillment.Services;
 using FosolHat.Application.Supply.Services;
@@ -44,6 +45,7 @@ public static class DependencyInjection
         services.AddScoped<IAdminOrderService, AdminOrderService>();
         services.AddScoped<IOrderJobService, OrderJobService>();
         services.AddScoped<IStandingOrderService, StandingOrderService>();
+        AddRuntimeSettings(services, OrderingRuntimeSettings.All);
 
         // Supply
         services.AddScoped<IHubService, HubService>();

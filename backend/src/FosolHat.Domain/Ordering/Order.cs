@@ -74,6 +74,12 @@ public class Order : Entity
     /// <summary>When it was cancelled (UTC), or null.</summary>
     public DateTimeOffset? CancelledAt { get; private set; }
 
+    /// <summary>When the order was put on hold (UTC), or null if it never was.</summary>
+    public DateTimeOffset? HeldAt { get; private set; }
+
+    /// <summary>While on hold: the moment it is cancelled if the wallet still doesn't cover it (UTC).</summary>
+    public DateTimeOffset? HoldUntil { get; private set; }
+
     public IReadOnlyList<OrderLine> Lines => _lines;
 
     /// <summary>What the buyer pays (BDT): the sum of the line totals.</summary>
@@ -176,6 +182,66 @@ public class Order : Entity
         }
 
         UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// At the cut-off, instead of <see cref="Lock"/>: a prepaid buyer's wallet doesn't cover the order, so it waits
+    /// for payment until <paramref name="holdUntil"/> (called by the lock job).
+    /// </summary>
+    public void Hold(DateTimeOffset now, DateTimeOffset holdUntil)
+    {
+        if (Status != OrderStatus.Draft)
+        {
+            throw new BusinessRuleException("order.not_draft", "Only a draft order can be put on hold.");
+        }
+
+        if (now < CutoffAt)
+        {
+            throw new BusinessRuleException("order.before_cutoff", "An order can only be put on hold after the cycle's cut-off.");
+        }
+
+        if (_lines.Count == 0)
+        {
+            throw new BusinessRuleException("order.empty", "An empty order can't be put on hold.");
+        }
+
+        if (holdUntil <= now)
+        {
+            throw new BusinessRuleException("order.invalid_hold", "The hold must end in the future.");
+        }
+
+        Status = OrderStatus.OnHold;
+        HeldAt = now;
+        HoldUntil = holdUntil;
+        UpdatedAt = now;
+    }
+
+    /// <summary>The wallet now covers the held order, or ops release it: it becomes final (Locked) and is delivered.</summary>
+    public void Release(DateTimeOffset now)
+    {
+        EnsureOnHold();
+
+        Status = OrderStatus.Locked;
+        LockedAt = now;
+        UpdatedAt = now;
+    }
+
+    /// <summary>The hold time ran out without payment, or ops cancel it: nothing is delivered.</summary>
+    public void CancelHold(DateTimeOffset now)
+    {
+        EnsureOnHold();
+
+        Status = OrderStatus.Cancelled;
+        CancelledAt = now;
+        UpdatedAt = now;
+    }
+
+    private void EnsureOnHold()
+    {
+        if (Status != OrderStatus.OnHold)
+        {
+            throw new BusinessRuleException("order.not_on_hold", "This order is not on hold.");
+        }
     }
 
     private void EnsureCanBeChanged(DateTimeOffset now)

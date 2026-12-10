@@ -9,6 +9,7 @@
    - Money paid another way is **recorded by ops** as a top-up: cash, bKash, Nagad or bank transfer.
    - When a delivery is **delivered**, a background job **charges** its delivered total. The buyer pays only for what they accepted at the door, so no refund step is needed.
    - A negative balance means the buyer owes us.
+   - A **prepaid** buyer needs enough in the wallet at the cut-off, or their order goes **on hold** until they pay ([Ordering](ordering.md)).
    - Ops can **adjust** a wallet by hand, for example a goodwill credit or a correction, and must give a reason.
    - When ops **credit a complaint** ([Support](support.md)), a background job puts the credit into the wallet.
 2. **Credit terms and weekly invoices.** A buyer is **prepaid** (the default) or ops put them **on credit** with a credit limit and payment days.
@@ -335,7 +336,7 @@ Frontend:
 ## What's next
 
 - **Online top-ups, part 2:** test bKash and Nagad against their sandboxes, add SSLCommerz (cards) or Rocket behind `IPaymentGateway`, handle refunds through the providers' refund APIs, and run a nightly reconciliation against their settlement reports.
-- **Credit, part 2:** count locked but not yet delivered orders against the credit limit; hold prepaid buyers' orders at the cut-off when their wallet can't cover them; send the invoice by SMS; a printable PDF invoice.
+- **Credit, part 2:** count locked but not yet delivered orders against the credit limit; send the invoice by SMS; a printable PDF invoice.
 - **Reports:** sales and farmer purchases per cycle, built from the ledger accounts.
 
 More detail: [docs/architecture.md](../architecture.md), sections 5 and 6.

@@ -19,16 +19,54 @@ public class NotificationJobServiceTests
     private readonly IUserLookup _userLookup = Substitute.For<IUserLookup>();
     private readonly IComplaintLookup _complaintLookup = Substitute.For<IComplaintLookup>();
     private readonly IOrganizationLookup _organizationLookup = Substitute.For<IOrganizationLookup>();
+    private readonly IOrderLookup _orderLookup = Substitute.For<IOrderLookup>();
+    private readonly IBuyerCreditLookup _buyerCreditLookup = Substitute.For<IBuyerCreditLookup>();
     private readonly FixedTimeProvider _timeProvider = new();
     private readonly NotificationJobService _service;
 
     public NotificationJobServiceTests()
     {
         _service = new NotificationJobService(
-            _notificationRepository, _unitOfWork, _smsSender, _deliveryLookup, _userLookup, _complaintLookup, _organizationLookup, _timeProvider,
-            NullLogger<NotificationJobService>.Instance);
+            _notificationRepository, _unitOfWork, _smsSender, _deliveryLookup, _userLookup, _complaintLookup, _organizationLookup, _orderLookup,
+            _buyerCreditLookup, _timeProvider, NullLogger<NotificationJobService>.Instance);
         _userLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
         _notificationRepository.ListExistingKeysAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>()).Returns([]);
+    }
+
+    [Fact]
+    public async Task A_held_order_gets_one_message_with_what_is_missing_and_the_deadline()
+    {
+        var organization = new OrganizationInfo(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5", "Dhanmondi");
+        // 22:00 UTC = 04:00 the next morning in Dhaka.
+        var held = new HeldOrderInfo(Guid.NewGuid(), organization.Id, 1200, new DateTimeOffset(2026, 12, 10, 22, 0, 0, TimeSpan.Zero));
+        _orderLookup.ListHeldSinceAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([held]);
+        _organizationLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([organization]);
+        _buyerCreditLookup.GetAsync(organization.Id, Arg.Any<CancellationToken>()).Returns(new BuyerCreditInfo(false, 900, 0, false));
+
+        var queued = await _service.QueueOrderOnHoldMessagesAsync(CancellationToken.None);
+
+        Assert.Equal(1, queued);
+        _notificationRepository.Received(1).Add(Arg.Is<Notification>(n =>
+            n.Template == NotificationTemplate.OrderOnHold
+            && n.RecipientPhone == "+8801711111111"
+            && n.Text.Contains("৳300")
+            && n.Text.Contains("11/12 04:00")
+            && n.DedupeKey == $"order-on-hold:{held.OrderId}"));
+    }
+
+    [Fact]
+    public async Task A_held_order_already_paid_gets_no_message()
+    {
+        var organization = new OrganizationInfo(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5", "Dhanmondi");
+        var held = new HeldOrderInfo(Guid.NewGuid(), organization.Id, 1200, _timeProvider.Now.AddHours(10));
+        _orderLookup.ListHeldSinceAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([held]);
+        _organizationLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([organization]);
+        _buyerCreditLookup.GetAsync(organization.Id, Arg.Any<CancellationToken>()).Returns(new BuyerCreditInfo(false, 1500, 0, false));
+
+        var queued = await _service.QueueOrderOnHoldMessagesAsync(CancellationToken.None);
+
+        Assert.Equal(0, queued);
+        _notificationRepository.DidNotReceive().Add(Arg.Any<Notification>());
     }
 
     [Fact]

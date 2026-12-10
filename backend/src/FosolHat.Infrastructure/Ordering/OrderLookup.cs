@@ -36,4 +36,21 @@ public class OrderLookup : IOrderLookup
 
         return result;
     }
+
+    public async Task<List<HeldOrderInfo>> ListHeldSinceAsync(DateTimeOffset since, CancellationToken cancellationToken)
+    {
+        var orders = await _db.Orders
+            .AsNoTracking()
+            .Include(o => o.Lines)
+            .Where(o => o.Status == OrderStatus.OnHold && o.HeldAt >= since)
+            .ToListAsync(cancellationToken);
+
+        var result = new List<HeldOrderInfo>();
+        foreach (var order in orders)
+        {
+            result.Add(new HeldOrderInfo(order.Id, order.OrganizationId, order.Total, order.HoldUntil ?? order.UpdatedAt));
+        }
+
+        return result;
+    }
 }

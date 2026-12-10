@@ -16,6 +16,7 @@ const templateLabels: Record<NotificationTemplate, string> = {
   DeliveryCompleted: "Delivered",
   FarmerAllocation: "Farmer allocation",
   ComplaintResolved: "Complaint resolved",
+  OrderOnHold: "Order on hold",
 };
 
 const statusColors: Record<NotificationStatus, string> = {

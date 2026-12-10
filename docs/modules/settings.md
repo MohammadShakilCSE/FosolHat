@@ -31,6 +31,8 @@ Settings lets admins **switch features on or off and change limits while the API
 | `identity.otp.max_wrong_attempts` | Integer | 5 | 1–10 | Wrong guesses per code |
 | `cycles.auto_open_enabled` | Boolean | `true` | | Open each schedule's new cycle automatically ([Cycles](cycles.md)) |
 | `cycles.auto_lock_enabled` | Boolean | `true` | | Lock cycles automatically at their cut-off |
+| `ordering.prepaid_hold_enabled` | Boolean | `true` | | Put a prepaid buyer's order on hold at the cut-off when their wallet doesn't cover it ([Ordering](ordering.md)) |
+| `ordering.prepaid_hold_hours` | Integer | 12 | 1–72 | How long a held order waits for payment before it is cancelled |
 
 Keep this table up to date when a business area adds a setting.
 

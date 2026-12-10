@@ -2,6 +2,7 @@ using FosolHat.Application.Common;
 using FosolHat.Application.Ordering.Dtos;
 using FosolHat.Application.Ordering.Interfaces;
 using FosolHat.Domain.Ordering;
+using Microsoft.Extensions.Logging;
 
 namespace FosolHat.Application.Ordering.Services;
 
@@ -9,11 +10,56 @@ public class AdminOrderService : IAdminOrderService
 {
     private readonly IOrderRepository _orderRepository;
     private readonly IOrganizationLookup _organizationLookup;
+    private readonly IOrderingUnitOfWork _unitOfWork;
+    private readonly ICurrentUser _currentUser;
+    private readonly TimeProvider _timeProvider;
+    private readonly ILogger<AdminOrderService> _logger;
 
-    public AdminOrderService(IOrderRepository orderRepository, IOrganizationLookup organizationLookup)
+    public AdminOrderService(
+        IOrderRepository orderRepository,
+        IOrganizationLookup organizationLookup,
+        IOrderingUnitOfWork unitOfWork,
+        ICurrentUser currentUser,
+        TimeProvider timeProvider,
+        ILogger<AdminOrderService> logger)
     {
         _orderRepository = orderRepository;
         _organizationLookup = organizationLookup;
+        _unitOfWork = unitOfWork;
+        _currentUser = currentUser;
+        _timeProvider = timeProvider;
+        _logger = logger;
+    }
+
+    public async Task<OrderDto> ReleaseHoldAsync(Guid orderId, CancellationToken cancellationToken)
+    {
+        var order = await GetTrackedAsync(orderId, cancellationToken);
+        order.Release(_timeProvider.GetUtcNow());
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation("Order {OrderId} released from hold by user {UserId}", order.Id, _currentUser.UserId);
+        return OrderDto.From(order);
+    }
+
+    public async Task<OrderDto> CancelHoldAsync(Guid orderId, CancellationToken cancellationToken)
+    {
+        var order = await GetTrackedAsync(orderId, cancellationToken);
+        order.CancelHold(_timeProvider.GetUtcNow());
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        _logger.LogInformation("Held order {OrderId} cancelled by user {UserId}", order.Id, _currentUser.UserId);
+        return OrderDto.From(order);
+    }
+
+    private async Task<Order> GetTrackedAsync(Guid orderId, CancellationToken cancellationToken)
+    {
+        var order = await _orderRepository.GetByIdAsync(orderId, cancellationToken);
+        if (order == null)
+        {
+            throw new NotFoundException("order.not_found", "There is no order with this id.");
+        }
+
+        return order;
     }
 
     public async Task<List<AdminOrderSummaryDto>> GetAllAsync(Guid? cycleId, OrderStatus? status, CancellationToken cancellationToken)
@@ -30,7 +76,7 @@ public class AdminOrderService : IAdminOrderService
             namesById.TryGetValue(order.OrganizationId, out var organizationName);
             result.Add(new AdminOrderSummaryDto(
                 order.Id, order.CycleId, order.OrganizationId, organizationName, order.Market, order.Status, order.FromStandingOrder,
-                order.Lines.Count, order.Total, order.UpdatedAt));
+                order.Lines.Count, order.Total, order.UpdatedAt, order.Status == OrderStatus.OnHold ? order.HoldUntil : null));
         }
 
         return result;

@@ -7,8 +7,9 @@ import { formatDateTime, formatTaka } from "../../common/format";
 import { PageHeader } from "../../layout/PageHeader";
 import { cycleStatusColors } from "../cycles/cycleStatus";
 import { cycleLabel } from "../price-lists/cycleLabel";
+import { HeldOrderActions } from "./HeldOrderActions";
 import { OrderLines } from "./OrderLines";
-import { orderStatusColors, orderStatuses } from "./orderStatus";
+import { orderStatusColors, orderStatusLabels, orderStatuses } from "./orderStatus";
 
 type OrderSummary = Schema<"AdminOrderSummaryDto">;
 type ProductDemand = Schema<"ProductDemandDto">;
@@ -31,11 +32,15 @@ const orderColumns: TableColumnsType<OrderSummary> = [
     title: "Status",
     render: (_, order) => (
       <Space size={4}>
-        <Tag color={orderStatusColors[order.status]}>{order.status}</Tag>
+        <Tag color={orderStatusColors[order.status]}>{orderStatusLabels[order.status]}</Tag>
         {/* Filled in automatically from the buyer's standing order (they may have changed it since). */}
         {order.fromStandingOrder && <Tag>Standing</Tag>}
       </Space>
     ),
+  },
+  {
+    title: "Waiting for payment",
+    render: (_, order) => order.status === "OnHold" && <HeldOrderActions order={order} />,
   },
   { title: "Products", dataIndex: "lineCount", align: "right" },
   { title: "Total", align: "right", render: (_, order) => formatTaka(order.total) },
@@ -89,7 +94,7 @@ export function OrdersPage() {
     <>
       <PageHeader
         title="Orders"
-        description="What buyers ordered each week. Orders can change until the cut-off; then they are locked automatically."
+        description="What buyers ordered each week. Orders can change until the cut-off; then they are locked automatically. A prepaid buyer's order their wallet doesn't cover goes on hold until they pay."
       />
 
       <Space style={{ marginBottom: 16 }} wrap size="middle">
@@ -134,7 +139,7 @@ export function OrdersPage() {
         title="Orders"
         extra={
           <Segmented<StatusFilter>
-            options={["All", ...orderStatuses]}
+            options={[{ value: "All", label: "All" }, ...orderStatuses.map((s) => ({ value: s, label: orderStatusLabels[s] }))]}
             value={status}
             onChange={(value) => choose(cycle?.id, value)}
           />

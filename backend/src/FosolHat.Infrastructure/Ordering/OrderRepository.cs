@@ -66,6 +66,14 @@ public class OrderRepository : IOrderRepository
             .ToListAsync(cancellationToken);
     }
 
+    public async Task<List<Order>> ListOnHoldAsync(CancellationToken cancellationToken)
+    {
+        return await _db.Orders
+            .Include(o => o.Lines)
+            .Where(o => o.Status == OrderStatus.OnHold)
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<List<Guid>> ListOrganizationIdsForCycleAsync(Guid cycleId, CancellationToken cancellationToken)
     {
         return await _db.Orders

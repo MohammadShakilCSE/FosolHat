@@ -1,14 +1,24 @@
 namespace FosolHat.Application.Common;
 
 /// <summary>
-/// Read-only facts about buyers' orders, for business areas other than Ordering (Fulfillment: what to pack and deliver).
+/// Read-only facts about buyers' orders, for business areas other than Ordering (Fulfillment: what to pack and deliver; Notifications: orders waiting for payment).
 /// Implemented by the Ordering area in Infrastructure.
 /// </summary>
 public interface IOrderLookup
 {
     /// <summary>The cycle's locked orders (final after the cut-off), with their lines.</summary>
     Task<List<LockedOrderInfo>> ListLockedAsync(Guid cycleId, CancellationToken cancellationToken);
+
+    /// <summary>Orders put on hold since <paramref name="since"/> that are still on hold (Notifications: "please pay").</summary>
+    Task<List<HeldOrderInfo>> ListHeldSinceAsync(DateTimeOffset since, CancellationToken cancellationToken);
 }
+
+/// <summary>An order waiting for a prepaid buyer's payment.</summary>
+/// <param name="OrderId">Order id.</param>
+/// <param name="OrganizationId">The buyer organization.</param>
+/// <param name="Total">The order total (BDT).</param>
+/// <param name="HoldUntil">When it is cancelled unless the wallet covers it (UTC).</param>
+public record HeldOrderInfo(Guid OrderId, Guid OrganizationId, decimal Total, DateTimeOffset HoldUntil);
 
 /// <summary>A locked order, as other business areas see it.</summary>
 /// <param name="Id">Order id.</param>

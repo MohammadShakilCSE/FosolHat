@@ -14,4 +14,7 @@ public enum NotificationTemplate
 
     /// <summary>To the buyer: their complaint was credited or rejected.</summary>
     ComplaintResolved,
+
+    /// <summary>To the buyer: their order is on hold until they add money to the wallet.</summary>
+    OrderOnHold,
 }

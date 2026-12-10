@@ -72,6 +72,13 @@ async function OrderDetails({
 
   const canComplain = delivery?.deliveredAt != null && isWithinComplaintWindow(delivery.deliveredAt);
 
+  // On hold: say how much is still missing from the wallet (the wallet is read only for held orders).
+  let amountToAdd = 0;
+  if (order.status === "OnHold") {
+    const { data: wallet } = await apiClient.GET("/wallet", { headers: bearer(accessToken) });
+    amountToAdd = Math.max(0, order.total - (wallet?.balance ?? 0));
+  }
+
   return (
     <div className="space-y-6">
       <div>
@@ -83,6 +90,24 @@ async function OrderDetails({
         </h1>
         <p className="mt-2 text-lg text-text-secondary">{statusLine(order, t)}</p>
       </div>
+
+      {order.status === "OnHold" && order.holdUntil && (
+        <section className="rounded-lg border border-danger/30 bg-danger/10 p-6">
+          <h2 className="text-lg font-bold text-danger">{t("OrderDetails.onHoldTitle")}</h2>
+          <p className="mt-2">
+            {t("OrderDetails.onHoldText", {
+              amount: taka(amountToAdd),
+              until: format.dateTime(new Date(order.holdUntil), dateTime),
+            })}
+          </p>
+          <Link
+            href="/wallet"
+            className="mt-4 inline-block rounded-md bg-primary px-6 py-3 font-semibold text-text-on-primary transition-colors duration-200 hover:bg-primary-hover"
+          >
+            {t("OrderDetails.addMoney")}
+          </Link>
+        </section>
+      )}
 
       {order.status === "Locked" && (
         <section className="rounded-lg border border-border bg-surface p-6 shadow-sm">
