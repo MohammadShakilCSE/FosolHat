@@ -11,6 +11,7 @@ import { AdminLayout } from "./layout/AdminLayout";
 import { AllocationsPage } from "./pages/allocations/AllocationsPage";
 import { CategoriesPage } from "./pages/categories/CategoriesPage";
 import { CycleSchedulesPage } from "./pages/cycles/CycleSchedulesPage";
+import { ComplaintReportPage } from "./pages/complaints/ComplaintReportPage";
 import { ComplaintsPage } from "./pages/complaints/ComplaintsPage";
 import { CyclesPage } from "./pages/cycles/CyclesPage";
 import { DeliveriesPage } from "./pages/deliveries/DeliveriesPage";
@@ -69,6 +70,7 @@ export function AppRoutes() {
           <Route path="reports" element={<ReportsPage />} />
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="complaints" element={<ComplaintsPage />} />
+          <Route path="complaint-report" element={<ComplaintReportPage />} />
           <Route path="cycles" element={<CyclesPage />} />
           <Route path="cycle-schedules" element={<CycleSchedulesPage />} />
           <Route path="users" element={<UsersPage />} />

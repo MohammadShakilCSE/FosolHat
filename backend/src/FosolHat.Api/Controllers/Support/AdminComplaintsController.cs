@@ -20,10 +20,12 @@ namespace FosolHat.Api.Controllers.Support;
 public class AdminComplaintsController : ControllerBase
 {
     private readonly IAdminComplaintService _complaintService;
+    private readonly IComplaintReportService _reportService;
 
-    public AdminComplaintsController(IAdminComplaintService complaintService)
+    public AdminComplaintsController(IAdminComplaintService complaintService, IComplaintReportService reportService)
     {
         _complaintService = complaintService;
+        _reportService = reportService;
     }
 
     /// <summary>Complaints, at most 200: open ones oldest first, others newest first.</summary>
@@ -35,6 +37,24 @@ public class AdminComplaintsController : ControllerBase
     {
         var complaints = await _complaintService.GetAllAsync(status, cancellationToken);
         return Ok(complaints);
+    }
+
+    /// <summary>
+    /// Complaints in a period per product, packing hub and farmer (traced through the week's harvest), to find quality
+    /// problems at the source. Rejected complaints only count in the totals.
+    /// </summary>
+    /// <param name="from">First day (Bangladesh date, e.g. 2026-11-12). Default: 29 days before <paramref name="to"/>.</param>
+    /// <param name="to">Last day, included. Default: today.</param>
+    /// <param name="cancellationToken">Cancelled when the caller disconnects.</param>
+    /// <response code="400">`report.invalid_period`: the first day is after the last, or more than 366 days.</response>
+    [HttpGet("report")]
+    [ProducesResponseType<ComplaintReportDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    public async Task<ActionResult<ComplaintReportDto>> GetReport(
+        [FromQuery] DateOnly? from, [FromQuery] DateOnly? to, CancellationToken cancellationToken)
+    {
+        var report = await _reportService.GetAsync(from, to, cancellationToken);
+        return Ok(report);
     }
 
     /// <summary>The complaint's photo.</summary>

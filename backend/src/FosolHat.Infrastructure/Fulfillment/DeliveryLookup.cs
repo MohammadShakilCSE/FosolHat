@@ -82,6 +82,15 @@ public class DeliveryLookup : IDeliveryLookup
         return result;
     }
 
+    public async Task<List<DeliveryPlaceInfo>> ListPlacesAsync(IReadOnlyCollection<Guid> deliveryIds, CancellationToken cancellationToken)
+    {
+        return await _db.Deliveries
+            .AsNoTracking()
+            .Where(d => deliveryIds.Contains(d.Id))
+            .Select(d => new DeliveryPlaceInfo(d.Id, d.CycleId, d.HubId))
+            .ToListAsync(cancellationToken);
+    }
+
     public async Task<List<DeliveredOrderDetailsInfo>> ListDeliveredForOrganizationAsync(
         Guid organizationId, DateTimeOffset deliveredSince, CancellationToken cancellationToken)
     {

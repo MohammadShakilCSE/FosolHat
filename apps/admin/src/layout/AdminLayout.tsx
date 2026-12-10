@@ -17,6 +17,7 @@ import {
   IdcardOutlined,
   LogoutOutlined,
   MessageOutlined,
+  PieChartOutlined,
   ProfileOutlined,
   ScheduleOutlined,
   SettingOutlined,
@@ -73,6 +74,7 @@ export function AdminLayout() {
     ] },
     { type: "group", label: "Support", children: [
       { key: "/admin/complaints", icon: <CustomerServiceOutlined />, label: "Complaints" },
+      { key: "/admin/complaint-report", icon: <PieChartOutlined />, label: "Complaint report" },
     ] },
     { type: "group", label: "Cycles", children: [
       { key: "/admin/cycles", icon: <CalendarOutlined />, label: "Cycles" },

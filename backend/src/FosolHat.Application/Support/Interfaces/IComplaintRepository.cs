@@ -17,6 +17,9 @@ public interface IComplaintRepository
     /// <summary>Complaints about these deliveries (to mark products already reported).</summary>
     Task<List<Complaint>> ListForDeliveriesAsync(IReadOnlyCollection<Guid> deliveryIds, CancellationToken cancellationToken);
 
+    /// <summary>Complaints reported at or after <paramref name="from"/> and before <paramref name="toExclusive"/> (read-only).</summary>
+    Task<List<Complaint>> ListCreatedBetweenAsync(DateTimeOffset from, DateTimeOffset toExclusive, CancellationToken cancellationToken);
+
     /// <summary>True when the delivery already has a complaint about this product.</summary>
     Task<bool> ExistsAsync(Guid deliveryId, Guid productId, CancellationToken cancellationToken);
 
