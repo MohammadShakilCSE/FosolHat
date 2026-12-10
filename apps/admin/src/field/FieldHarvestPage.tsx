@@ -1,4 +1,5 @@
 import type { Schema } from "@fosolhat/api-client";
+import { CloudUploadOutlined } from "@ant-design/icons";
 import { Alert, Button, Card, Empty, Flex, Space, Spin, Tag, Typography } from "antd";
 import { useState } from "react";
 import { api } from "../api";
@@ -9,6 +10,8 @@ import { colors } from "../theme";
 import { gradeColors } from "./grades";
 import { HarvestPhotoButton } from "./HarvestPhotoButton";
 import { LogHarvestModal } from "./LogHarvestModal";
+import { PendingWeighings } from "./PendingWeighings";
+import { discardPendingWeighing, usePendingWeighings } from "./weighingQueue";
 
 type Allocation = Schema<"AllocationDto">;
 type HarvestLog = Schema<"HarvestLogDto">;
@@ -57,25 +60,34 @@ function groupByFarmer(allocations: Allocation[]): FarmerGroup[] {
 export function FieldHarvestPage() {
   const [modal, setModal] = useState<ModalState>({ mode: "closed" });
   const [shownPhoto, setShownPhoto] = useState<ShownPhoto | null>(null);
+  const pending = usePendingWeighings();
+
   const allocations = api.useQuery("get", "/field/allocations");
 
-  if (allocations.isLoading) {
+  // Once loaded, the list stays on screen when the connection drops (a failed refresh keeps the old data).
+  if (allocations.data === undefined) {
+    if (allocations.error) {
+      return <Alert type="error" title={getErrorMessage(allocations.error)} />;
+    }
     return <Spin style={{ display: "block", margin: "48px auto" }} />;
   }
 
-  if (allocations.error) {
-    return <Alert type="error" title={getErrorMessage(allocations.error)} />;
-  }
-
-  const list = allocations.data ?? [];
+  const list = allocations.data;
   if (list.length === 0) {
-    return <Empty description="Nothing is planned for your hub yet." />;
+    return (
+      <>
+        <PendingWeighings allocations={list} />
+        <Empty description="Nothing is planned for your hub yet." />
+      </>
+    );
   }
 
   const openDate = list[0].cycleOpenDate;
 
   return (
     <>
+      <PendingWeighings allocations={list} />
+
       {openDate !== null && (
         <Typography.Paragraph type="secondary">Week opened {formatDate(openDate)}</Typography.Paragraph>
       )}
@@ -153,6 +165,32 @@ export function FieldHarvestPage() {
                     </Space>
                   </Flex>
                 ))}
+
+                {/* Weighings saved on the phone that haven't reached the server yet: not in the totals above. */}
+                {pending
+                  .filter((weighing) => weighing.allocationId === allocation.id && weighing.error === null)
+                  .map((weighing) => (
+                    <Flex
+                      key={weighing.id}
+                      className="pending-weighing"
+                      justify="space-between"
+                      align="center"
+                      gap={8}
+                      style={{ marginTop: 8 }}
+                    >
+                      <Space size={6} wrap>
+                        <Tag color={gradeColors[weighing.grade]}>{weighing.grade}</Tag>
+                        <span>
+                          {weighing.quantity} {allocation.unit}
+                        </span>
+                        <Tag icon={<CloudUploadOutlined />}>Not sent yet</Tag>
+                        {weighing.replacesHarvestLogId !== null && <Typography.Text type="secondary">(correction)</Typography.Text>}
+                      </Space>
+                      <Button size="small" danger type="text" onClick={() => discardPendingWeighing(weighing.id)}>
+                        Discard
+                      </Button>
+                    </Flex>
+                  ))}
               </div>
             ))}
           </Card>

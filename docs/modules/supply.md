@@ -9,7 +9,7 @@ Built so far:
 - **Hubs, hub agents and farmers**, with admin pages for ops.
 - **Allocations**: for each cycle (week), how much of each product each farmer is asked to bring, at the price list's farmer price. Ops plan them next to the week's demand.
 - **Harvest logs**: on harvest day the agent weighs each delivery and records it as grade `A`, `B` or `Reject`. What the farmer earns follows from these logs. The agent can add a **photo** of the weighed produce to each weighing.
-- The **field app** for agents (phone-sized pages in the admin app): this week's allocations with weighing, and the hub's farmers.
+- The **field app** for agents (phone-sized pages in the admin app): this week's allocations with weighing (also **without a connection**), and the hub's farmers.
 
 See "What's next" for what is still missing.
 
@@ -202,11 +202,11 @@ Frontend (admin app, `apps/admin/src/`):
 
 - `pages/hubs/`, `pages/farmers/`: ops manage hubs, agents and farmers.
 - `pages/allocations/`: pick a cycle (and hub); "Ordered vs planned" per product (Ordering's demand next to allocations and harvest), the allocations table (open a row to see its weighings and their photos), and the "Plan allocation" form.
-- `field/`: the **field app** at `/field`, for users with the HubAgent role (the login page sends them there). Harvest tab: one card per farmer with their products, a "Weigh" form (quantity, grade, note), and on each weighing "Photo" (camera on a phone, `HarvestPhotoButton`), "View" and "Correct". `common/HarvestPhotoModal.tsx` shows a photo for both the field app and ops. Farmers tab: search, register, edit.
+- `field/`: the **field app** at `/field`, for users with the HubAgent role (the login page sends them there). Harvest tab: one card per farmer with their products, a "Weigh" form (quantity, grade, note), and on each weighing "Photo" (camera on a phone, `HarvestPhotoButton`), "View" and "Correct". `common/HarvestPhotoModal.tsx` shows a photo for both the field app and ops.
+- **Offline weighing** (`field/weighingQueue.ts`, `PendingWeighings.tsx`): when the phone has no network, or the request can't reach the server, the weighing is kept in the browser's localStorage (one list per user) and shown as "Not sent yet". It is sent by itself when the connection is back (and every 30 seconds while something waits), or with "Send now". Because the id was chosen on the phone, a weighing that did reach the server before the connection dropped isn't recorded twice. A weighing the API refuses (for example, the allocation was deleted) is shown with the reason until the agent discards it. The page itself must stay open: reloading it needs a connection (there is no service worker). Photos need a connection. Farmers tab: search, register, edit.
 
 ## What's next
 
-- **Offline weighing** in the field app (the client-chosen log id already makes retries safe).
 - **Farmer crops** (what each farmer grows), to suggest allocations.
 - Shortfall or surplus adjusting order lines (events to Ordering and Fulfillment). Farmer earnings are already paid through Money's payout batches.
 

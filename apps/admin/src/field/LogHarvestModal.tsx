@@ -3,6 +3,7 @@ import { App, Form, Input, InputNumber, Modal, Segmented, Typography } from "ant
 import { useState } from "react";
 import { api, queryClient } from "../api";
 import { getErrorMessage } from "../common/errors";
+import { addPendingWeighing, isNetworkError, type PendingWeighing } from "./weighingQueue";
 
 type Allocation = Schema<"AllocationDto">;
 type HarvestLog = Schema<"HarvestLogDto">;
@@ -35,25 +36,35 @@ export function LogHarvestModal({ allocation, replaces, onClose }: Props) {
 
   async function save(values: LogHarvestFormValues) {
     const note = values.note !== undefined && values.note.trim() !== "" ? values.note.trim() : null;
+    const body = { id: logId, quantity: values.quantity, grade: values.grade, replacesHarvestLogId: replaces?.id ?? null, note };
+
+    // No network: don't even try, keep it on the phone.
+    if (!navigator.onLine) {
+      saveOnPhone(body);
+      return;
+    }
 
     try {
-      await logHarvest.mutateAsync({
-        params: { path: { allocationId: allocation.id } },
-        body: {
-          id: logId,
-          quantity: values.quantity,
-          grade: values.grade,
-          replacesHarvestLogId: replaces?.id ?? null,
-          note,
-        },
-      });
+      await logHarvest.mutateAsync({ params: { path: { allocationId: allocation.id } }, body });
     } catch (error) {
-      message.error(getErrorMessage(error));
+      // The server couldn't be reached (weak signal): keep it on the phone. Sending it again later is safe because
+      // the id stays the same. An answer from the API (a broken rule) is shown, so the agent can fix the numbers.
+      if (isNetworkError(error)) {
+        saveOnPhone(body);
+      } else {
+        message.error(getErrorMessage(error));
+      }
       return;
     }
 
     message.success(replaces === null ? "Weighing saved" : "Weighing corrected");
     await queryClient.invalidateQueries({ queryKey: ["get", "/field/allocations"] });
+    onClose();
+  }
+
+  function saveOnPhone(body: Omit<PendingWeighing, "allocationId" | "savedAt" | "error">) {
+    addPendingWeighing({ ...body, allocationId: allocation.id, savedAt: new Date().toISOString(), error: null });
+    message.warning("No connection: the weighing is saved on this phone and will be sent automatically.");
     onClose();
   }
 
