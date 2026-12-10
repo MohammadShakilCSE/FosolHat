@@ -16,11 +16,13 @@ import { FarmersPage } from "./pages/farmers/FarmersPage";
 import { HomePage } from "./pages/HomePage";
 import { HubsPage } from "./pages/hubs/HubsPage";
 import { OrdersPage } from "./pages/orders/OrdersPage";
+import { PayoutsPage } from "./pages/payouts/PayoutsPage";
 import { OrganizationsPage } from "./pages/organizations/OrganizationsPage";
 import { PriceListsPage } from "./pages/price-lists/PriceListsPage";
 import { ProductsPage } from "./pages/products/ProductsPage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
 import { UsersPage } from "./pages/users/UsersPage";
+import { WalletsPage } from "./pages/wallets/WalletsPage";
 
 /** Every URL of the app. Pages under /admin need an Ops or Admin login; pages under /field a HubAgent or Driver login. */
 export function AppRoutes() {
@@ -46,6 +48,8 @@ export function AppRoutes() {
           <Route path="farmers" element={<FarmersPage />} />
           <Route path="allocations" element={<AllocationsPage />} />
           <Route path="deliveries" element={<DeliveriesPage />} />
+          <Route path="wallets" element={<WalletsPage />} />
+          <Route path="payouts" element={<PayoutsPage />} />
           <Route path="cycles" element={<CyclesPage />} />
           <Route path="cycle-schedules" element={<CycleSchedulesPage />} />
           <Route path="users" element={<UsersPage />} />

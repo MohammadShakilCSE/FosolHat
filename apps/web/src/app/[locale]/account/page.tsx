@@ -60,6 +60,7 @@ async function AccountDetails({ locale }: { locale: string }) {
       </dl>
 
       <MyOrganizationLink accessToken={accessToken} />
+      <MyWalletLink accessToken={accessToken} />
       <MyOrders accessToken={accessToken} />
 
       {/* A form calling a server action: works even before the page's JavaScript has loaded. */}
@@ -120,6 +121,35 @@ async function MyOrganizationLink({ accessToken }: { accessToken: string }) {
   }
 
   return null;
+}
+
+/** The buyer's wallet balance, linking to the full history. Nothing when there is no wallet (team account, no business yet). */
+async function MyWalletLink({ accessToken }: { accessToken: string }) {
+  const t = await getTranslations("Account");
+  const format = await getFormatter();
+
+  const { data: wallet } = await apiClient.GET("/wallet", { headers: bearer(accessToken) });
+  if (wallet === undefined) {
+    return null;
+  }
+
+  return (
+    <Link
+      href="/wallet"
+      className="flex items-center justify-between gap-4 rounded-lg border border-border bg-surface p-5 shadow-sm transition-colors duration-200 hover:bg-surface-secondary"
+    >
+      <span>
+        <span className="block text-lg font-bold">{t("wallet")}</span>
+        <span className="block text-sm text-text-secondary">{t("walletHint")}</span>
+      </span>
+      <span className="text-right">
+        <span className={`block text-lg font-bold ${wallet.balance < 0 ? "text-danger" : "text-primary-dark"}`}>
+          {format.number(wallet.balance, takaFormat(wallet.balance))}
+        </span>
+        <span className="block text-sm font-semibold text-primary">{t("view")}</span>
+      </span>
+    </Link>
+  );
 }
 
 /** The buyer's latest orders, and a button to this week's order page. Team accounts (Ops, Admin) can't order: nothing shown. */
