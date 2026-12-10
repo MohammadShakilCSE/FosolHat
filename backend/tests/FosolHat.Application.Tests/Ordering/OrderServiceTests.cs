@@ -15,6 +15,8 @@ public class OrderServiceTests
     private readonly ICycleLookup _cycleLookup = Substitute.For<ICycleLookup>();
     private readonly ICatalogLookup _catalogLookup = Substitute.For<ICatalogLookup>();
     private readonly IOrganizationLookup _organizationLookup = Substitute.For<IOrganizationLookup>();
+    private readonly IDeliveryLookup _deliveryLookup = Substitute.For<IDeliveryLookup>();
+    private readonly IUserLookup _userLookup = Substitute.For<IUserLookup>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IOrderingUnitOfWork _unitOfWork = Substitute.For<IOrderingUnitOfWork>();
     private readonly FixedTimeProvider _timeProvider = new();
@@ -37,7 +39,7 @@ public class OrderServiceTests
         _catalogLookup.GetPricesAsync(_openCycle.Id, Market.Dhaka, Arg.Any<CancellationToken>()).Returns([_tomato]);
 
         _service = new OrderService(
-            _orderRepository, _cycleLookup, _catalogLookup, _organizationLookup, _currentUser, _unitOfWork, _timeProvider);
+            _orderRepository, _cycleLookup, _catalogLookup, _organizationLookup, _deliveryLookup, _userLookup, _currentUser, _unitOfWork, _timeProvider);
     }
 
     private Order ExistingOrder(Guid organizationId, Market market = Market.Dhaka)
@@ -135,6 +137,62 @@ public class OrderServiceTests
             _service.SetLineAsync(_openCycle.Id, _tomato.ProductId, new SetOrderLineRequest(1), CancellationToken.None));
 
         Assert.Equal("order.no_organization", exception.Code);
+    }
+
+    private Order LockedOrder()
+    {
+        var order = new Order(_openCycle.Id, _organization.Id, _buyerId, Market.Dhaka, _openCycle.CutoffAt, _timeProvider.Now);
+        order.SetLine(new OrderProduct(_tomato.ProductId, "টমেটো", "Tomato", "Kg", 60, false), 2, _timeProvider.Now);
+        order.Lock(_openCycle.CutoffAt.AddMinutes(1));
+        _orderRepository.ListForOrganizationAsync(_organization.Id, null, Arg.Any<CancellationToken>()).Returns([order]);
+        return order;
+    }
+
+    [Fact]
+    public async Task GetMyOrders_shows_the_driver_number_while_the_delivery_is_on_the_way()
+    {
+        var order = LockedOrder();
+        var driverId = Guid.NewGuid();
+        _deliveryLookup.ListForOrdersAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([
+            new OrderDeliveryInfo(order.Id, Guid.NewGuid(), DeliveryProgress.OutForDelivery, _timeProvider.Now, _timeProvider.Now, null, null, driverId, null, []),
+        ]);
+        _userLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns([new UserInfo(driverId, "+8801946201001", Roles.Driver, true)]);
+
+        var result = await _service.GetMyOrdersAsync(null, CancellationToken.None);
+
+        Assert.Equal(DeliveryProgress.OutForDelivery, result[0].Delivery!.Progress);
+        Assert.Equal("+8801946201001", result[0].Delivery!.DriverPhoneNumber);
+    }
+
+    [Fact]
+    public async Task GetMyOrders_shows_what_was_accepted_once_delivered_without_the_driver()
+    {
+        var order = LockedOrder();
+        _deliveryLookup.ListForOrdersAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([
+            new OrderDeliveryInfo(order.Id, Guid.NewGuid(), DeliveryProgress.Delivered, _timeProvider.Now, _timeProvider.Now, _timeProvider.Now,
+                90, Guid.NewGuid(), "Rahim", [new AcceptedLineInfo(_tomato.ProductId, 1.5m)]),
+        ]);
+
+        var result = await _service.GetMyOrdersAsync(null, CancellationToken.None);
+
+        var delivery = result[0].Delivery!;
+        Assert.Equal(90, delivery.DeliveredTotal);
+        Assert.Equal(1.5m, delivery.AcceptedLines[0].AcceptedQuantity);
+        Assert.Null(delivery.DriverPhoneNumber);
+        await _userLookup.DidNotReceive().ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task GetMyOrders_does_not_look_for_deliveries_of_draft_orders()
+    {
+        var draft = new Order(_openCycle.Id, _organization.Id, _buyerId, Market.Dhaka, _openCycle.CutoffAt, _timeProvider.Now);
+        _orderRepository.ListForOrganizationAsync(_organization.Id, null, Arg.Any<CancellationToken>()).Returns([draft]);
+
+        var result = await _service.GetMyOrdersAsync(null, CancellationToken.None);
+
+        Assert.Null(result[0].Delivery);
+        await _deliveryLookup.DidNotReceive().ListForOrdersAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>());
     }
 
     [Fact]

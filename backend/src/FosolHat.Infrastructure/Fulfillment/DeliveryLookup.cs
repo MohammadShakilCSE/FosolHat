@@ -89,6 +89,60 @@ public class DeliveryLookup : IDeliveryLookup
         return ToDetails(delivery);
     }
 
+    public async Task<List<OrderDeliveryInfo>> ListForOrdersAsync(IReadOnlyCollection<Guid> orderIds, CancellationToken cancellationToken)
+    {
+        var deliveries = await _db.Deliveries
+            .AsNoTracking()
+            .Include(d => d.Lines)
+            .Where(d => orderIds.Contains(d.OrderId))
+            .ToListAsync(cancellationToken);
+
+        var result = new List<OrderDeliveryInfo>();
+        foreach (var delivery in deliveries)
+        {
+            var acceptedLines = new List<AcceptedLineInfo>();
+            if (delivery.Status == DeliveryStatus.Delivered)
+            {
+                foreach (var line in delivery.Lines)
+                {
+                    acceptedLines.Add(new AcceptedLineInfo(line.ProductId, line.AcceptedQuantity ?? 0));
+                }
+            }
+
+            result.Add(new OrderDeliveryInfo(
+                delivery.OrderId,
+                delivery.Id,
+                ToProgress(delivery.Status),
+                delivery.PackedAt,
+                delivery.PickedUpAt,
+                delivery.DeliveredAt,
+                delivery.DeliveredTotal,
+                delivery.DriverUserId,
+                delivery.ReceiverName,
+                acceptedLines));
+        }
+
+        return result;
+    }
+
+    // Other areas get their own enum, so Fulfillment can rename or add statuses without breaking them.
+    private static DeliveryProgress ToProgress(DeliveryStatus status)
+    {
+        if (status == DeliveryStatus.Packed)
+        {
+            return DeliveryProgress.Packed;
+        }
+        if (status == DeliveryStatus.OutForDelivery)
+        {
+            return DeliveryProgress.OutForDelivery;
+        }
+        if (status == DeliveryStatus.Delivered)
+        {
+            return DeliveryProgress.Delivered;
+        }
+        return DeliveryProgress.Packing;
+    }
+
     private static DeliveredOrderDetailsInfo ToDetails(Delivery delivery)
     {
         var lines = new List<DeliveredLineInfo>();

@@ -101,6 +101,18 @@ Saving or resuming a standing order mid-week fills in the current week within a 
 | PUT | `/orders/cycles/{cycleId}/lines/{productId}` | Body `{ "quantity": 2.5 }`. Sets the quantity (0 = remove). Creates the order on the first call. Returns the whole order |
 | POST | `/orders/{orderId}/cancel` | Cancels the order before the cut-off. Returns the order |
 
+**Delivery progress on the buyer's orders.** Both GETs fill `delivery` on every **locked** order that has a delivery (otherwise `null`). `OrderService` reads it through `IDeliveryLookup.ListForOrdersAsync` (Fulfillment, in `Application/Common`), in one call for the whole list:
+
+| Field | Meaning |
+|---|---|
+| `progress` | `Packing`, `Packed`, `OutForDelivery` or `Delivered`. This is Ordering's own enum (`DeliveryProgress` in `Application/Common`), so Fulfillment's internal statuses can change without changing the API |
+| `packedAt`, `pickedUpAt`, `deliveredAt` | When each step happened |
+| `deliveredTotal`, `receiverName` | What the buyer pays for the accepted quantities, and who received it (once delivered) |
+| `acceptedLines` | `productId` and `acceptedQuantity` per line (once delivered) |
+| `driverPhoneNumber` | The driver's phone, read through `IUserLookup`, **only while `OutForDelivery`**, so the buyer can call when the driver is on the way and not afterwards |
+
+The admin endpoints don't include it (`delivery` is `null`); ops see deliveries in Fulfillment.
+
 ### Standing order (buyer, `[Authorize(Roles = Buyer)]`)
 
 | Method | Path | What it does |
@@ -167,7 +179,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Ordering/Services/IOrderService.cs`, `OrderService.cs` | Buyer use cases: own orders, set line, cancel; the cycle, price and ownership checks |
 | `FosolHat.Application/Ordering/Services/IAdminOrderService.cs`, `AdminOrderService.cs` | Ops: order list, one order, demand per product |
 | `FosolHat.Application/Ordering/Services/IOrderJobService.cs`, `OrderJobService.cs` | The standing-order job and the lock job |
-| `FosolHat.Application/Common/ICycleLookup.cs`, `ICatalogLookup.cs`, `IOrganizationLookup.cs` | How Ordering reads cycles, prices and organizations (implemented by Cycles, Catalog and Identity) |
+| `FosolHat.Application/Common/ICycleLookup.cs`, `ICatalogLookup.cs`, `IOrganizationLookup.cs`, `IDeliveryLookup.cs`, `IUserLookup.cs` | How Ordering reads cycles, prices, organizations, delivery progress and the driver's phone (implemented by Cycles, Catalog, Identity and Fulfillment) |
 | `FosolHat.Application/Common/IOrderLookup.cs`, `FosolHat.Infrastructure/Ordering/OrderLookup.cs` | How other areas read orders: Fulfillment lists a cycle's locked orders with their lines |
 | `FosolHat.Infrastructure/Ordering/OrderingDbContext.cs` | EF Core context for schema `ordering`; also the unit of work |
 | `FosolHat.Infrastructure/Ordering/OrderRepository.cs`, `OrderConfiguration.cs`, `OrderLineConfiguration.cs` | Queries and tables for orders |
@@ -188,6 +200,6 @@ Frontends:
 - **Farm box subscriptions** for households: like a standing order, but the box's contents are chosen by ops each week.
 - **Editing a standing order line by line** (today it is replaced from an order) and an **admin list of standing orders**, if ops need them.
 - **Payment at lock:** publish an event so Money charges the wallet or checks credit. This needs events/outbox, which isn't built yet. Prepaid but unpaid orders go `OnHold`, then are cancelled.
-- **After lock:** Fulfillment now creates a delivery per locked order and tracks it to the door ([fulfillment.md](fulfillment.md)). Still to do: showing that progress on the order (`Packed → OutForDelivery → Delivered → Closed (→ Invoiced)`).
+- **Invoices:** a `Closed → Invoiced` step for buyers on credit terms (delivery progress is already shown on the order, see above).
 
 More detail: [docs/architecture.md](../architecture.md), sections 4.3, 4.4 and 5.

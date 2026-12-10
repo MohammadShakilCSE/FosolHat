@@ -13953,6 +13953,26 @@
   },
   "components": {
     "schemas": {
+      "AcceptedLineDto": {
+        "required": [
+          "productId",
+          "acceptedQuantity"
+        ],
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "description": "The product.",
+            "format": "uuid"
+          },
+          "acceptedQuantity": {
+            "type": "number",
+            "description": "The accepted quantity (the rest was refused and is not paid for).",
+            "format": "double"
+          }
+        },
+        "description": "How much of one product the buyer accepted at the door."
+      },
       "AcceptedLineRequest": {
         "required": [
           "productId",
@@ -15236,6 +15256,15 @@
         },
         "description": "One product in a delivery."
       },
+      "DeliveryProgress": {
+        "enum": [
+          "Packing",
+          "Packed",
+          "OutForDelivery",
+          "Delivered"
+        ],
+        "description": "Where a delivery is, as other business areas see it."
+      },
       "DeliveryStatus": {
         "enum": [
           "Pending",
@@ -15705,6 +15734,85 @@
         ],
         "description": "Which message it is. The text itself is written when the message is queued."
       },
+      "OrderDeliveryDto": {
+        "required": [
+          "deliveryId",
+          "progress",
+          "packedAt",
+          "pickedUpAt",
+          "deliveredAt",
+          "deliveredTotal",
+          "receiverName",
+          "driverPhoneNumber",
+          "acceptedLines"
+        ],
+        "type": "object",
+        "properties": {
+          "deliveryId": {
+            "type": "string",
+            "description": "The delivery.",
+            "format": "uuid"
+          },
+          "progress": {
+            "description": "Packing, Packed, OutForDelivery or Delivered.",
+            "$ref": "#/components/schemas/DeliveryProgress"
+          },
+          "packedAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When packing was done (UTC), or null.",
+            "format": "date-time"
+          },
+          "pickedUpAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When the driver picked it up (UTC), or null.",
+            "format": "date-time"
+          },
+          "deliveredAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was handed over (UTC), or null.",
+            "format": "date-time"
+          },
+          "deliveredTotal": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "What the buyer pays for what they accepted (BDT), or null before delivery.",
+            "format": "double"
+          },
+          "receiverName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Who received it, or null before delivery."
+          },
+          "driverPhoneNumber": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The driver's number while the order is on the way; otherwise null."
+          },
+          "acceptedLines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AcceptedLineDto"
+            },
+            "description": "What was accepted per product, once delivered."
+          }
+        },
+        "description": "Where an order's delivery is, for the buyer."
+      },
       "OrderDto": {
         "required": [
           "id",
@@ -15719,7 +15827,8 @@
           "createdAt",
           "updatedAt",
           "lockedAt",
-          "cancelledAt"
+          "cancelledAt",
+          "delivery"
         ],
         "type": "object",
         "properties": {
@@ -15792,6 +15901,17 @@
             ],
             "description": "When it was cancelled (UTC), or null.",
             "format": "date-time"
+          },
+          "delivery": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "description": "How far the delivery has got, once the locked order has one; otherwise null.",
+                "$ref": "#/components/schemas/OrderDeliveryDto"
+              }
+            ]
           }
         },
         "description": "A buyer organization's order for one cycle, with its lines."

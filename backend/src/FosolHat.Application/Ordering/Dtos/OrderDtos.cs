@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using FosolHat.Application.Common;
 using FosolHat.Domain.Common;
 using FosolHat.Domain.Ordering;
 
@@ -18,6 +19,7 @@ namespace FosolHat.Application.Ordering.Dtos;
 /// <param name="UpdatedAt">When it last changed (UTC).</param>
 /// <param name="LockedAt">When it was locked (UTC), or null.</param>
 /// <param name="CancelledAt">When it was cancelled (UTC), or null.</param>
+/// <param name="Delivery">How far the delivery has got, once the locked order has one; otherwise null.</param>
 public record OrderDto(
     Guid Id,
     Guid CycleId,
@@ -31,9 +33,11 @@ public record OrderDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     DateTimeOffset? LockedAt,
-    DateTimeOffset? CancelledAt)
+    DateTimeOffset? CancelledAt,
+    OrderDeliveryDto? Delivery)
 {
-    public static OrderDto From(Order order)
+    /// <summary>The order; pass <paramref name="delivery"/> on the buyer's pages, where the delivery status is shown.</summary>
+    public static OrderDto From(Order order, OrderDeliveryDto? delivery = null)
     {
         var lines = new List<OrderLineDto>();
         foreach (var line in order.Lines.OrderBy(line => line.ProductNameEn))
@@ -43,7 +47,7 @@ public record OrderDto(
 
         return new OrderDto(
             order.Id, order.CycleId, order.OrganizationId, order.Market, order.Status, order.FromStandingOrder, order.CutoffAt, order.Total, lines,
-            order.CreatedAt, order.UpdatedAt, order.LockedAt, order.CancelledAt);
+            order.CreatedAt, order.UpdatedAt, order.LockedAt, order.CancelledAt, delivery);
     }
 }
 
@@ -93,3 +97,29 @@ public record AdminOrderSummaryDto(
 /// <param name="TotalAmount">What buyers pay for it in total (BDT).</param>
 public record ProductDemandDto(
     Guid ProductId, string ProductNameBn, string ProductNameEn, string Unit, decimal TotalQuantity, int OrderCount, decimal TotalAmount);
+
+/// <summary>Where an order's delivery is, for the buyer.</summary>
+/// <param name="DeliveryId">The delivery.</param>
+/// <param name="Progress">Packing, Packed, OutForDelivery or Delivered.</param>
+/// <param name="PackedAt">When packing was done (UTC), or null.</param>
+/// <param name="PickedUpAt">When the driver picked it up (UTC), or null.</param>
+/// <param name="DeliveredAt">When it was handed over (UTC), or null.</param>
+/// <param name="DeliveredTotal">What the buyer pays for what they accepted (BDT), or null before delivery.</param>
+/// <param name="ReceiverName">Who received it, or null before delivery.</param>
+/// <param name="DriverPhoneNumber">The driver's number while the order is on the way; otherwise null.</param>
+/// <param name="AcceptedLines">What was accepted per product, once delivered.</param>
+public record OrderDeliveryDto(
+    Guid DeliveryId,
+    DeliveryProgress Progress,
+    DateTimeOffset? PackedAt,
+    DateTimeOffset? PickedUpAt,
+    DateTimeOffset? DeliveredAt,
+    decimal? DeliveredTotal,
+    string? ReceiverName,
+    string? DriverPhoneNumber,
+    List<AcceptedLineDto> AcceptedLines);
+
+/// <summary>How much of one product the buyer accepted at the door.</summary>
+/// <param name="ProductId">The product.</param>
+/// <param name="AcceptedQuantity">The accepted quantity (the rest was refused and is not paid for).</param>
+public record AcceptedLineDto(Guid ProductId, decimal AcceptedQuantity);

@@ -2,7 +2,8 @@ namespace FosolHat.Application.Common;
 
 /// <summary>
 /// Read-only facts about deliveries, for business areas other than Fulfillment
-/// (Money: what to charge buyers; Notifications: SMS to buyers; Support: what buyers can complain about).
+/// (Money: what to charge buyers; Notifications: SMS to buyers; Support: what buyers can complain about;
+/// Ordering: delivery status on the buyer's orders).
 /// Implemented by the Fulfillment area in Infrastructure.
 /// </summary>
 public interface IDeliveryLookup
@@ -19,6 +20,9 @@ public interface IDeliveryLookup
     /// <summary>One organization's deliveries handed over at or after <paramref name="deliveredSince"/>, newest first, with their products.</summary>
     Task<List<DeliveredOrderDetailsInfo>> ListDeliveredForOrganizationAsync(
         Guid organizationId, DateTimeOffset deliveredSince, CancellationToken cancellationToken);
+
+    /// <summary>The deliveries of these orders (orders without a delivery yet are left out).</summary>
+    Task<List<OrderDeliveryInfo>> ListForOrdersAsync(IReadOnlyCollection<Guid> orderIds, CancellationToken cancellationToken);
 
     /// <summary>The delivery with its products if it has been delivered, otherwise null.</summary>
     Task<DeliveredOrderDetailsInfo?> GetDeliveredAsync(Guid deliveryId, CancellationToken cancellationToken);
@@ -74,3 +78,47 @@ public record DeliveredLineInfo(
     string Unit,
     decimal AcceptedQuantity,
     decimal UnitPrice);
+
+/// <summary>Where a delivery is, as other business areas see it.</summary>
+public enum DeliveryProgress
+{
+    /// <summary>The hub is packing it.</summary>
+    Packing,
+
+    /// <summary>Packed, waiting for the driver.</summary>
+    Packed,
+
+    /// <summary>The driver picked it up and is on the way.</summary>
+    OutForDelivery,
+
+    /// <summary>Handed over to the buyer.</summary>
+    Delivered,
+}
+
+/// <summary>An order's delivery and how far it has got.</summary>
+/// <param name="OrderId">The order.</param>
+/// <param name="DeliveryId">The delivery.</param>
+/// <param name="Progress">Packing, Packed, OutForDelivery or Delivered.</param>
+/// <param name="PackedAt">When packing was done (UTC), or null.</param>
+/// <param name="PickedUpAt">When the driver picked it up (UTC), or null.</param>
+/// <param name="DeliveredAt">When it was handed over (UTC), or null.</param>
+/// <param name="DeliveredTotal">What the buyer pays for what they accepted (BDT), or null before delivery.</param>
+/// <param name="DriverUserId">The driver, or null.</param>
+/// <param name="ReceiverName">Who received it, or null before delivery.</param>
+/// <param name="AcceptedLines">What was accepted per product; empty before delivery.</param>
+public record OrderDeliveryInfo(
+    Guid OrderId,
+    Guid DeliveryId,
+    DeliveryProgress Progress,
+    DateTimeOffset? PackedAt,
+    DateTimeOffset? PickedUpAt,
+    DateTimeOffset? DeliveredAt,
+    decimal? DeliveredTotal,
+    Guid? DriverUserId,
+    string? ReceiverName,
+    List<AcceptedLineInfo> AcceptedLines);
+
+/// <summary>How much of one product the buyer accepted at the door.</summary>
+/// <param name="ProductId">The product.</param>
+/// <param name="AcceptedQuantity">The accepted quantity.</param>
+public record AcceptedLineInfo(Guid ProductId, decimal AcceptedQuantity);
