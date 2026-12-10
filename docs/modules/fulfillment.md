@@ -229,12 +229,13 @@ Frontend (admin app, `apps/admin/src/`):
 - `pages/deliveries/`: pick a cycle (and hub), "Create deliveries", counts per status, the table (open a row for address, crates, accepted quantities, the photo in `DeliveryPhotoModal` and a map link), and `AssignDeliveryModal` (drivers searchable by phone number).
 - `pages/shipments/`: `ShipmentsPage` (cycle and hub, "New truck"), `ShipmentCard` (load one or all packed, take off, "Truck left", "Arrived in Dhaka", "Loading list"; scanned crates are green), `ShipmentFormModal`, and `ShipmentPrintPage` at `/print/shipments/:shipmentId` (A4 loading list: buyers, crate codes, a tick box, signature lines for the hub agent, truck driver and depot). The deliveries table shows the truck's status next to packed deliveries.
 - `field/FieldPackingPage.tsx`: the hub agent's Packing tab.
+- `field/CameraScanButton.tsx`: "Scan with camera" on the Packing and Loading tabs. Opens the back camera ([qr-scanner](https://github.com/nimiq/qr-scanner)) and sends every sticker it reads to the same endpoint as the typed code box (the same code is ignored for 3 seconds; the phone buzzes on each read). The camera stays open for the next crate until "Done". Needs https (or localhost).
 - `field/FieldLoadingPage.tsx`: the hub agent's Loading tab. One card per truck still loading: scan box, "crates scanned: x of y", each buyer's crates (green when scanned), "Take off", and "Truck left" (warns about unscanned crates). Below: the packed deliveries waiting for a truck and the trucks that already left.
 - `field/FieldDeliveriesPage.tsx` and `CompleteDeliveryModal.tsx`: the driver's page at `/field` (the login page sends drivers there). A delivery on a truck that hasn't arrived shows "On the truck" instead of the pick-up button. The modal opens the back camera for the photo (sent at once) and asks the phone for its position.
 
 ## What's next
 
-- **Proof of delivery, more:** the buyer's signature, and camera QR scanning in the browser for packing. Clean up photos after some months.
+- **Proof of delivery, more:** the buyer's signature. Clean up photos after some months.
 - **Shipments, more:** an SMS to the buyer when the truck arrives in Dhaka is not needed yet (the driver's "on the way" follows soon); hub agents creating the truck themselves.
 - Linking crates to the **harvest logs** they came from (traceability).
 
