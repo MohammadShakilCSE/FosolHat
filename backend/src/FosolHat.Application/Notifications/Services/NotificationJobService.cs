@@ -1,0 +1,138 @@
+using FosolHat.Application.Common;
+using FosolHat.Application.Notifications.Interfaces;
+using FosolHat.Domain.Notifications;
+using Microsoft.Extensions.Logging;
+
+namespace FosolHat.Application.Notifications.Services;
+
+public class NotificationJobService : INotificationJobService
+{
+    // Messages about older deliveries are not worth sending any more ("your order is on the way" a day later).
+    private static readonly TimeSpan LookBack = TimeSpan.FromHours(12);
+
+    // At most this many messages per run, so one run stays short; the rest go a minute later.
+    private const int SendBatchSize = 50;
+
+    private readonly INotificationRepository _notificationRepository;
+    private readonly INotificationsUnitOfWork _unitOfWork;
+    private readonly ISmsSender _smsSender;
+    private readonly IDeliveryLookup _deliveryLookup;
+    private readonly IUserLookup _userLookup;
+    private readonly TimeProvider _timeProvider;
+    private readonly ILogger<NotificationJobService> _logger;
+
+    public NotificationJobService(
+        INotificationRepository notificationRepository,
+        INotificationsUnitOfWork unitOfWork,
+        ISmsSender smsSender,
+        IDeliveryLookup deliveryLookup,
+        IUserLookup userLookup,
+        TimeProvider timeProvider,
+        ILogger<NotificationJobService> logger)
+    {
+        _notificationRepository = notificationRepository;
+        _unitOfWork = unitOfWork;
+        _smsSender = smsSender;
+        _deliveryLookup = deliveryLookup;
+        _userLookup = userLookup;
+        _timeProvider = timeProvider;
+        _logger = logger;
+    }
+
+    public async Task<int> QueueDeliveryMessagesAsync(CancellationToken cancellationToken)
+    {
+        var now = _timeProvider.GetUtcNow();
+        var deliveries = await _deliveryLookup.ListPickedUpAsync(now - LookBack, cancellationToken);
+        if (deliveries.Count == 0)
+        {
+            return 0;
+        }
+
+        var keys = new List<string>();
+        foreach (var delivery in deliveries)
+        {
+            keys.Add(OnTheWayKey(delivery.DeliveryId));
+            keys.Add(CompletedKey(delivery.DeliveryId));
+        }
+        var existingKeys = await _notificationRepository.ListExistingKeysAsync(keys, cancellationToken);
+
+        var driverIds = deliveries.Where(d => d.DriverUserId != null).Select(d => d.DriverUserId!.Value).Distinct().ToList();
+        var drivers = await _userLookup.ListByIdsAsync(driverIds, cancellationToken);
+
+        var queued = 0;
+        foreach (var delivery in deliveries)
+        {
+            if (delivery.DeliveredAt == null)
+            {
+                if (!existingKeys.Contains(OnTheWayKey(delivery.DeliveryId)))
+                {
+                    var driver = drivers.Find(d => d.Id == delivery.DriverUserId);
+                    var text = SmsTexts.DeliveryOnTheWay(driver?.PhoneNumber);
+                    Queue(NotificationTemplate.DeliveryOnTheWay, delivery.ContactPhone, text, OnTheWayKey(delivery.DeliveryId), now);
+                    queued++;
+                }
+            }
+            else
+            {
+                // Already delivered: "on the way" would arrive too late, so only "delivered" is sent.
+                if (!existingKeys.Contains(CompletedKey(delivery.DeliveryId)))
+                {
+                    var text = SmsTexts.DeliveryCompleted(delivery.DeliveredTotal ?? 0);
+                    Queue(NotificationTemplate.DeliveryCompleted, delivery.ContactPhone, text, CompletedKey(delivery.DeliveryId), now);
+                    queued++;
+                }
+            }
+        }
+
+        if (queued > 0)
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+            _logger.LogInformation("Queued {Count} delivery messages", queued);
+        }
+
+        return queued;
+    }
+
+    public async Task<int> SendDueMessagesAsync(CancellationToken cancellationToken)
+    {
+        var due = await _notificationRepository.ListDueAsync(_timeProvider.GetUtcNow(), SendBatchSize, cancellationToken);
+
+        var sent = 0;
+        foreach (var notification in due)
+        {
+            try
+            {
+                await _smsSender.SendAsync(notification.RecipientPhone, notification.Text, cancellationToken);
+                notification.MarkSent(_timeProvider.GetUtcNow());
+                sent++;
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                // A gateway problem is expected now and then: remember it and retry later instead of stopping the job.
+                notification.MarkFailed(exception.Message, _timeProvider.GetUtcNow());
+                _logger.LogWarning(
+                    "SMS {NotificationId} failed (attempt {Attempts}): {Error}", notification.Id, notification.Attempts, exception.Message);
+            }
+
+            // Save after every message: if the app stops halfway, the messages already sent are not sent twice.
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+
+        return sent;
+    }
+
+    private void Queue(NotificationTemplate template, string phone, string text, string dedupeKey, DateTimeOffset now)
+    {
+        _notificationRepository.Add(new Notification(template, phone, text, dedupeKey, now));
+    }
+
+    private static string OnTheWayKey(Guid deliveryId)
+    {
+        return $"delivery-on-the-way:{deliveryId}";
+    }
+
+    private static string CompletedKey(Guid deliveryId)
+    {
+        return $"delivery-completed:{deliveryId}";
+    }
+}

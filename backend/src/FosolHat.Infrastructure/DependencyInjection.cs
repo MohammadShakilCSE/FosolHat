@@ -5,6 +5,7 @@ using FosolHat.Application.Fulfillment.Interfaces;
 using FosolHat.Application.Identity;
 using FosolHat.Application.Identity.Interfaces;
 using FosolHat.Application.Money.Interfaces;
+using FosolHat.Application.Notifications.Interfaces;
 using FosolHat.Application.Ordering.Interfaces;
 using FosolHat.Application.Settings.Interfaces;
 using FosolHat.Application.Supply.Interfaces;
@@ -13,6 +14,7 @@ using FosolHat.Infrastructure.Cycles;
 using FosolHat.Infrastructure.Fulfillment;
 using FosolHat.Infrastructure.Identity;
 using FosolHat.Infrastructure.Money;
+using FosolHat.Infrastructure.Notifications;
 using FosolHat.Infrastructure.Ordering;
 using FosolHat.Infrastructure.Settings;
 using FosolHat.Infrastructure.Supply;
@@ -129,6 +131,9 @@ public static class DependencyInjection
         // How other business areas (Money: farmer payouts) read what farmers earned.
         services.AddScoped<IFarmerEarningsLookup, FarmerEarningsLookup>();
 
+        // How other business areas (Notifications: farmers' weekly SMS) read allocations.
+        services.AddScoped<IAllocationLookup, AllocationLookup>();
+
         // ---------- Fulfillment ----------
         services.AddDbContext<FulfillmentDbContext>(options => options
             .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", FulfillmentDbContext.Schema))
@@ -137,7 +142,7 @@ public static class DependencyInjection
         services.AddScoped<IFulfillmentUnitOfWork>(provider => provider.GetRequiredService<FulfillmentDbContext>());
         services.AddScoped<IDeliveryRepository, DeliveryRepository>();
 
-        // How other business areas (Money: charging buyers) read deliveries.
+        // How other business areas (Money: charging buyers; Notifications: SMS to buyers) read deliveries.
         services.AddScoped<IDeliveryLookup, DeliveryLookup>();
 
         // ---------- Money ----------
@@ -151,6 +156,20 @@ public static class DependencyInjection
 
         // Charges delivered orders to buyers' wallets, every minute.
         services.AddHostedService<MoneyJobsBackgroundService>();
+
+        // ---------- Notifications ----------
+        services.AddDbContext<NotificationsDbContext>(options => options
+            .UseNpgsql(connectionString, npgsql => npgsql.MigrationsHistoryTable("__ef_migrations_history", NotificationsDbContext.Schema))
+            .UseSnakeCaseNamingConvention());
+
+        services.AddScoped<INotificationsUnitOfWork>(provider => provider.GetRequiredService<NotificationsDbContext>());
+        services.AddScoped<INotificationRepository, NotificationRepository>();
+
+        // No SMS gateway is connected yet: messages are written to the log. Register the gateway's class here instead.
+        services.AddSingleton<ISmsSender, LogSmsSender>();
+
+        // Queues delivery SMS and sends the messages that are due, every minute.
+        services.AddHostedService<NotificationJobsBackgroundService>();
 
         // ---------- Settings ----------
         services.AddDbContext<SettingsDbContext>(options => options
@@ -175,6 +194,7 @@ public static class DependencyInjection
         await scope.ServiceProvider.GetRequiredService<SupplyDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<FulfillmentDbContext>().Database.MigrateAsync();
         await scope.ServiceProvider.GetRequiredService<MoneyDbContext>().Database.MigrateAsync();
+        await scope.ServiceProvider.GetRequiredService<NotificationsDbContext>().Database.MigrateAsync();
     }
 
     // Without it, photo URLs would have no host, and the website (on another address) couldn't load them.

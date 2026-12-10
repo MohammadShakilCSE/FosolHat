@@ -5,6 +5,7 @@ using FosolHat.Application.Cycles.Services;
 using FosolHat.Application.Identity;
 using FosolHat.Application.Identity.Services;
 using FosolHat.Application.Money.Services;
+using FosolHat.Application.Notifications.Services;
 using FosolHat.Application.Ordering.Services;
 using FosolHat.Application.Fulfillment.Services;
 using FosolHat.Application.Supply.Services;
@@ -65,6 +66,10 @@ public static class DependencyInjection
         services.AddScoped<IMoneyJobService, MoneyJobService>();
         // A helper class shared by the two wallet services, not a boundary: no interface needed.
         services.AddScoped<WalletDtoBuilder>();
+
+        // Notifications
+        services.AddScoped<INotificationJobService, NotificationJobService>();
+        services.AddScoped<IAdminNotificationService, AdminNotificationService>();
 
         // Settings
         services.AddMemoryCache();

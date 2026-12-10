@@ -3102,6 +3102,246 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The newest messages first, at most 200. */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description Only Pending, Sent or Failed messages. */
+                    status?: components["schemas"]["NotificationStatus"];
+                    /** @description Only one kind of message. */
+                    template?: components["schemas"]["NotificationTemplate"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["NotificationDto"][];
+                        "application/json": components["schemas"]["NotificationDto"][];
+                        "text/json": components["schemas"]["NotificationDto"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/notifications/{notificationId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sends a failed message again (it starts over with 5 attempts). */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    notificationId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["NotificationDto"];
+                        "application/json": components["schemas"]["NotificationDto"];
+                        "text/json": components["schemas"]["NotificationDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `notification.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `notification.not_failed`: only failed messages can be sent again. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/notifications/farmer-allocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sends every farmer with allocations in the cycle (optionally one hub) an SMS with what to bring.
+         *     Farmers who already got the very same message are skipped, so pressing twice is harmless.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SendFarmerAllocationsRequest"];
+                    "text/json": components["schemas"]["SendFarmerAllocationsRequest"];
+                    "application/*+json": components["schemas"]["SendFarmerAllocationsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["SendFarmerAllocationsResult"];
+                        "application/json": components["schemas"]["SendFarmerAllocationsResult"];
+                        "text/json": components["schemas"]["SendFarmerAllocationsResult"];
+                    };
+                };
+                /** @description `cycleId` missing. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `cycle.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/payout-batches": {
         parameters: {
             query?: never;
@@ -9327,6 +9567,54 @@ export interface components {
          * @enum {unknown}
          */
         Market: "Dhaka" | "HubLocal";
+        /** @description One SMS in the outbox. */
+        NotificationDto: {
+            /**
+             * Format: uuid
+             * @description Message id.
+             */
+            id: string;
+            /** @description DeliveryOnTheWay, DeliveryCompleted or FarmerAllocation. */
+            template: components["schemas"]["NotificationTemplate"];
+            /** @description The phone number it goes to. */
+            recipientPhone: string;
+            /** @description The text. */
+            text: string;
+            /** @description Pending, Sent or Failed. */
+            status: components["schemas"]["NotificationStatus"];
+            /**
+             * Format: int32
+             * @description Failed sends so far.
+             */
+            attempts: number;
+            /** @description The gateway's last error, or null. */
+            lastError: null | string;
+            /**
+             * Format: date-time
+             * @description When it will be (re)tried while Pending (UTC).
+             */
+            nextAttemptAt: string;
+            /**
+             * Format: date-time
+             * @description When it was queued (UTC).
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When it was sent (UTC), or null.
+             */
+            sentAt: null | string;
+        };
+        /**
+         * @description Where a message is: waiting to be sent (or retried), sent, or given up after too many failures.
+         * @enum {unknown}
+         */
+        NotificationStatus: "Pending" | "Sent" | "Failed";
+        /**
+         * @description Which message it is. The text itself is written when the message is queued.
+         * @enum {unknown}
+         */
+        NotificationTemplate: "DeliveryOnTheWay" | "DeliveryCompleted" | "FarmerAllocation";
         /** @description A buyer organization's order for one cycle, with its lines. */
         OrderDto: {
             /**
@@ -9843,6 +10131,32 @@ export interface components {
             categoryId: string;
             /** @description Kg, Piece or Dozen. */
             unit: components["schemas"]["ProductUnit"];
+        };
+        /** @description Send each farmer an SMS with what to bring this week. */
+        SendFarmerAllocationsRequest: {
+            /**
+             * Format: uuid
+             * @description The cycle (week).
+             */
+            cycleId: string;
+            /**
+             * Format: uuid
+             * @description Only this hub's farmers; null = every hub.
+             */
+            hubId: null | string;
+        };
+        /** @description What "SMS farmers" did. */
+        SendFarmerAllocationsResult: {
+            /**
+             * Format: int32
+             * @description Messages queued now.
+             */
+            queued: number;
+            /**
+             * Format: int32
+             * @description Farmers skipped because they already got the very same message.
+             */
+            alreadySent: number;
         };
         /** @description How much of a product the buyer wants. 0 takes the product out of the order. */
         SetOrderLineRequest: {

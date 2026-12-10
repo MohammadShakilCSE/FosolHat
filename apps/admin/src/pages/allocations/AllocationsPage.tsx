@@ -1,4 +1,4 @@
-import { DeleteOutlined, EditOutlined, PlusOutlined } from "@ant-design/icons";
+import { DeleteOutlined, EditOutlined, MessageOutlined, PlusOutlined } from "@ant-design/icons";
 import type { Schema } from "@fosolhat/api-client";
 import { Alert, App, Button, Card, Flex, Popconfirm, Select, Space, Table, Tag, Typography, type TableColumnsType } from "antd";
 import { useState } from "react";
@@ -67,6 +67,24 @@ export function AllocationsPage() {
   );
 
   const deleteAllocation = api.useMutation("delete", "/admin/allocations/{allocationId}");
+  const smsFarmers = api.useMutation("post", "/admin/notifications/farmer-allocations");
+
+  async function sendFarmerSms() {
+    if (cycle === undefined) {
+      return;
+    }
+
+    try {
+      const result = await smsFarmers.mutateAsync({ body: { cycleId: cycle.id, hubId: hubId ?? null } });
+      if (result.queued === 0) {
+        message.info("Every farmer already has this message.");
+      } else {
+        message.success(`SMS queued for ${result.queued} ${result.queued === 1 ? "farmer" : "farmers"}`);
+      }
+    } catch (error) {
+      message.error(getErrorMessage(error));
+    }
+  }
 
   function choose(nextCycleId: string | undefined, nextHubId: string | undefined) {
     const params: Record<string, string> = {};
@@ -156,9 +174,22 @@ export function AllocationsPage() {
         title="Allocations"
         description="Which farmer supplies what each week. Farmers are paid for what the hub agent weighs as grade A or B."
         extra={
-          <Button type="primary" icon={<PlusOutlined />} disabled={cycle === undefined} onClick={() => setModal({ mode: "create" })}>
-            Plan allocation
-          </Button>
+          <Space>
+            <Popconfirm
+              title={hubId === undefined ? "SMS every farmer with allocations?" : "SMS this hub's farmers?"}
+              description="Each farmer gets what to bring this week. Farmers who already got the same message are skipped."
+              okText="Send"
+              onConfirm={sendFarmerSms}
+              disabled={cycle === undefined}
+            >
+              <Button icon={<MessageOutlined />} disabled={cycle === undefined} loading={smsFarmers.isPending}>
+                SMS farmers
+              </Button>
+            </Popconfirm>
+            <Button type="primary" icon={<PlusOutlined />} disabled={cycle === undefined} onClick={() => setModal({ mode: "create" })}>
+              Plan allocation
+            </Button>
+          </Space>
         }
       />
 
