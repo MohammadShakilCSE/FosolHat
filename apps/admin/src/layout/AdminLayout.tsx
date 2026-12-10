@@ -3,6 +3,7 @@ import {
   BankOutlined,
   CalendarOutlined,
   CarOutlined,
+  TruckOutlined,
   CreditCardOutlined,
   CarryOutOutlined,
   CustomerServiceOutlined,
@@ -53,6 +54,7 @@ export function AdminLayout() {
     ] },
     { type: "group", label: "Fulfillment", children: [
       { key: "/admin/deliveries", icon: <CarOutlined />, label: "Deliveries" },
+      { key: "/admin/shipments", icon: <TruckOutlined />, label: "Shipments" },
     ] },
     { type: "group", label: "Money", children: [
       { key: "/admin/wallets", icon: <WalletOutlined />, label: "Wallets" },

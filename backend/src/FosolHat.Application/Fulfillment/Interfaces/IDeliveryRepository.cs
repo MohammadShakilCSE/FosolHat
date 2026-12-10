@@ -26,5 +26,14 @@ public interface IDeliveryRepository
     /// <summary>The cycle of the hub's most recently created delivery, or null if the hub has none.</summary>
     Task<Guid?> FindLatestCycleIdForHubAsync(Guid hubId, CancellationToken cancellationToken);
 
+    /// <summary>The deliveries loaded on these shipments, with their crates (read-only), ordered by area and buyer name.</summary>
+    Task<List<Delivery>> ListByShipmentsAsync(IReadOnlyCollection<Guid> shipmentIds, CancellationToken cancellationToken);
+
+    /// <summary>How many deliveries are loaded on this shipment.</summary>
+    Task<int> CountByShipmentAsync(Guid shipmentId, CancellationToken cancellationToken);
+
+    /// <summary>The hub's packed deliveries of the cycle that aren't on a truck yet, tracked for changes.</summary>
+    Task<List<Delivery>> ListPackedNotShippedAsync(Guid cycleId, Guid hubId, CancellationToken cancellationToken);
+
     void Add(Delivery delivery);
 }

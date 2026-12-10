@@ -16,6 +16,8 @@ namespace FosolHat.Application.Fulfillment.Dtos;
 /// <param name="HubName">The hub's name, or null.</param>
 /// <param name="DriverUserId">The driver, or null if not chosen yet.</param>
 /// <param name="DriverPhoneNumber">The driver's phone number, or null.</param>
+/// <param name="ShipmentId">The truck run it travels on to Dhaka, or null (picked up at the hub).</param>
+/// <param name="ShipmentStatus">That truck's status (Loading, InTransit, Arrived), or null. Drivers pick up only after Arrived.</param>
 /// <param name="Status">Pending, Packed, OutForDelivery or Delivered.</param>
 /// <param name="OrderedTotal">What the order is worth (BDT).</param>
 /// <param name="DeliveredTotal">What the buyer pays for what they accepted (BDT), or null before delivery.</param>
@@ -44,6 +46,8 @@ public record DeliveryDto(
     string? HubName,
     Guid? DriverUserId,
     string? DriverPhoneNumber,
+    Guid? ShipmentId,
+    ShipmentStatus? ShipmentStatus,
     DeliveryStatus Status,
     decimal OrderedTotal,
     decimal? DeliveredTotal,
@@ -60,7 +64,7 @@ public record DeliveryDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt)
 {
-    public static DeliveryDto From(Delivery delivery, string? hubName, string? driverPhoneNumber)
+    public static DeliveryDto From(Delivery delivery, string? hubName, string? driverPhoneNumber, ShipmentStatus? shipmentStatus)
     {
         var lines = new List<DeliveryLineDto>();
         foreach (var line in delivery.Lines.OrderBy(line => line.ProductNameEn))
@@ -76,7 +80,8 @@ public record DeliveryDto(
 
         return new DeliveryDto(
             delivery.Id, delivery.CycleId, delivery.OrderId, delivery.OrganizationId, delivery.OrganizationName, delivery.ContactPhone,
-            delivery.DeliveryAddress, delivery.Area, delivery.HubId, hubName, delivery.DriverUserId, driverPhoneNumber, delivery.Status,
+            delivery.DeliveryAddress, delivery.Area, delivery.HubId, hubName, delivery.DriverUserId, driverPhoneNumber,
+            delivery.ShipmentId, shipmentStatus, delivery.Status,
             delivery.OrderedTotal, delivery.DeliveredTotal, delivery.ReceiverName, delivery.Note, lines, crates,
             delivery.ProofPhotoFileName != null, delivery.DeliveredLatitude, delivery.DeliveredLongitude,
             delivery.PackedAt, delivery.PickedUpAt, delivery.DeliveredAt, delivery.CreatedAt, delivery.UpdatedAt);

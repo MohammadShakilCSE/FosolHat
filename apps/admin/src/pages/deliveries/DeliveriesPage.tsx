@@ -7,6 +7,7 @@ import { api, queryClient } from "../../api";
 import { deliveryStatusColors, deliveryStatusLabels, deliveryStatuses } from "../../common/deliveryStatus";
 import { getErrorMessage } from "../../common/errors";
 import { formatDateTime, formatTaka } from "../../common/format";
+import { shipmentStatusColor, shipmentStatusLabel } from "../../common/shipmentStatus";
 import { PageHeader } from "../../layout/PageHeader";
 import { cycleStatusColors } from "../cycles/cycleStatus";
 import { cycleLabel } from "../price-lists/cycleLabel";
@@ -92,7 +93,15 @@ export function DeliveriesPage() {
     },
     {
       title: "Status",
-      render: (_, row) => <Tag color={deliveryStatusColors[row.status]}>{deliveryStatusLabels[row.status]}</Tag>,
+      render: (_, row) => (
+        <Space size={4} wrap>
+          <Tag color={deliveryStatusColors[row.status]}>{deliveryStatusLabels[row.status]}</Tag>
+          {/* Packed deliveries on a truck: where the truck is. */}
+          {row.shipmentId !== null && row.status === "Packed" && (
+            <Tag color={shipmentStatusColor(row.shipmentStatus)}>Truck: {shipmentStatusLabel(row.shipmentStatus)}</Tag>
+          )}
+        </Space>
+      ),
     },
     { title: "Crates", align: "right", render: (_, row) => row.crates.length },
     {

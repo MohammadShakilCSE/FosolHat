@@ -20,6 +20,7 @@ public class DriverServiceTests
     private readonly IFulfillmentUnitOfWork _unitOfWork = Substitute.For<IFulfillmentUnitOfWork>();
     private readonly IDeliveryPhotoStorage _photoStorage = Substitute.For<IDeliveryPhotoStorage>();
     private readonly IAppSettings _appSettings = Substitute.For<IAppSettings>();
+    private readonly IShipmentRepository _shipmentRepository = Substitute.For<IShipmentRepository>();
     private readonly FixedTimeProvider _timeProvider = new();
     private readonly DriverService _service;
 
@@ -32,9 +33,10 @@ public class DriverServiceTests
         _hubLookup.ListAsync(Arg.Any<CancellationToken>()).Returns([]);
         _userLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
 
-        var dtoBuilder = new DeliveryDtoBuilder(_hubLookup, _userLookup);
+        _shipmentRepository.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
+        var dtoBuilder = new DeliveryDtoBuilder(_hubLookup, _userLookup, _shipmentRepository);
         _service = new DriverService(
-            _deliveryRepository, dtoBuilder, new DeliveryPhotos(_photoStorage), _currentUser, _unitOfWork, _appSettings, _timeProvider);
+            _deliveryRepository, _shipmentRepository, dtoBuilder, new DeliveryPhotos(_photoStorage), _currentUser, _unitOfWork, _appSettings, _timeProvider);
     }
 
     private Delivery PackedDeliveryFor(Guid driverId)
@@ -176,5 +178,22 @@ public class DriverServiceTests
             () => _service.AddProofPhotoAsync(delivery.Id, new MemoryStream("hello"u8.ToArray()), CancellationToken.None));
 
         Assert.Equal("delivery.photo_invalid", exception.Code);
+    }
+
+    [Fact]
+    public async Task A_delivery_on_a_truck_is_picked_up_after_the_truck_arrived()
+    {
+        var delivery = PackedDeliveryFor(_driverId);
+        var shipment = new Shipment(delivery.CycleId, delivery.HubId!.Value, "DM-1", "Karim", "01711000000", _timeProvider.Now);
+        shipment.Load(delivery, _timeProvider.Now);
+        shipment.Dispatch(1, _timeProvider.Now);
+        _shipmentRepository.GetByIdAsync(shipment.Id, Arg.Any<CancellationToken>()).Returns(shipment);
+
+        var exception = await Assert.ThrowsAsync<BusinessRuleException>(() => _service.PickUpAsync(delivery.Id, CancellationToken.None));
+        Assert.Equal("delivery.shipment_not_arrived", exception.Code);
+
+        shipment.Arrive(_timeProvider.Now);
+        var result = await _service.PickUpAsync(delivery.Id, CancellationToken.None);
+        Assert.Equal(DeliveryStatus.OutForDelivery, result.Status);
     }
 }

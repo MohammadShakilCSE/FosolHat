@@ -24,7 +24,7 @@ public class DeliveryTests
         var delivery = CreateDelivery();
         delivery.AddCrate("FH-001", _agentId, Now);
         delivery.MarkPacked(Now);
-        delivery.PickUp(Now);
+        delivery.PickUp(null, Now);
         return delivery;
     }
 
@@ -114,7 +114,7 @@ public class DeliveryTests
     [Fact]
     public void Only_a_packed_delivery_can_be_picked_up()
     {
-        var exception = Assert.Throws<BusinessRuleException>(() => CreateDelivery().PickUp(Now));
+        var exception = Assert.Throws<BusinessRuleException>(() => CreateDelivery().PickUp(null, Now));
         Assert.Equal("delivery.not_packed", exception.Code);
     }
 

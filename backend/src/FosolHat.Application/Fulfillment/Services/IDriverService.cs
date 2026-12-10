@@ -11,7 +11,10 @@ public interface IDriverService
     /// <summary>The driver's deliveries that aren't delivered yet, plus those delivered in the last 12 hours.</summary>
     Task<List<DeliveryDto>> GetMyDeliveriesAsync(CancellationToken cancellationToken);
 
-    /// <summary>The driver takes the packed crates. Throws BusinessRuleException (delivery.not_packed).</summary>
+    /// <summary>
+    /// The driver takes the packed crates (at the hub, or at the Dhaka depot after its truck arrived).
+    /// Throws BusinessRuleException (delivery.not_packed, delivery.shipment_not_arrived).
+    /// </summary>
     Task<DeliveryDto> PickUpAsync(Guid deliveryId, CancellationToken cancellationToken);
 
     /// <summary>

@@ -35,7 +35,7 @@ public class FieldDeliveriesController : ControllerBase
     /// <summary>The driver takes the packed crates from the hub.</summary>
     /// <response code="403">`delivery.not_yours`.</response>
     /// <response code="404">`delivery.not_found`.</response>
-    /// <response code="409">`delivery.not_packed`.</response>
+    /// <response code="409">`delivery.not_packed`, or `delivery.shipment_not_arrived` (its truck hasn't reached Dhaka).</response>
     [HttpPost("{deliveryId:guid}/pick-up")]
     [ProducesResponseType<DeliveryDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]

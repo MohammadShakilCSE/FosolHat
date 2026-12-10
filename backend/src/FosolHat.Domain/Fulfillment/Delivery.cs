@@ -80,6 +80,9 @@ public class Delivery : Entity
     /// <summary>The driver (an Identity user with the Driver role), or null until ops choose one.</summary>
     public Guid? DriverUserId { get; private set; }
 
+    /// <summary>The truck run (<see cref="Shipment"/>) it travels on from the hub to Dhaka, or null (picked up at the hub).</summary>
+    public Guid? ShipmentId { get; private set; }
+
     public DeliveryStatus Status { get; private set; }
 
     /// <summary>Who signed for it at the door, after delivery.</summary>
@@ -183,7 +186,7 @@ public class Delivery : Entity
         UpdatedAt = now;
     }
 
-    /// <summary>Back to packing (a crate was forgotten). Only before the driver picks it up.</summary>
+    /// <summary>Back to packing (a crate was forgotten). Only before the driver picks it up, and not while on a truck.</summary>
     public void ReopenPacking(DateTimeOffset now)
     {
         if (Status != DeliveryStatus.Packed)
@@ -191,17 +194,30 @@ public class Delivery : Entity
             throw new BusinessRuleException("delivery.not_packed", "Only a packed delivery that wasn't picked up yet can be reopened.");
         }
 
+        if (ShipmentId != null)
+        {
+            throw new BusinessRuleException("delivery.on_shipment", "This delivery is loaded on a truck. Take it off the truck first.");
+        }
+
         Status = DeliveryStatus.Pending;
         PackedAt = null;
         UpdatedAt = now;
     }
 
-    /// <summary>The driver takes the packed crates: the delivery is on the way.</summary>
-    public void PickUp(DateTimeOffset now)
+    /// <summary>
+    /// The driver takes the packed crates: the delivery is on the way. When it travels on a truck,
+    /// <paramref name="shipment"/> is that truck run, and it must have arrived in Dhaka.
+    /// </summary>
+    public void PickUp(Shipment? shipment, DateTimeOffset now)
     {
         if (Status != DeliveryStatus.Packed)
         {
             throw new BusinessRuleException("delivery.not_packed", "The hub hasn't finished packing this delivery.");
+        }
+
+        if (ShipmentId != null && (shipment == null || shipment.Id != ShipmentId || shipment.Status != ShipmentStatus.Arrived))
+        {
+            throw new BusinessRuleException("delivery.shipment_not_arrived", "The truck with this delivery hasn't reached Dhaka yet.");
         }
 
         Status = DeliveryStatus.OutForDelivery;
@@ -290,6 +306,30 @@ public class Delivery : Entity
         DeliveredLongitude = location?.Longitude;
         Status = DeliveryStatus.Delivered;
         DeliveredAt = now;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Puts the delivery on a truck run. Called by <see cref="Shipment.Load"/>, which checks the hub and cycle.</summary>
+    internal void LoadOnto(Guid shipmentId, DateTimeOffset now)
+    {
+        if (Status != DeliveryStatus.Packed)
+        {
+            throw new BusinessRuleException("delivery.not_packed", "Only a packed delivery can be loaded on a truck.");
+        }
+
+        if (ShipmentId != null)
+        {
+            throw new BusinessRuleException("delivery.already_on_shipment", "This delivery is already on a truck.");
+        }
+
+        ShipmentId = shipmentId;
+        UpdatedAt = now;
+    }
+
+    /// <summary>Takes the delivery off its truck run. Called by <see cref="Shipment.Unload"/>.</summary>
+    internal void UnloadFromShipment(DateTimeOffset now)
+    {
+        ShipmentId = null;
         UpdatedAt = now;
     }
 

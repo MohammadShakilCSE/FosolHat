@@ -15,6 +15,7 @@ public class FulfillmentDbContext : DbContext, IFulfillmentUnitOfWork
     }
 
     public DbSet<Delivery> Deliveries => Set<Delivery>();
+    public DbSet<Shipment> Shipments => Set<Shipment>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
