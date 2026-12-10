@@ -14,6 +14,7 @@ public class OrderService : IOrderService
     private readonly IOrganizationLookup _organizationLookup;
     private readonly IDeliveryLookup _deliveryLookup;
     private readonly IUserLookup _userLookup;
+    private readonly IBuyerCreditLookup _buyerCreditLookup;
     private readonly ICurrentUser _currentUser;
     private readonly IOrderingUnitOfWork _unitOfWork;
     private readonly TimeProvider _timeProvider;
@@ -25,6 +26,7 @@ public class OrderService : IOrderService
         IOrganizationLookup organizationLookup,
         IDeliveryLookup deliveryLookup,
         IUserLookup userLookup,
+        IBuyerCreditLookup buyerCreditLookup,
         ICurrentUser currentUser,
         IOrderingUnitOfWork unitOfWork,
         TimeProvider timeProvider)
@@ -35,6 +37,7 @@ public class OrderService : IOrderService
         _organizationLookup = organizationLookup;
         _deliveryLookup = deliveryLookup;
         _userLookup = userLookup;
+        _buyerCreditLookup = buyerCreditLookup;
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
         _timeProvider = timeProvider;
@@ -134,6 +137,8 @@ public class OrderService : IOrderService
             _orderRepository.Add(order);
         }
 
+        var totalBefore = order.Total;
+
         if (request.Quantity == 0)
         {
             order.RemoveLine(productId, now);
@@ -142,6 +147,12 @@ public class OrderService : IOrderService
         {
             var product = await FindProductForSaleAsync(order, productId, cancellationToken);
             order.SetLine(product, request.Quantity, now);
+        }
+
+        // Only a bigger order needs credit: taking things out is always allowed.
+        if (order.Total > totalBefore)
+        {
+            await CheckCreditAsync(organization.Id, order.Total, cancellationToken);
         }
 
         await _unitOfWork.SaveChangesAsync(cancellationToken);
@@ -156,6 +167,31 @@ public class OrderService : IOrderService
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return OrderDto.From(order);
+    }
+
+    // Credit buyers may owe up to their credit limit, and must pay overdue invoices first. Prepaid buyers are not checked
+    // here (they pay into their wallet). Orders already locked but not delivered yet are not counted.
+    private async Task CheckCreditAsync(Guid organizationId, decimal orderTotal, CancellationToken cancellationToken)
+    {
+        var credit = await _buyerCreditLookup.GetAsync(organizationId, cancellationToken);
+        if (!credit.IsOnCredit)
+        {
+            return;
+        }
+
+        if (credit.HasOverdueInvoice)
+        {
+            throw new BusinessRuleException(
+                "order.invoice_overdue", "An invoice is overdue. Please pay it before adding to your order.");
+        }
+
+        var owed = credit.Balance < 0 ? -credit.Balance : 0;
+        if (owed + orderTotal > credit.CreditLimit)
+        {
+            var canOrder = Math.Max(0, credit.CreditLimit - owed);
+            throw new BusinessRuleException(
+                "order.over_credit_limit", $"This order would go over your credit limit. You can order up to {canOrder:0.##} taka now.");
+        }
     }
 
     // Only products on this week's published price list for the order's market can be ordered, at that list's price.

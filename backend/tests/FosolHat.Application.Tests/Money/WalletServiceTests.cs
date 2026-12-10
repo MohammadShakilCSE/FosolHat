@@ -21,7 +21,7 @@ public class WalletServiceTests
     public WalletServiceTests()
     {
         _currentUser.UserId.Returns(_buyerId);
-        _service = new WalletService(new WalletDtoBuilder(_ledgerRepository), _organizationLookup, _currentUser);
+        _service = new WalletService(new WalletDtoBuilder(_ledgerRepository, Substitute.For<ICreditTermsRepository>(), Substitute.For<IInvoiceRepository>(), TimeProvider.System), _organizationLookup, _currentUser);
     }
 
     [Fact]

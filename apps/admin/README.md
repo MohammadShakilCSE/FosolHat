@@ -59,7 +59,9 @@ src/
     │                     AllocationFormModal (plan or change), supplyRows.ts (puts demand and allocations side by side)
     ├── deliveries/       DeliveriesPage (pick cycle + hub, create deliveries, status counts), DeliveryDetails,
     │                     AssignDeliveryModal (packing hub and driver)
-    ├── wallets/          WalletsPage (balances, lowest first), WalletDrawer (history), TopUpModal, AdjustWalletModal
+    ├── wallets/          WalletsPage (balances, lowest first), WalletDrawer (history, credit terms), TopUpModal,
+    │                     AdjustWalletModal, CreditTermsModal (prepaid or credit: limit and payment days)
+    ├── invoices/         InvoicesPage (weekly invoices of credit buyers, overdue filter, issue now), InvoiceDrawer
     ├── online-top-ups/   OnlineTopUpsPage (bKash/Nagad payments from the website, with status and provider ids)
     ├── payouts/          PayoutsPage (build a farmer payout batch per cycle, bKash CSV, mark paid, delete draft)
     ├── notifications/    NotificationsPage (the SMS outbox: filter by status and kind, send failed messages again)

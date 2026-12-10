@@ -1,6 +1,6 @@
 # Identity module
 
-**Status:** login, tokens, roles, admin user management and buyer organizations (businesses and households with staff) are done. Payment terms come with Money (see [What's next](#whats-next)).
+**Status:** login, tokens, roles, admin user management and buyer organizations (businesses and households with staff) are done. Payment terms (prepaid or credit) are kept by [Money](money.md).
 
 ## What it does
 
@@ -285,7 +285,6 @@ All paths are under `backend/src/`.
 Tests: `backend/tests/FosolHat.Domain.Tests/Identity/` (`PhoneNumberTests`, `OtpCodeTests`, `RefreshTokenTests`, `OrganizationTests`) and `backend/tests/FosolHat.Application.Tests/Identity/` (`AuthServiceTests`, `UserAdminServiceTests`, `OrganizationServiceTests` with fake repositories; `RolesTests` keeps `Roles` and `UserRole` in sync).
 ## What's next
 
-- **Payment terms** on organizations (`payment_terms` Prepaid/Credit 7 days, `credit_limit`, `is_trusted`), together with Money: nothing uses them until wallets and invoices exist.
 - **More than one organization per user** (e.g. a chef who orders for two restaurants) would need a way to pick the active organization; today a user belongs to one.
 - **Hub scoping:** hub agents only see their own hub's data.
 - **Cleanup job** (Hangfire): delete old `otp_codes` and expired `refresh_tokens`.

@@ -8,7 +8,8 @@ namespace FosolHat.Application.Money.Dtos;
 /// <param name="OrganizationName">Its name, or null if it no longer exists.</param>
 /// <param name="Balance">BDT. Positive = money the buyer has with us; negative = the buyer owes us.</param>
 /// <param name="Entries">The latest 100 movements, newest first.</param>
-public record WalletDto(Guid OrganizationId, string? OrganizationName, decimal Balance, List<WalletEntryDto> Entries);
+/// <param name="Terms">Prepaid or credit, with the limit and what is still available.</param>
+public record WalletDto(Guid OrganizationId, string? OrganizationName, decimal Balance, List<WalletEntryDto> Entries, CreditTermsDto Terms);
 
 /// <summary>One movement in a wallet.</summary>
 /// <param name="JournalId">The ledger journal.</param>

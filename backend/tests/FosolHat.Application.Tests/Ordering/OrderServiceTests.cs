@@ -17,6 +17,7 @@ public class OrderServiceTests
     private readonly IOrganizationLookup _organizationLookup = Substitute.For<IOrganizationLookup>();
     private readonly IDeliveryLookup _deliveryLookup = Substitute.For<IDeliveryLookup>();
     private readonly IUserLookup _userLookup = Substitute.For<IUserLookup>();
+    private readonly IBuyerCreditLookup _buyerCreditLookup = Substitute.For<IBuyerCreditLookup>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IOrderingUnitOfWork _unitOfWork = Substitute.For<IOrderingUnitOfWork>();
     private readonly FixedTimeProvider _timeProvider = new();
@@ -37,9 +38,11 @@ public class OrderServiceTests
         _cycleLookup.GetAsync(_openCycle.Id, Arg.Any<CancellationToken>()).Returns(_openCycle);
         _catalogLookup.GetPricesAsync(Arg.Any<Guid>(), Arg.Any<Market>(), Arg.Any<CancellationToken>()).Returns([]);
         _catalogLookup.GetPricesAsync(_openCycle.Id, Market.Dhaka, Arg.Any<CancellationToken>()).Returns([_tomato]);
+        _buyerCreditLookup.GetAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns(new BuyerCreditInfo(false, 0, 0, false));
 
         _service = new OrderService(
-            _orderRepository, _cycleLookup, _catalogLookup, _organizationLookup, _deliveryLookup, _userLookup, _currentUser, _unitOfWork, _timeProvider);
+            _orderRepository, _cycleLookup, _catalogLookup, _organizationLookup, _deliveryLookup, _userLookup, _buyerCreditLookup, _currentUser,
+            _unitOfWork, _timeProvider);
     }
 
     private Order ExistingOrder(Guid organizationId, Market market = Market.Dhaka)
@@ -62,6 +65,53 @@ public class OrderServiceTests
         _orderRepository.Received(1).Add(Arg.Is<Order>(o =>
             o.OrganizationId == _organization.Id && o.CreatedByUserId == _buyerId && o.CycleId == _openCycle.Id && o.Market == Market.Dhaka));
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_credit_buyer_can_order_within_the_limit()
+    {
+        // Owes 300 of a 500 limit: 3 kg of tomatoes (180) fits.
+        _buyerCreditLookup.GetAsync(_organization.Id, Arg.Any<CancellationToken>()).Returns(new BuyerCreditInfo(true, -300, 500, false));
+
+        var result = await _service.SetLineAsync(_openCycle.Id, _tomato.ProductId, new SetOrderLineRequest(3), CancellationToken.None);
+
+        Assert.Equal(180, result.Total);
+    }
+
+    [Fact]
+    public async Task A_credit_buyer_cannot_go_over_the_limit()
+    {
+        _buyerCreditLookup.GetAsync(_organization.Id, Arg.Any<CancellationToken>()).Returns(new BuyerCreditInfo(true, -300, 500, false));
+
+        var exception = await Assert.ThrowsAsync<BusinessRuleException>(
+            () => _service.SetLineAsync(_openCycle.Id, _tomato.ProductId, new SetOrderLineRequest(4), CancellationToken.None));
+
+        Assert.Equal("order.over_credit_limit", exception.Code);
+        Assert.Contains("200", exception.Message);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_credit_buyer_with_an_overdue_invoice_cannot_add()
+    {
+        _buyerCreditLookup.GetAsync(_organization.Id, Arg.Any<CancellationToken>()).Returns(new BuyerCreditInfo(true, 0, 5000, true));
+
+        var exception = await Assert.ThrowsAsync<BusinessRuleException>(
+            () => _service.SetLineAsync(_openCycle.Id, _tomato.ProductId, new SetOrderLineRequest(1), CancellationToken.None));
+
+        Assert.Equal("order.invoice_overdue", exception.Code);
+    }
+
+    [Fact]
+    public async Task Taking_things_out_is_allowed_even_over_the_limit()
+    {
+        var order = ExistingOrder(_organization.Id);
+        await _service.SetLineAsync(_openCycle.Id, _tomato.ProductId, new SetOrderLineRequest(3), CancellationToken.None);
+        _buyerCreditLookup.GetAsync(_organization.Id, Arg.Any<CancellationToken>()).Returns(new BuyerCreditInfo(true, -1000, 500, true));
+
+        await _service.SetLineAsync(_openCycle.Id, _tomato.ProductId, new SetOrderLineRequest(1), CancellationToken.None);
+
+        Assert.Equal(1, Assert.Single(order.Lines).Quantity);
     }
 
     [Fact]

@@ -83,6 +83,30 @@ async function MyWallet({ locale }: { locale: string }) {
         </p>
       </section>
 
+      {wallet.terms.terms === "Credit" && (
+        <section className="rounded-lg border border-border bg-surface p-6 shadow-sm">
+          <h2 className="text-lg font-bold">{t("credit.title")}</h2>
+          <p className="mt-2 text-text-secondary">
+            {t("credit.terms", {
+              days: format.number(wallet.terms.paymentDays),
+              limit: format.number(wallet.terms.creditLimit, takaFormat(wallet.terms.creditLimit)),
+            })}
+          </p>
+          <p className="mt-3">
+            {t("credit.available")}{" "}
+            <span className="font-bold text-primary-dark">
+              {format.number(wallet.terms.availableCredit ?? 0, takaFormat(wallet.terms.availableCredit ?? 0))}
+            </span>
+          </p>
+          {wallet.terms.hasOverdueInvoice && (
+            <p className="mt-3 rounded-md bg-danger/10 p-3 font-medium text-danger">{t("credit.overdue")}</p>
+          )}
+          <Link href="/invoices" className="mt-4 inline-block font-semibold text-primary hover:underline">
+            {t("credit.seeInvoices")}
+          </Link>
+        </section>
+      )}
+
       {canPayOnline && (
         <AddMoneyForm
           providers={topUpOptions.providers}

@@ -7,7 +7,8 @@ namespace FosolHat.Infrastructure.Money;
 
 /// <summary>
 /// Once a minute while the API is running: charges delivered orders to the buyers' wallets, books complaint credits,
-/// and finishes online top-ups whose buyer never came back from bKash or Nagad.
+/// finishes online top-ups whose buyer never came back from bKash or Nagad, issues credit buyers' weekly invoices
+/// (from Monday 00:00) and marks invoices paid.
 /// The job is idempotent (one charge per delivery), so a delay or a repeated run is harmless.
 /// </summary>
 public class MoneyJobsBackgroundService : BackgroundService
@@ -47,6 +48,10 @@ public class MoneyJobsBackgroundService : BackgroundService
 
             var topUpJobService = scope.ServiceProvider.GetRequiredService<IOnlineTopUpJobService>();
             await topUpJobService.CheckPendingTopUpsAsync(stoppingToken);
+
+            var invoiceJobService = scope.ServiceProvider.GetRequiredService<IInvoiceJobService>();
+            await invoiceJobService.IssueWeeklyInvoicesAsync(stoppingToken);
+            await invoiceJobService.MarkPaidInvoicesAsync(stoppingToken);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {

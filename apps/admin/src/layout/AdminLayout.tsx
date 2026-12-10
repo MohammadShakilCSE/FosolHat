@@ -8,6 +8,7 @@ import {
   CustomerServiceOutlined,
   DollarOutlined,
   EnvironmentOutlined,
+  FileTextOutlined,
   HomeOutlined,
   IdcardOutlined,
   LogoutOutlined,
@@ -56,6 +57,7 @@ export function AdminLayout() {
     { type: "group", label: "Money", children: [
       { key: "/admin/wallets", icon: <WalletOutlined />, label: "Wallets" },
       { key: "/admin/online-top-ups", icon: <CreditCardOutlined />, label: "Online payments" },
+      { key: "/admin/invoices", icon: <FileTextOutlined />, label: "Invoices" },
       { key: "/admin/payouts", icon: <DollarOutlined />, label: "Farmer payouts" },
     ] },
     { type: "group", label: "Notifications", children: [

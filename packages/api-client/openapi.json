@@ -5925,6 +5925,274 @@
         }
       }
     },
+    "/admin/invoices": {
+      "get": {
+        "tags": [
+          "AdminInvoices"
+        ],
+        "summary": "The latest 500 invoices (without lines), newest week first.",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Only Open or only Paid.",
+            "schema": {
+              "$ref": "#/components/schemas/InvoiceStatus"
+            }
+          },
+          {
+            "name": "overdueOnly",
+            "in": "query",
+            "description": "Only open invoices after their due date.",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminInvoiceDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminInvoiceDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AdminInvoiceDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/invoices/{invoiceId}": {
+      "get": {
+        "tags": [
+          "AdminInvoices"
+        ],
+        "summary": "One invoice with its lines.",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminInvoiceDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminInvoiceDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminInvoiceDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`invoice.not_found`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/invoices/issue": {
+      "post": {
+        "tags": [
+          "AdminInvoices"
+        ],
+        "summary": "Issues last week's invoices now instead of waiting for the job (useful after changing a buyer to credit).\r\nSafe to repeat: a buyer never gets two invoices for the same week.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueInvoicesResultDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueInvoicesResultDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IssueInvoicesResultDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/online-top-ups": {
       "get": {
         "tags": [
@@ -7108,6 +7376,266 @@
           },
           "409": {
             "description": "`money.invalid_amount` (0, or more than 2 decimals), `money.reason_required`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/wallets/{organizationId}/terms": {
+      "put": {
+        "tags": [
+          "AdminWallets"
+        ],
+        "summary": "Sets the buyer's payment terms: Prepaid, or Credit with a credit limit and the days they have to pay each weekly\r\ninvoice. Returns the terms (the wallet's `terms`).",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCreditTermsRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCreditTermsRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCreditTermsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditTermsDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditTermsDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreditTermsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`organization.not_found`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`credit_terms.invalid_limit` (credit: above 0, at most 1,000,000), `credit_terms.invalid_payment_days` (1–60), `request.conflict`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/invoices": {
+      "get": {
+        "tags": [
+          "Invoices"
+        ],
+        "summary": "The organization's invoices of the last year with their lines, newest first. Empty for prepaid buyers.",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InvoiceDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InvoiceDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InvoiceDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`wallet.no_organization`: the buyer hasn't set up their business or household yet.",
             "content": {
               "text/plain": {
                 "schema": {
@@ -14561,6 +15089,27 @@
         },
         "description": "A manual correction of a wallet."
       },
+      "AdminInvoiceDto": {
+        "required": [
+          "invoice",
+          "organizationName"
+        ],
+        "type": "object",
+        "properties": {
+          "invoice": {
+            "description": "The invoice (without lines).",
+            "$ref": "#/components/schemas/InvoiceDto"
+          },
+          "organizationName": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The buyer's name, or null if it no longer exists."
+          }
+        },
+        "description": "An invoice in the ops list, with the buyer's name."
+      },
       "AdminOnlineTopUpDto": {
         "required": [
           "topUp",
@@ -15418,6 +15967,45 @@
         },
         "description": "Gives money back to the buyer's wallet."
       },
+      "CreditTermsDto": {
+        "required": [
+          "terms",
+          "creditLimit",
+          "paymentDays",
+          "availableCredit",
+          "hasOverdueInvoice"
+        ],
+        "type": "object",
+        "properties": {
+          "terms": {
+            "description": "Prepaid or Credit.",
+            "$ref": "#/components/schemas/PaymentTerms"
+          },
+          "creditLimit": {
+            "type": "number",
+            "description": "How much the buyer may owe (BDT); 0 for prepaid.",
+            "format": "double"
+          },
+          "paymentDays": {
+            "type": "integer",
+            "description": "Days to pay an invoice; 0 for prepaid.",
+            "format": "int32"
+          },
+          "availableCredit": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "For credit buyers: how much more they can owe now (limit minus what they owe, at least 0). Null for prepaid.",
+            "format": "double"
+          },
+          "hasOverdueInvoice": {
+            "type": "boolean",
+            "description": "True when an invoice is still open after its due date (then a credit buyer can't add to orders)."
+          }
+        },
+        "description": "A buyer's payment terms."
+      },
       "CycleDto": {
         "required": [
           "id",
@@ -16158,6 +16746,175 @@
         "type": "string",
         "format": "binary"
       },
+      "InvoiceDto": {
+        "required": [
+          "id",
+          "number",
+          "organizationId",
+          "periodStart",
+          "periodEnd",
+          "issuedAt",
+          "dueDate",
+          "openingBalance",
+          "charges",
+          "paymentsAndCredits",
+          "closingBalance",
+          "amountDue",
+          "status",
+          "isOverdue",
+          "paidAt",
+          "lines"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The invoice.",
+            "format": "uuid"
+          },
+          "number": {
+            "type": "string",
+            "description": "E.g. \"INV-20261207-3F9A2C\"."
+          },
+          "organizationId": {
+            "type": "string",
+            "description": "The buyer organization.",
+            "format": "uuid"
+          },
+          "periodStart": {
+            "type": "string",
+            "description": "The Monday the week starts.",
+            "format": "date"
+          },
+          "periodEnd": {
+            "type": "string",
+            "description": "The Sunday it ends (included).",
+            "format": "date"
+          },
+          "issuedAt": {
+            "type": "string",
+            "description": "When it was issued (UTC).",
+            "format": "date-time"
+          },
+          "dueDate": {
+            "type": "string",
+            "description": "Pay by this day.",
+            "format": "date"
+          },
+          "openingBalance": {
+            "type": "number",
+            "description": "Wallet balance when the week started (negative = owed).",
+            "format": "double"
+          },
+          "charges": {
+            "type": "number",
+            "description": "Delivered food charged in the week.",
+            "format": "double"
+          },
+          "paymentsAndCredits": {
+            "type": "number",
+            "description": "Money paid in and credits in the week.",
+            "format": "double"
+          },
+          "closingBalance": {
+            "type": "number",
+            "description": "Wallet balance when the week ended.",
+            "format": "double"
+          },
+          "amountDue": {
+            "type": "number",
+            "description": "What was owed at the end of the week (0 if nothing).",
+            "format": "double"
+          },
+          "status": {
+            "description": "Open or Paid.",
+            "$ref": "#/components/schemas/InvoiceStatus"
+          },
+          "isOverdue": {
+            "type": "boolean",
+            "description": "Open after the due date."
+          },
+          "paidAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it became paid.",
+            "format": "date-time"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceLineDto"
+            },
+            "description": "The week's movements, oldest first (empty in lists for ops)."
+          }
+        },
+        "description": "A weekly invoice (statement) for a credit buyer."
+      },
+      "InvoiceLineDto": {
+        "required": [
+          "journalId",
+          "date",
+          "type",
+          "description",
+          "amount"
+        ],
+        "type": "object",
+        "properties": {
+          "journalId": {
+            "type": "string",
+            "description": "The wallet movement (journal) it comes from.",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "description": "The day (Bangladesh time).",
+            "format": "date"
+          },
+          "type": {
+            "description": "DeliveryCharge, TopUp, ComplaintCredit or Adjustment.",
+            "$ref": "#/components/schemas/JournalType"
+          },
+          "description": {
+            "type": "string",
+            "description": "E.g. \"Delivery on 9 Dec 2026\"."
+          },
+          "amount": {
+            "type": "number",
+            "description": "Negative = charged, positive = paid in or credited.",
+            "format": "double"
+          }
+        },
+        "description": "One movement on an invoice."
+      },
+      "InvoiceStatus": {
+        "enum": [
+          "Open",
+          "Paid"
+        ],
+        "description": "Whether an invoice still has something to pay. \"Overdue\" is not stored: it is Open after the due date."
+      },
+      "IssueInvoicesResultDto": {
+        "required": [
+          "issued",
+          "periodStart"
+        ],
+        "type": "object",
+        "properties": {
+          "issued": {
+            "type": "integer",
+            "description": "New invoices.",
+            "format": "int32"
+          },
+          "periodStart": {
+            "type": "string",
+            "description": "The Monday of the week they cover.",
+            "format": "date"
+          }
+        },
+        "description": "What issuing invoices did."
+      },
       "JournalType": {
         "enum": [
           "TopUp",
@@ -16794,6 +17551,13 @@
           "Nagad"
         ],
         "description": "A mobile wallet (MFS) buyers can pay with online."
+      },
+      "PaymentTerms": {
+        "enum": [
+          "Prepaid",
+          "Credit"
+        ],
+        "description": "How a buyer organization pays."
       },
       "PayoutBatchDto": {
         "required": [
@@ -17509,6 +18273,31 @@
         },
         "description": "What \"SMS farmers\" did."
       },
+      "SetCreditTermsRequest": {
+        "required": [
+          "terms",
+          "creditLimit",
+          "paymentDays"
+        ],
+        "type": "object",
+        "properties": {
+          "terms": {
+            "description": "Prepaid or Credit.",
+            "$ref": "#/components/schemas/PaymentTerms"
+          },
+          "creditLimit": {
+            "type": "number",
+            "description": "For Credit: more than 0, at most 1,000,000 (BDT). Ignored for Prepaid.",
+            "format": "double"
+          },
+          "paymentDays": {
+            "type": "integer",
+            "description": "For Credit: 1 to 60. Ignored for Prepaid.",
+            "format": "int32"
+          }
+        },
+        "description": "New payment terms for a buyer (ops)."
+      },
       "SetOrderLineRequest": {
         "required": [
           "quantity"
@@ -17832,7 +18621,7 @@
             "format": "double"
           },
           "method": {
-            "description": "Cash, Bkash or BankTransfer.",
+            "description": "Cash, Bkash, Nagad or BankTransfer.",
             "$ref": "#/components/schemas/TopUpMethod"
           },
           "reference": {
@@ -17983,7 +18772,8 @@
           "organizationId",
           "organizationName",
           "balance",
-          "entries"
+          "entries",
+          "terms"
         ],
         "type": "object",
         "properties": {
@@ -18010,6 +18800,10 @@
               "$ref": "#/components/schemas/WalletEntryDto"
             },
             "description": "The latest 100 movements, newest first."
+          },
+          "terms": {
+            "description": "Prepaid or credit, with the limit and what is still available.",
+            "$ref": "#/components/schemas/CreditTermsDto"
           }
         },
         "description": "A buyer organization's wallet: the balance and the latest movements."
@@ -18139,6 +18933,9 @@
       "name": "AdminNotifications"
     },
     {
+      "name": "AdminInvoices"
+    },
+    {
       "name": "AdminOnlineTopUps"
     },
     {
@@ -18146,6 +18943,9 @@
     },
     {
       "name": "AdminWallets"
+    },
+    {
+      "name": "Invoices"
     },
     {
       "name": "Wallet"

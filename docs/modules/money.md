@@ -11,7 +11,11 @@
    - A negative balance means the buyer owes us.
    - Ops can **adjust** a wallet by hand, for example a goodwill credit or a correction, and must give a reason.
    - When ops **credit a complaint** ([Support](support.md)), a background job puts the credit into the wallet.
-2. **Farmer payouts.** For each cycle, ops build a **payout batch** from the harvests the hub agents weighed. They download a **bKash bulk-payment CSV**, send the money, then **mark the batch paid**.
+2. **Credit terms and weekly invoices.** A buyer is **prepaid** (the default) or ops put them **on credit** with a credit limit and payment days.
+   - Every Monday a background job sends each credit buyer an **invoice for the week before**: the opening balance, every wallet movement of that week, and the amount due.
+   - An invoice is **paid** as soon as enough money comes into the wallet after the week ended.
+   - While an invoice is **overdue**, or when an order would take them over their **credit limit**, a credit buyer can't add to their order ([Ordering](ordering.md)).
+3. **Farmer payouts.** For each cycle, ops build a **payout batch** from the harvests the hub agents weighed. They download a **bKash bulk-payment CSV**, send the money, then **mark the batch paid**.
 
 Everything is written to a **double-entry ledger**:
 - Every money movement is a **journal** with two **ledger entries** that add up to 0.
@@ -134,6 +138,42 @@ To add a provider (e.g. Rocket or SSLCommerz):
 3. Give it a `Mode` in `PaymentGatewaySettings` and register it in `Infrastructure/DependencyInjection.cs`.
 4. Add its button text and colour on the website.
 
+### CreditTerms (`Domain/Money/CreditTerms.cs`)
+
+How one buyer organization pays. A buyer without a row is **prepaid**.
+
+| Field | Meaning |
+|---|---|
+| `OrganizationId` | The buyer (unique: one row per buyer) |
+| `Terms` | `Prepaid` or `Credit` |
+| `CreditLimit` | How much they may owe. Credit: more than 0, at most 1,000,000, 2 decimals (`credit_terms.invalid_limit`). Prepaid: 0 |
+| `PaymentDays` | Days to pay an invoice. Credit: 1 to 60 (`credit_terms.invalid_payment_days`). Prepaid: 0 |
+| `UpdatedByUserId`, `UpdatedAt` | Who changed it last, and when |
+
+**Available credit** = limit − what they owe now (never below 0). It is shown in the wallet (`terms.availableCredit`; null for prepaid). Other modules read it through `IBuyerCreditLookup` (`Application/Common`), implemented in `Infrastructure/Money/BuyerCreditLookup.cs`.
+
+### Invoice and InvoiceLine (`Domain/Money/Invoice.cs`, `InvoiceLine.cs`)
+
+A weekly **statement** for a credit buyer: Monday to Sunday, Bangladesh time.
+
+| Field | Meaning |
+|---|---|
+| `Number` | `INV-<Monday yyyyMMdd>-<last 6 characters of the organization id>`, e.g. `INV-20261130-57CAE8` (unique) |
+| `OrganizationId`, `PeriodStart`, `PeriodEnd` | Whose, and which week. `PeriodStart` must be a Monday (`invoice.period_not_a_week`); one invoice per buyer per week (unique) |
+| `OpeningBalance` | The wallet balance at the start of the week |
+| `Lines` | One per wallet movement in the week: `JournalId`, `Date`, `Type`, `Description`, `Amount` (negative = charged) |
+| `Charges`, `PaymentsAndCredits` | The negative lines (as a positive number) and the positive lines, stored so lists don't need the lines |
+| `ClosingBalance` | Opening balance + all lines |
+| `AmountDue` | What they owe at the end of the week: −closing balance, or 0 |
+| `IssuedAt`, `DueDate` | When it was issued; due = the issue day + the buyer's payment days |
+| `Status`, `PaidAt` | `Open` → `Paid`. An invoice with nothing due is `Paid` straight away |
+
+Rules (`InvoiceJobService`, run every minute by the background job, and by "Issue now" in the admin app):
+- **Issuing:** for every credit buyer, an invoice for last week, unless it already exists. A week with no movements and nothing owed gets no invoice. The unique index stops a second invoice if two runs overlap.
+- **Statement style:** the amount due includes whatever was still unpaid from earlier weeks (it is in the opening balance), so the newest invoice always says what the buyer owes in total.
+- **Paid:** an open invoice becomes `Paid` when the money paid into the wallet since its week ended (top-ups, credits, positive adjustments) reaches its amount due.
+- **Overdue:** open and today (Bangladesh) is after the due date. Computed, not stored.
+
 ### PayoutBatch and Payout (`Domain/Money/PayoutBatch.cs`, `Payout.cs`)
 
 | Field | Meaning |
@@ -168,6 +208,9 @@ Rules:
 | GET | `/wallet/top-ups/options` | `{ providers: ["Bkash", "Nagad"], minAmount, maxAmount }`: the switched-on providers |
 | POST | `/wallet/top-ups` | Body `{ provider, amount, language: "en" \| "bn" }`. Creates a pending top-up. Returns `{ topUpId, redirectUrl }` |
 | POST | `/wallet/top-ups/{topUpId}/confirm` | Body `{ returnedStatus? }`. Asks the provider and returns the top-up (`status`, `transactionId`). Safe to repeat |
+| GET | `/invoices` | The caller's organization invoices, newest first (at most 52), with their lines |
+
+`/wallet` also returns `terms`: `{ terms, creditLimit, paymentDays, availableCredit, hasOverdueInvoice }`.
 
 ### Admin (`[Authorize(Roles = OpsOrAdmin)]`)
 
@@ -178,6 +221,10 @@ Rules:
 | POST | `/admin/wallets/{organizationId}/top-ups` | Body `{ amount, method: Cash \| Bkash \| Nagad \| BankTransfer, reference? }`. Returns the wallet |
 | GET | `/admin/online-top-ups?status=` | The latest 200 online top-ups, newest first: the top-up, `organizationName`, `providerPaymentId`, `failureReason` |
 | POST | `/admin/wallets/{organizationId}/adjustments` | Body `{ amount (±), reason }`. Returns the wallet |
+| PUT | `/admin/wallets/{organizationId}/terms` | Body `{ terms: Prepaid \| Credit, creditLimit, paymentDays }` (limit and days are ignored for prepaid). Returns the terms |
+| GET | `/admin/invoices?status=&overdueOnly=` | The latest 500 invoices, newest first, without lines: `{ invoice, organizationName }` |
+| GET | `/admin/invoices/{invoiceId}` | One invoice with its lines |
+| POST | `/admin/invoices/issue` | Issues last week's invoices now (normally done by the job) and marks paid ones. Returns `{ issued, periodStart }` |
 | GET | `/admin/payout-batches` | All batches, newest first, with their payouts |
 | GET | `/admin/payout-batches/{batchId}` | One batch |
 | POST | `/admin/payout-batches` | Body `{ cycleId }`. Builds a draft batch. 201 |
@@ -197,6 +244,9 @@ Rules:
 | `top_up.provider_off` | 400 | That provider is switched off (`Mode` is `Off`) |
 | `top_up.provider_unavailable` | 503 | The provider refused or isn't answering (start: the top-up is marked failed; confirm: it stays pending for the job) |
 | `top_up.not_found` | 404 | Confirming a top-up that doesn't exist or belongs to another organization |
+| `credit_terms.invalid_limit` | 409 | Credit with a limit of 0 or less, above 1,000,000, or more than 2 decimals |
+| `credit_terms.invalid_payment_days` | 409 | Credit with payment days outside 1–60 |
+| `invoice.not_found` | 404 | No invoice with this id |
 | `cycle.not_found` | 404 | Building a batch for a cycle that doesn't exist |
 | `payout_batch.not_found` | 404 | No batch with this id |
 | `payout_batch.already_exists` | 409 | The cycle already has a batch |
@@ -208,7 +258,7 @@ Rules:
 
 ## Database
 
-Schema **`money`**. Migrations are in `FosolHat.Infrastructure/Money/Migrations/` (`InitialMoney`, `AddOnlineTopUps`), and the history table is `money.__ef_migrations_history`.
+Schema **`money`**. Migrations are in `FosolHat.Infrastructure/Money/Migrations/` (`InitialMoney`, `AddOnlineTopUps`, `AddCreditTermsAndInvoices`), and the history table is `money.__ef_migrations_history`.
 
 | Table | Columns | Keys and indexes |
 |---|---|---|
@@ -216,6 +266,9 @@ Schema **`money`**. Migrations are in `FosolHat.Infrastructure/Money/Migrations/
 | `money.ledger_entries` | `id`, `journal_id`, `account` (text), `owner_id` (nullable), `amount` (12,2) | PK `id`; FK `journal_id → journals.id` (restrict); index (`account`, `owner_id`) |
 | `money.payout_batches` | `id`, `cycle_id`, `status` (text), `created_by_user_id`, `created_at`, `paid_by_user_id`, `paid_at` (nullable), `xmin` (row version) | PK `id`; **unique** `cycle_id` |
 | `money.online_top_ups` | `id`, `organization_id`, `requested_by_user_id`, `provider` (text), `amount` (12,2), `status` (text), `provider_payment_id`, `transaction_id`, `failure_reason` (nullable), `created_at`, `finished_at` (nullable), `xmin` (row version) | PK `id`; index (`status`, `created_at`) |
+| `money.credit_terms` | `id`, `organization_id`, `terms` (text), `credit_limit` (12,2), `payment_days`, `updated_by_user_id`, `updated_at`, `xmin` (row version) | PK `id`; **unique** `organization_id` |
+| `money.invoices` | `id`, `number`, `organization_id`, `period_start`, `period_end`, `opening_balance`, `charges`, `payments_and_credits`, `closing_balance`, `amount_due` (all 12,2), `issued_at`, `due_date`, `status` (text), `paid_at` (nullable), `xmin` (row version) | PK `id`; **unique** `number`; **unique** (`organization_id`, `period_start`); index `status` |
+| `money.invoice_lines` | `id`, `invoice_id`, `journal_id`, `date`, `type` (text), `description` (max 250), `amount` (12,2) | PK `id`; FK `invoice_id → invoices.id` (cascade) |
 | `money.payouts` | `id`, `payout_batch_id`, `farmer_id`, `farmer_name`, `phone_number`, `bkash_number` (nullable), `hub_name`, `amount` (12,2) | PK `id`; FK `payout_batch_id → payout_batches.id` (cascade) |
 
 There are no foreign keys to other schemas.
@@ -228,9 +281,10 @@ All paths are under `backend/src/`.
 |---|---|
 | `FosolHat.Domain/Money/Journal.cs`, `LedgerEntry.cs`, `LedgerAccount.cs`, `JournalType.cs`, `TopUpMethod.cs` | The ledger and its rules |
 | `FosolHat.Domain/Money/OnlineTopUp.cs`, `OnlineTopUpStatus.cs`, `PaymentProvider.cs` | Online top-ups |
+| `FosolHat.Domain/Money/CreditTerms.cs`, `PaymentTerms.cs`, `Invoice.cs`, `InvoiceLine.cs`, `InvoiceStatus.cs` | Credit terms and invoices |
 | `FosolHat.Domain/Money/PayoutBatch.cs`, `Payout.cs`, `PayoutBatchStatus.cs`, `PayoutFarmer.cs` | Farmer payouts |
-| `FosolHat.Application/Money/Dtos/WalletDtos.cs`, `PayoutDtos.cs`, `OnlineTopUpDtos.cs` | Request and response shapes |
-| `FosolHat.Application/Money/Interfaces/ILedgerRepository.cs`, `IPayoutBatchRepository.cs`, `IOnlineTopUpRepository.cs`, `IMoneyUnitOfWork.cs` | Interfaces the services use |
+| `FosolHat.Application/Money/Dtos/WalletDtos.cs`, `PayoutDtos.cs`, `OnlineTopUpDtos.cs`, `CreditDtos.cs` | Request and response shapes |
+| `FosolHat.Application/Money/Interfaces/ILedgerRepository.cs`, `IPayoutBatchRepository.cs`, `IOnlineTopUpRepository.cs`, `ICreditTermsRepository.cs`, `IInvoiceRepository.cs`, `IMoneyUnitOfWork.cs` | Interfaces the services use |
 | `FosolHat.Application/Money/Interfaces/IPaymentGateway.cs` | One payment provider: start a payment, check what happened |
 | `FosolHat.Application/Money/OnlinePaymentSettings.cs` | `Payments:WebsiteUrl` |
 | `FosolHat.Application/Money/Services/IOnlineTopUpService.cs`, `OnlineTopUpService.cs` | The buyer: options, start, confirm |
@@ -239,41 +293,49 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Money/Services/IAdminOnlineTopUpService.cs`, `AdminOnlineTopUpService.cs` | Ops: the list |
 | `FosolHat.Application/Money/Services/IWalletService.cs`, `WalletService.cs` | The buyer's own wallet |
 | `FosolHat.Application/Money/Services/IAdminWalletService.cs`, `AdminWalletService.cs`, `WalletDtoBuilder.cs` | Ops: wallets, top-ups, adjustments |
+| `FosolHat.Application/Money/Services/IAdminCreditTermsService.cs`, `AdminCreditTermsService.cs` | Ops: set a buyer's credit terms |
+| `FosolHat.Application/Money/Services/IInvoiceJobService.cs`, `InvoiceJobService.cs` | Issue last week's invoices, mark paid ones |
+| `FosolHat.Application/Money/Services/IInvoiceService.cs`, `InvoiceService.cs`, `IAdminInvoiceService.cs`, `AdminInvoiceService.cs` | The buyer's invoices; ops: list, detail, issue now |
 | `FosolHat.Application/Money/Services/IPayoutService.cs`, `PayoutService.cs` | Ops: payout batches and the bKash file |
 | `FosolHat.Application/Money/Services/IMoneyJobService.cs`, `MoneyJobService.cs` | The job that charges delivered orders |
 | `FosolHat.Application/Common/IDeliveryLookup.cs`, `FosolHat.Infrastructure/Fulfillment/DeliveryLookup.cs` | How Money reads delivered orders (implemented by Fulfillment) |
 | `FosolHat.Application/Common/IFarmerEarningsLookup.cs`, `FosolHat.Infrastructure/Supply/FarmerEarningsLookup.cs` | How Money reads farmer earnings (implemented by Supply) |
 | `FosolHat.Application/Common/IComplaintLookup.cs`, `FosolHat.Infrastructure/Support/ComplaintLookup.cs` | How Money reads credited complaints (implemented by Support) |
+| `FosolHat.Application/Common/IBuyerCreditLookup.cs`, `FosolHat.Infrastructure/Money/BuyerCreditLookup.cs` | How Ordering reads a buyer's credit (implemented here) |
 | `FosolHat.Application/Common/IOrganizationLookup.cs`, `ICycleLookup.cs` | Buyer names and cycle names |
 | `FosolHat.Infrastructure/Money/MoneyDbContext.cs` | EF Core context for schema `money`; also the unit of work |
 | `FosolHat.Infrastructure/Money/LedgerRepository.cs`, `PayoutBatchRepository.cs`, `*Configuration.cs` | Queries and tables |
 | `FosolHat.Infrastructure/Money/OnlineTopUpRepository.cs`, `OnlineTopUpConfiguration.cs` | Online top-ups table |
+| `FosolHat.Infrastructure/Money/CreditTermsRepository.cs`, `InvoiceRepository.cs`, `CreditTermsConfiguration.cs`, `InvoiceConfiguration.cs` | Credit terms and invoice tables |
 | `FosolHat.Infrastructure/Money/Payments/` | `PaymentGatewaySettings`, `BkashGateway` (+ `BkashTokenStore`), `NagadGateway`, `FakePaymentGateway` |
-| `FosolHat.Infrastructure/Money/MoneyJobsBackgroundService.cs` | Runs the charge, complaint-credit and online top-up jobs every minute |
-| `FosolHat.Api/Controllers/Money/WalletController.cs`, `WalletTopUpsController.cs`, `AdminWalletsController.cs`, `AdminOnlineTopUpsController.cs`, `AdminPayoutBatchesController.cs` | The endpoints above |
+| `FosolHat.Infrastructure/Money/MoneyJobsBackgroundService.cs` | Runs the charge, complaint-credit, online top-up and invoice jobs every minute |
+| `FosolHat.Api/Controllers/Money/WalletController.cs`, `WalletTopUpsController.cs`, `AdminWalletsController.cs`, `AdminOnlineTopUpsController.cs`, `InvoicesController.cs`, `AdminInvoicesController.cs`, `AdminPayoutBatchesController.cs` | The endpoints above |
 
 Registration: services in `FosolHat.Application/DependencyInjection.cs`. The DbContext, unit of work, repositories, lookups and background service are in `FosolHat.Infrastructure/DependencyInjection.cs`.
 
 Tests:
-- `backend/tests/FosolHat.Domain.Tests/Money/`: `JournalTests`, `PayoutBatchTests`, `OnlineTopUpTests`.
-- `backend/tests/FosolHat.Application.Tests/Money/`: `WalletServiceTests`, `AdminWalletServiceTests`, `PayoutServiceTests`, `MoneyJobServiceTests`, `OnlineTopUpServiceTests`, `OnlineTopUpJobServiceTests`.
+- `backend/tests/FosolHat.Domain.Tests/Money/`: `JournalTests`, `PayoutBatchTests`, `OnlineTopUpTests`, `InvoiceTests`.
+- `backend/tests/FosolHat.Application.Tests/Money/`: `WalletServiceTests`, `AdminWalletServiceTests`, `PayoutServiceTests`, `MoneyJobServiceTests`, `OnlineTopUpServiceTests`, `OnlineTopUpJobServiceTests`, `InvoiceJobServiceTests`.
 - `backend/tests/FosolHat.Infrastructure.Tests/Money/`: `BkashGatewayTests` and `NagadGatewayTests` (fake provider answers; the Nagad test plays Nagad with its own RSA keys).
 
 Frontend:
 
 - Admin app (`apps/admin/src/pages/`):
-  - `wallets/`: `WalletsPage` (balances, search, "Record top-up" for any buyer), `WalletDrawer` (history), `TopUpModal`, `AdjustWalletModal`.
+  - `wallets/`: `WalletsPage` (balances, search, "Record top-up" for any buyer), `WalletDrawer` (balance, how they pay, available credit, history), `TopUpModal`, `AdjustWalletModal`, `CreditTermsModal` (Prepaid / Credit, limit, payment days).
+  - `invoices/`: `InvoicesPage` (status and "Overdue only" filters, "Issue last week's invoices"), `InvoiceDrawer` (totals and lines).
   - `online-top-ups/OnlineTopUpsPage.tsx`: "Online payments": every bKash/Nagad top-up with status, transaction id, provider payment id and failure reason.
   - `payouts/PayoutsPage.tsx`: build a batch for a cycle, see the farmers, download the bKash file, mark it paid, or delete a draft.
 - Buyer website (`apps/web`):
   - `/wallet`: balance, or "You owe", plus the history, and "Add money" (amount and a bKash/Nagad button) when a provider is switched on.
   - `/wallet/top-up?id=…&status=…`: where bKash and Nagad send the buyer back. It confirms with the API and shows paid, cancelled, failed, or "we're checking".
+  - `/wallet` for a credit buyer also shows the terms, the available credit, an overdue warning and a link to `/invoices`.
+  - `/invoices`: each invoice with its status (To pay, Overdue, Paid), totals, what to pay by when, and its lines.
   - The account page shows the balance with a link to `/wallet`.
 
 ## What's next
 
 - **Online top-ups, part 2:** test bKash and Nagad against their sandboxes, add SSLCommerz (cards) or Rocket behind `IPaymentGateway`, handle refunds through the providers' refund APIs, and run a nightly reconciliation against their settlement reports.
-- **Credit terms and weekly invoices** for `Credit7` buyers, with a credit limit checked when the order locks.
+- **Credit, part 2:** count locked but not yet delivered orders against the credit limit; hold prepaid buyers' orders at the cut-off when their wallet can't cover them; send the invoice by SMS; a printable PDF invoice.
 - **Reports:** sales and farmer purchases per cycle, built from the ledger accounts.
 
 More detail: [docs/architecture.md](../architecture.md), sections 5 and 6.
