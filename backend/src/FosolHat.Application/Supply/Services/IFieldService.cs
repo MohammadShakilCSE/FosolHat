@@ -24,6 +24,22 @@ public interface IFieldService
     /// </summary>
     Task<FarmerDto> UpdateFarmerAsync(Guid farmerId, SaveFieldFarmerRequest request, CancellationToken cancellationToken);
 
+    /// <summary>The products that can be chosen as crops: every active product, ordered by English name.</summary>
+    Task<List<CropProductDto>> GetCropProductsAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Adds a crop to a farmer of the agent's hub, or changes its weekly quantity. Throws 404 <c>farmer.not_found</c>,
+    /// <c>product.not_found</c>; 403 <c>farmer.not_in_your_hub</c>; 409 <c>farmer.too_many_crops</c>,
+    /// <c>farmer_crop.invalid_quantity</c>, <c>farmer_crop.whole_units_only</c>.
+    /// </summary>
+    Task<FarmerDto> SetCropAsync(Guid farmerId, Guid productId, SaveFarmerCropRequest request, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Removes a crop of a farmer of the agent's hub. Throws 404 <c>farmer.not_found</c>, 403 <c>farmer.not_in_your_hub</c>,
+    /// 409 <c>farmer_crop.not_found</c>.
+    /// </summary>
+    Task<FarmerDto> RemoveCropAsync(Guid farmerId, Guid productId, CancellationToken cancellationToken);
+
     /// <summary>
     /// The hub's allocations for this cycle, with their harvest so far. Without a cycle: the cycle of the hub's most recently
     /// planned allocation (empty if there is none).

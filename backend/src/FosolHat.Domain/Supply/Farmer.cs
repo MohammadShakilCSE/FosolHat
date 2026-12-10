@@ -7,6 +7,11 @@ namespace FosolHat.Domain.Supply;
 /// </summary>
 public class Farmer : Entity
 {
+    /// <summary>Most crops one farmer can have: more is almost certainly a mistake.</summary>
+    public const int MaxCrops = 30;
+
+    private readonly List<FarmerCrop> _crops = new();
+
     // Needed by EF Core to load farmers from the database.
     private Farmer()
     {
@@ -58,6 +63,9 @@ public class Farmer : Entity
     public DateTimeOffset CreatedAt { get; private set; }
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    /// <summary>The products the farmer grows, one per product.</summary>
+    public IReadOnlyList<FarmerCrop> Crops => _crops;
+
     public void ChangeDetails(string name, string phoneNumber, string village, string? bkashNumber, DateTimeOffset now)
     {
         Name = name;
@@ -84,5 +92,58 @@ public class Farmer : Entity
     {
         IsActive = true;
         UpdatedAt = now;
+    }
+
+    /// <summary>
+    /// Adds a crop, or changes its weekly quantity if the farmer already grows it. Throws
+    /// <c>farmer.too_many_crops</c>, <c>farmer_crop.invalid_quantity</c>, <c>farmer_crop.whole_units_only</c>.
+    /// </summary>
+    /// <param name="product">The product, from Catalog.</param>
+    /// <param name="weeklyQuantity">How much the farmer can usually bring in a week, or null when not known.</param>
+    /// <param name="now">The current time (UTC).</param>
+    public FarmerCrop SetCrop(CropProduct product, decimal? weeklyQuantity, DateTimeOffset now)
+    {
+        if (weeklyQuantity != null)
+        {
+            Allocation.CheckQuantity(weeklyQuantity.Value, product.WholeUnitsOnly, "farmer_crop");
+        }
+
+        var crop = _crops.Find(c => c.ProductId == product.ProductId);
+        if (crop != null)
+        {
+            crop.ChangeWeeklyQuantity(weeklyQuantity, now);
+        }
+        else
+        {
+            if (_crops.Count >= MaxCrops)
+            {
+                throw new BusinessRuleException("farmer.too_many_crops", $"A farmer can have at most {MaxCrops} crops.");
+            }
+
+            crop = new FarmerCrop(product, weeklyQuantity, now);
+            _crops.Add(crop);
+        }
+
+        UpdatedAt = now;
+        return crop;
+    }
+
+    /// <summary>Removes a crop the farmer no longer grows. Throws <c>farmer_crop.not_found</c>.</summary>
+    public void RemoveCrop(Guid productId, DateTimeOffset now)
+    {
+        var crop = _crops.Find(c => c.ProductId == productId);
+        if (crop == null)
+        {
+            throw new BusinessRuleException("farmer_crop.not_found", "The farmer doesn't grow this product.");
+        }
+
+        _crops.Remove(crop);
+        UpdatedAt = now;
+    }
+
+    /// <summary>True when the farmer grows this product.</summary>
+    public bool Grows(Guid productId)
+    {
+        return _crops.Exists(c => c.ProductId == productId);
     }
 }

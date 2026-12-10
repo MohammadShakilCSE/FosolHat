@@ -42,6 +42,33 @@ public class OrderLookup : IOrderLookup
         return result;
     }
 
+    public async Task<List<ProductDemandInfo>> GetDemandAsync(Guid cycleId, CancellationToken cancellationToken)
+    {
+        var lines = await _db.Orders
+            .AsNoTracking()
+            .Where(o => o.CycleId == cycleId && o.Status != OrderStatus.Cancelled)
+            .SelectMany(o => o.Lines)
+            .Select(l => new { l.ProductId, l.ProductNameBn, l.ProductNameEn, l.Unit, l.Quantity })
+            .ToListAsync(cancellationToken);
+
+        // Added up here rather than in SQL, so the names come from the first line even if a product was renamed mid-week.
+        var demandByProduct = new Dictionary<Guid, ProductDemandInfo>();
+        foreach (var line in lines)
+        {
+            if (demandByProduct.TryGetValue(line.ProductId, out var demand))
+            {
+                demandByProduct[line.ProductId] = demand with { Quantity = demand.Quantity + line.Quantity };
+            }
+            else
+            {
+                demandByProduct[line.ProductId] = new ProductDemandInfo(
+                    line.ProductId, line.ProductNameBn, line.ProductNameEn, line.Unit, line.Quantity);
+            }
+        }
+
+        return demandByProduct.Values.ToList();
+    }
+
     public async Task<List<HeldOrderInfo>> ListHeldSinceAsync(DateTimeOffset since, CancellationToken cancellationToken)
     {
         var orders = await _db.Orders

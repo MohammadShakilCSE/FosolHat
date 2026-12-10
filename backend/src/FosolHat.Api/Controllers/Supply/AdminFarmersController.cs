@@ -101,4 +101,44 @@ public class AdminFarmersController : ControllerBase
         await _farmerService.ActivateAsync(farmerId, cancellationToken);
         return NoContent();
     }
+
+    /// <summary>The products that can be chosen as a farmer's crops: every active product, ordered by English name.</summary>
+    [HttpGet("crop-products")]
+    [ProducesResponseType<List<CropProductDto>>(StatusCodes.Status200OK)]
+    public async Task<ActionResult<List<CropProductDto>>> GetCropProducts(CancellationToken cancellationToken)
+    {
+        var products = await _farmerService.GetCropProductsAsync(cancellationToken);
+        return Ok(products);
+    }
+
+    /// <summary>
+    /// Adds a crop to the farmer, or changes how much they can usually bring in a week. Returns the farmer.
+    /// </summary>
+    /// <response code="400">Weekly quantity below 0.001 or above 100 000.</response>
+    /// <response code="404">`farmer.not_found`, `product.not_found` (missing or inactive).</response>
+    /// <response code="409">`farmer.too_many_crops` (30), `farmer_crop.invalid_quantity`, `farmer_crop.whole_units_only`.</response>
+    [HttpPut("{farmerId:guid}/crops/{productId:guid}")]
+    [ProducesResponseType<FarmerDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<FarmerDto>> SetCrop(
+        Guid farmerId, Guid productId, SaveFarmerCropRequest request, CancellationToken cancellationToken)
+    {
+        var farmer = await _farmerService.SetCropAsync(farmerId, productId, request, cancellationToken);
+        return Ok(farmer);
+    }
+
+    /// <summary>Removes a crop the farmer no longer grows. Returns the farmer.</summary>
+    /// <response code="404">`farmer.not_found`.</response>
+    /// <response code="409">`farmer_crop.not_found`.</response>
+    [HttpDelete("{farmerId:guid}/crops/{productId:guid}")]
+    [ProducesResponseType<FarmerDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<FarmerDto>> RemoveCrop(Guid farmerId, Guid productId, CancellationToken cancellationToken)
+    {
+        var farmer = await _farmerService.RemoveCropAsync(farmerId, productId, cancellationToken);
+        return Ok(farmer);
+    }
 }

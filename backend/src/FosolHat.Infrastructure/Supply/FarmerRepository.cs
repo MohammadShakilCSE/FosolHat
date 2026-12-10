@@ -59,6 +59,21 @@ public class FarmerRepository : IFarmerRepository
         return await _db.Farmers.AnyAsync(f => f.PhoneNumber == phoneNumber && f.Id != exceptFarmerId, cancellationToken);
     }
 
+    public async Task<List<Farmer>> ListGrowersAsync(
+        IReadOnlyCollection<Guid> productIds, Guid? hubId, CancellationToken cancellationToken)
+    {
+        var query = _db.Farmers
+            .AsNoTracking()
+            .Where(f => f.IsActive && f.Crops.Any(c => productIds.Contains(c.ProductId)));
+
+        if (hubId != null)
+        {
+            query = query.Where(f => f.HubId == hubId);
+        }
+
+        return await query.ToListAsync(cancellationToken);
+    }
+
     public async Task<Dictionary<Guid, int>> CountActiveByHubAsync(CancellationToken cancellationToken)
     {
         return await _db.Farmers

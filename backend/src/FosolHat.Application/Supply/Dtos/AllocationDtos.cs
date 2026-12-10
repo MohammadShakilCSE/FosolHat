@@ -117,3 +117,35 @@ public record LogHarvestRequest(
     [EnumDataType(typeof(HarvestGrade))] HarvestGrade Grade,
     Guid? ReplacesHarvestLogId,
     [StringLength(300)] string? Note);
+
+/// <summary>A product buyers ordered more of than is planned, with farmers who grow it.</summary>
+/// <param name="ProductId">Product id.</param>
+/// <param name="ProductNameBn">Name in Bangla.</param>
+/// <param name="ProductNameEn">Name in English.</param>
+/// <param name="Unit">"Kg", "Piece" or "Dozen".</param>
+/// <param name="Ordered">Units buyers ordered (all orders that aren't cancelled).</param>
+/// <param name="Planned">Units already planned from farmers (every hub).</param>
+/// <param name="Shortfall">Ordered minus planned: what is still missing.</param>
+/// <param name="Farmers">
+/// Suggested farmers, largest weekly quantity first, with how much to ask each for. Empty when no active farmer without
+/// an allocation for this product grows it.
+/// </param>
+public record AllocationSuggestionDto(
+    Guid ProductId,
+    string ProductNameBn,
+    string ProductNameEn,
+    string Unit,
+    decimal Ordered,
+    decimal Planned,
+    decimal Shortfall,
+    List<SuggestedFarmerDto> Farmers);
+
+/// <summary>A farmer suggested for a product.</summary>
+/// <param name="FarmerId">Farmer id.</param>
+/// <param name="FarmerName">Full name.</param>
+/// <param name="HubId">The farmer's hub.</param>
+/// <param name="HubName">The hub's name.</param>
+/// <param name="WeeklyQuantity">What the farmer can usually bring in a week, or null when not known.</param>
+/// <param name="SuggestedQuantity">How much to ask for: the weekly quantity, or less when that covers the shortfall.</param>
+public record SuggestedFarmerDto(
+    Guid FarmerId, string FarmerName, Guid HubId, string HubName, decimal? WeeklyQuantity, decimal SuggestedQuantity);

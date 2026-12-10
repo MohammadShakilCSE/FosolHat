@@ -3,7 +3,7 @@ using FosolHat.Domain.Common;
 namespace FosolHat.Application.Common;
 
 /// <summary>
-/// Read-only facts about products and their weekly prices, for business areas other than Catalog (Ordering).
+/// Read-only facts about products and their weekly prices, for business areas other than Catalog (Ordering, Supply).
 /// Implemented by the Catalog area in Infrastructure, so other areas never use Catalog's code or tables directly.
 /// </summary>
 public interface ICatalogLookup
@@ -13,7 +13,20 @@ public interface ICatalogLookup
     /// Empty when no price list is published for the cycle and market yet.
     /// </summary>
     Task<List<ProductPriceInfo>> GetPricesAsync(Guid cycleId, Market market, CancellationToken cancellationToken);
+
+    /// <summary>An active product, or null when it doesn't exist or is inactive (Supply: farmer crops).</summary>
+    Task<ProductInfo?> GetActiveProductAsync(Guid productId, CancellationToken cancellationToken);
+
+    /// <summary>All active products, ordered by English name (Supply: choosing a farmer's crops).</summary>
+    Task<List<ProductInfo>> ListActiveProductsAsync(CancellationToken cancellationToken);
 }
+
+/// <summary>A product without prices, as other business areas see it.</summary>
+/// <param name="ProductId">Product id.</param>
+/// <param name="NameBn">Name in Bangla.</param>
+/// <param name="NameEn">Name in English.</param>
+/// <param name="Unit">How it is sold: "Kg", "Piece" or "Dozen".</param>
+public record ProductInfo(Guid ProductId, string NameBn, string NameEn, string Unit);
 
 /// <summary>A product with its price for one cycle, as other business areas see it.</summary>
 /// <param name="ProductId">Product id.</param>

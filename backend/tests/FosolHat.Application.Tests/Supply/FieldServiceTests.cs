@@ -19,6 +19,7 @@ public class FieldServiceTests
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly ISupplyUnitOfWork _unitOfWork = Substitute.For<ISupplyUnitOfWork>();
     private readonly IHarvestPhotoStorage _photoStorage = Substitute.For<IHarvestPhotoStorage>();
+    private readonly ICatalogLookup _catalogLookup = Substitute.For<ICatalogLookup>();
     private readonly FixedTimeProvider _timeProvider = new();
     private readonly FieldService _service;
 
@@ -38,7 +39,8 @@ public class FieldServiceTests
 
         var dtoBuilder = new AllocationDtoBuilder(_farmerRepository, _hubRepository, _cycleLookup);
         _service = new FieldService(
-            _hubRepository, _farmerRepository, _allocationRepository, dtoBuilder, new HarvestPhotos(_photoStorage), _userLookup, _currentUser,
+            _hubRepository, _farmerRepository, _allocationRepository, dtoBuilder, new HarvestPhotos(_photoStorage),
+            new FarmerCrops(_catalogLookup, _timeProvider), _userLookup, _currentUser,
             _unitOfWork, _timeProvider);
     }
 
@@ -231,5 +233,31 @@ public class FieldServiceTests
         var result = await _service.GetMyAllocationsAsync(null, CancellationToken.None);
 
         Assert.Empty(result);
+    }
+
+    [Fact]
+    public async Task SetCrop_refuses_a_farmer_of_another_hub()
+    {
+        var farmer = new Farmer(Guid.NewGuid(), "Rahim", "+8801722222222", "Kushura", null, Guid.NewGuid(), _timeProvider.Now);
+        _farmerRepository.GetByIdAsync(farmer.Id, Arg.Any<CancellationToken>()).Returns(farmer);
+
+        var exception = await Assert.ThrowsAsync<ForbiddenException>(
+            () => _service.SetCropAsync(farmer.Id, Guid.NewGuid(), new SaveFarmerCropRequest(10), CancellationToken.None));
+
+        Assert.Equal("farmer.not_in_your_hub", exception.Code);
+    }
+
+    [Fact]
+    public async Task RemoveCrop_removes_it_from_a_farmer_of_the_hub()
+    {
+        var farmer = new Farmer(_hub.Id, "Rahim", "+8801722222222", "Kushura", null, Guid.NewGuid(), _timeProvider.Now);
+        var tomato = new CropProduct(Guid.NewGuid(), "টমেটো", "Tomato", "Kg");
+        farmer.SetCrop(tomato, 40, _timeProvider.Now);
+        _farmerRepository.GetByIdAsync(farmer.Id, Arg.Any<CancellationToken>()).Returns(farmer);
+
+        var result = await _service.RemoveCropAsync(farmer.Id, tomato.ProductId, CancellationToken.None);
+
+        Assert.Empty(result.Crops);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
     }
 }

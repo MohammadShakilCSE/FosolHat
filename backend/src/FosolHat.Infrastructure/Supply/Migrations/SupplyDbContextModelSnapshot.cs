@@ -177,6 +177,64 @@ namespace FosolHat.Infrastructure.Supply.Migrations
                     b.ToTable("farmers", "supply");
                 });
 
+            modelBuilder.Entity("FosolHat.Domain.Supply.FarmerCrop", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("AddedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("added_at");
+
+                    b.Property<Guid>("FarmerId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("farmer_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<string>("ProductNameBn")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("product_name_bn");
+
+                    b.Property<string>("ProductNameEn")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("product_name_en");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("unit");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<decimal?>("WeeklyQuantity")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("weekly_quantity");
+
+                    b.HasKey("Id")
+                        .HasName("pk_farmer_crops");
+
+                    b.HasIndex("ProductId")
+                        .HasDatabaseName("ix_farmer_crops_product_id");
+
+                    b.HasIndex("FarmerId", "ProductId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_farmer_crops_farmer_id_product_id");
+
+                    b.ToTable("farmer_crops", "supply");
+                });
+
             modelBuilder.Entity("FosolHat.Domain.Supply.HarvestLog", b =>
                 {
                     b.Property<Guid>("Id")
@@ -327,6 +385,16 @@ namespace FosolHat.Infrastructure.Supply.Migrations
                         .HasConstraintName("fk_farmers_hubs_hub_id");
                 });
 
+            modelBuilder.Entity("FosolHat.Domain.Supply.FarmerCrop", b =>
+                {
+                    b.HasOne("FosolHat.Domain.Supply.Farmer", null)
+                        .WithMany("Crops")
+                        .HasForeignKey("FarmerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_farmer_crops_farmers_farmer_id");
+                });
+
             modelBuilder.Entity("FosolHat.Domain.Supply.HarvestLog", b =>
                 {
                     b.HasOne("FosolHat.Domain.Supply.Allocation", null)
@@ -350,6 +418,11 @@ namespace FosolHat.Infrastructure.Supply.Migrations
             modelBuilder.Entity("FosolHat.Domain.Supply.Allocation", b =>
                 {
                     b.Navigation("HarvestLogs");
+                });
+
+            modelBuilder.Entity("FosolHat.Domain.Supply.Farmer", b =>
+                {
+                    b.Navigation("Crops");
                 });
 
             modelBuilder.Entity("FosolHat.Domain.Supply.Hub", b =>

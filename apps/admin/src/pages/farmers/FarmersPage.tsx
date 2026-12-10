@@ -1,10 +1,11 @@
 import { PlusOutlined } from "@ant-design/icons";
 import type { Schema } from "@fosolhat/api-client";
-import { Alert, App, Button, Input, Select, Space, Switch, Table, Tag } from "antd";
+import { Alert, App, Button, Input, Select, Space, Switch, Table, Tag, Typography } from "antd";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { api, queryClient } from "../../api";
 import { getErrorMessage } from "../../common/errors";
+import { FarmerCropsModal } from "../../common/FarmerCropsModal";
 import { formatDateTime } from "../../common/format";
 import { PageHeader } from "../../layout/PageHeader";
 import { FarmerFormModal } from "./FarmerFormModal";
@@ -23,6 +24,7 @@ export function FarmersPage() {
   const [includeInactive, setIncludeInactive] = useState(false);
   // undefined = no form open; null = registering a new farmer.
   const [editing, setEditing] = useState<Farmer | null | undefined>(undefined);
+  const [cropsOf, setCropsOf] = useState<Farmer | null>(null);
 
   const hubs = api.useQuery("get", "/admin/hubs");
   const farmers = api.useQuery("get", "/admin/farmers", {
@@ -104,17 +106,29 @@ export function FarmersPage() {
           { title: "Phone", dataIndex: "phoneNumber" },
           { title: "bKash", render: (_, farmer) => farmer.bkashNumber ?? <Tag>Cash</Tag> },
           {
+            title: "Crops",
+            render: (_, farmer) =>
+              farmer.crops.length === 0 ? (
+                <Typography.Text type="secondary">None yet</Typography.Text>
+              ) : (
+                farmer.crops.map((crop) => crop.productNameEn).join(", ")
+              ),
+          },
+          {
             title: "Status",
             render: (_, farmer) => (farmer.isActive ? <Tag color="green">Active</Tag> : <Tag>Inactive</Tag>),
           },
           { title: "Registered", render: (_, farmer) => formatDateTime(farmer.createdAt) },
           {
             title: "",
-            width: 190,
+            width: 260,
             render: (_, farmer) => (
               <Space>
                 <Button size="small" onClick={() => setEditing(farmer)}>
                   Edit
+                </Button>
+                <Button size="small" onClick={() => setCropsOf(farmer)}>
+                  Crops
                 </Button>
                 <Button size="small" onClick={() => setActive(farmer, !farmer.isActive)}>
                   {farmer.isActive ? "Deactivate" : "Activate"}
@@ -128,6 +142,8 @@ export function FarmersPage() {
       {editing !== undefined && (
         <FarmerFormModal farmer={editing} hubs={hubs.data ?? []} defaultHubId={hubId} onClose={() => setEditing(undefined)} />
       )}
+
+      {cropsOf !== null && <FarmerCropsModal farmer={cropsOf} source="admin" onClose={() => setCropsOf(null)} />}
     </>
   );
 }

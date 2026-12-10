@@ -9,6 +9,13 @@ public interface IAllocationService
     Task<List<AllocationDto>> GetAllAsync(Guid cycleId, Guid? hubId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// For each product buyers ordered more of than is planned (ordered by English name): farmers who grow it and have no
+    /// allocation for it yet, with how much to ask each for, until the shortfall is covered. Only one hub's farmers when
+    /// given. Nothing is saved: ops plan the ones they want.
+    /// </summary>
+    Task<List<AllocationSuggestionDto>> SuggestAsync(Guid cycleId, Guid? hubId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Plans what a farmer supplies, at the week's farmer price. Throws 404 <c>cycle.not_found</c>, <c>farmer.not_found</c>;
     /// 409 <c>farmer.inactive</c>, <c>hub.inactive</c>, <c>allocation.not_priced</c>, <c>allocation.already_exists</c>,
     /// <c>allocation.invalid_quantity</c>, <c>allocation.whole_units_only</c>.

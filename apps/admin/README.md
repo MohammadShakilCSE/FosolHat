@@ -44,6 +44,7 @@ src/
 │   ├── format.ts         dates and times in Bangladesh time, week days, units, markets, taka amounts
 │   ├── deliverySlot.ts   delivery slot labels and colours (deliveries table, driver stops)
 │   ├── deliveryStatus.ts delivery status labels and colours (admin and field pages)
+│   ├── FarmerCropsModal.tsx  what a farmer grows and usually brings a week (ops and field app)
 │   ├── HarvestPhotoModal.tsx  a hub agent's private photo of a weighing (field app and Allocations page)
 │   └── shipmentStatus.ts truck status labels and colours
 └── pages/                one folder per area; a page lists, a *FormModal creates and edits
@@ -58,10 +59,10 @@ src/
     ├── organizations/    OrganizationsPage (search), OrganizationDrawer (details, members, market switch),
     │                     OrganizationFormModal (correct the details)
     ├── hubs/             HubsPage, HubDrawer (details, open/close, add or remove hub agents), HubFormModal
-    ├── farmers/          FarmersPage (hub filter in the address ?hubId=, search, show inactive), FarmerFormModal
+    ├── farmers/          FarmersPage (hub filter in the address ?hubId=, search, show inactive, crops), FarmerFormModal
     ├── allocations/      AllocationsPage (pick cycle + hub: ordered vs planned per product, allocations with their
     │                     weighings and photos (HarvestPhotoModal), "SMS farmers"),
-    │                     AllocationFormModal (plan or change), supplyRows.ts (puts demand and allocations side by side)
+    │                     AllocationFormModal (plan or change), SuggestionsModal (from crops), supplyRows.ts (puts demand and allocations side by side)
     ├── deliveries/       DeliveriesPage (pick cycle + hub, create deliveries, status counts), DeliveryDetails
     │                     (with the proof photo in DeliveryPhotoModal and a map link), AssignDeliveryModal (packing hub and driver)
     ├── shipments/        ShipmentsPage (trucks from a hub to Dhaka), ShipmentCard (load, take off, left, arrived),
@@ -81,7 +82,7 @@ field/                    the hub agents' and drivers' pages at /field, made for
 │                         HarvestPhotoButton takes a photo of a weighing; without a connection, weighings wait
 │                         on the phone (weighingQueue.ts, PendingWeighings, useOnline)
 ├── FieldPackingPage.tsx  one card per buyer: scan crate codes, "Packing done", reopen
-├── FieldFarmersPage.tsx  search, register and edit the hub's farmers (FieldFarmerFormModal)
+├── FieldFarmersPage.tsx  search, register and edit the hub's farmers (FieldFarmerFormModal) and their crops
 └── FieldDeliveriesPage.tsx  the driver's route: pick up, deliver (CompleteDeliveryModal: accepted quantities,
                           photo at the door, GPS position)
 ```
