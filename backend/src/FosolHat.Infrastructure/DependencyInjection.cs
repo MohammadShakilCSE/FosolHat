@@ -137,6 +137,9 @@ public static class DependencyInjection
         services.AddScoped<IOrderingUnitOfWork>(provider => provider.GetRequiredService<OrderingDbContext>());
         services.AddScoped<IOrderRepository, OrderRepository>();
         services.AddScoped<IStandingOrderRepository, StandingOrderRepository>();
+        services.AddScoped<IFarmBoxRepository, FarmBoxRepository>();
+        services.AddScoped<IFarmBoxWeekRepository, FarmBoxWeekRepository>();
+        services.AddScoped<IFarmBoxSubscriptionRepository, FarmBoxSubscriptionRepository>();
 
         // How other business areas (Fulfillment: what to deliver) read orders.
         services.AddScoped<IOrderLookup, OrderLookup>();

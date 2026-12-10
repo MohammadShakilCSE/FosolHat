@@ -146,6 +146,9 @@ export function OrderForm({ organizationName, cycleId, cutoffAt, categories, ini
         {order !== null && order.fromStandingOrder && order.status === "Draft" && (
           <p className="rounded-md bg-secondary-light p-3 text-sm text-text-primary">{t("Order.fromStandingOrder")}</p>
         )}
+        {order !== null && order.fromFarmBox && order.status === "Draft" && (
+          <p className="rounded-md bg-secondary-light p-3 text-sm text-text-primary">{t("Order.fromFarmBox")}</p>
+        )}
         {isLocked && <p className="rounded-md bg-primary-light p-3 text-sm text-primary-dark">{t("Order.locked")}</p>}
         {isOnHold && order.holdUntil && (
           <p className="rounded-md bg-danger/10 p-3 text-sm text-danger">

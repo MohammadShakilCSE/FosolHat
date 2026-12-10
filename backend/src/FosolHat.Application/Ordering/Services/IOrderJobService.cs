@@ -22,4 +22,11 @@ public interface IOrderJobService
     /// Safe to run again: an organization that already has an order is skipped. Returns how many orders were created.
     /// </summary>
     Task<int> CreateOrdersFromStandingOrdersAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// For every cycle taking orders, gives each farm box subscriber (not paused) a draft order with their box's contents,
+    /// once ops have sent that week's box, unless the organization already has an order that week. Lines are priced in
+    /// the organization's market; products not on that market's price list are left out. Returns how many were created.
+    /// </summary>
+    Task<int> CreateOrdersFromFarmBoxesAsync(CancellationToken cancellationToken);
 }

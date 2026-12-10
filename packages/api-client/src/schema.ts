@@ -3571,6 +3571,625 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/farm-boxes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every box, offered or not, cheapest first, with its number of active subscribers. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FarmBoxDto"][];
+                        "application/json": components["schemas"]["FarmBoxDto"][];
+                        "text/json": components["schemas"]["FarmBoxDto"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        /** Creates an offered box. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SaveFarmBoxRequest"];
+                    "text/json": components["schemas"]["SaveFarmBoxRequest"];
+                    "application/*+json": components["schemas"]["SaveFarmBoxRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FarmBoxDto"];
+                        "application/json": components["schemas"]["FarmBoxDto"];
+                        "text/json": components["schemas"]["FarmBoxDto"];
+                    };
+                };
+                /** @description A name missing or too long, a description too long, or a price out of range. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `farm_box.invalid_price` (more than 2 decimals). */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/farm-boxes/{farmBoxId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Changes a box's names, descriptions and price. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    farmBoxId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SaveFarmBoxRequest"];
+                    "text/json": components["schemas"]["SaveFarmBoxRequest"];
+                    "application/*+json": components["schemas"]["SaveFarmBoxRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FarmBoxDto"];
+                        "application/json": components["schemas"]["FarmBoxDto"];
+                        "text/json": components["schemas"]["FarmBoxDto"];
+                    };
+                };
+                /** @description A name missing or too long, a description too long, or a price out of range. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `farm_box.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `farm_box.invalid_price`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/farm-boxes/{farmBoxId}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stops offering the box: nobody can subscribe, and no orders are created from it. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    farmBoxId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `farm_box.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/farm-boxes/{farmBoxId}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Offers the box again. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    farmBoxId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `farm_box.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/farm-boxes/{farmBoxId}/weeks/{cycleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The box's contents in a cycle (empty when not started), with this week's Dhaka prices. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    farmBoxId: string;
+                    cycleId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FarmBoxWeekDto"];
+                        "application/json": components["schemas"]["FarmBoxWeekDto"];
+                        "text/json": components["schemas"]["FarmBoxWeekDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `farm_box.not_found`, `cycle.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        /** Replaces the box's contents in a cycle. Only before the cycle's cut-off and before it is sent. */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    farmBoxId: string;
+                    cycleId: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SaveFarmBoxWeekRequest"];
+                    "text/json": components["schemas"]["SaveFarmBoxWeekRequest"];
+                    "application/*+json": components["schemas"]["SaveFarmBoxWeekRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FarmBoxWeekDto"];
+                        "application/json": components["schemas"]["FarmBoxWeekDto"];
+                        "text/json": components["schemas"]["FarmBoxWeekDto"];
+                    };
+                };
+                /** @description A quantity out of range. */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ValidationProblemDetails"];
+                        "application/json": components["schemas"]["ValidationProblemDetails"];
+                        "text/json": components["schemas"]["ValidationProblemDetails"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `farm_box.not_found`, `cycle.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /**
+                 * @description `farm_box_week.cycle_closed`, `farm_box.product_not_priced`, `farm_box_week.already_sent`, `farm_box_week.too_many_items` (30),
+                 *     `farm_box_week.duplicate_product`, `farm_box_item.invalid_quantity`, `farm_box_item.whole_units_only`, `request.conflict`.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/farm-boxes/{farmBoxId}/weeks/{cycleId}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sends the week's box to subscribers: each gets a draft order with these contents within a minute. Can't be undone. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    farmBoxId: string;
+                    cycleId: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FarmBoxWeekDto"];
+                        "application/json": components["schemas"]["FarmBoxWeekDto"];
+                        "text/json": components["schemas"]["FarmBoxWeekDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `farm_box.not_found`, `cycle.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `farm_box.inactive`, `farm_box_week.cycle_closed`, `farm_box_week.empty`, `farm_box_week.already_sent`, `request.conflict`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/orders": {
         parameters: {
             query?: never;
@@ -3962,6 +4581,419 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/farm-boxes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The offered boxes, cheapest first, with this week's contents once they are decided. No login needed. */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The cycle (week). Leave empty for the cycle taking orders now. */
+                    cycleId?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PublicFarmBoxDto"][];
+                        "application/json": components["schemas"]["PublicFarmBoxDto"][];
+                        "text/json": components["schemas"]["PublicFarmBoxDto"][];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/farm-box-subscription": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The caller's organization's subscription. */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FarmBoxSubscriptionDto"];
+                        "application/json": components["schemas"]["FarmBoxSubscriptionDto"];
+                        "text/json": components["schemas"]["FarmBoxSubscriptionDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `farm_box_subscription.none`: it doesn't get a box. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `order.no_organization`. */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        /** Subscribes to a box, or switches to another one (from the next order that isn't created yet). */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SubscribeFarmBoxRequest"];
+                    "text/json": components["schemas"]["SubscribeFarmBoxRequest"];
+                    "application/*+json": components["schemas"]["SubscribeFarmBoxRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FarmBoxSubscriptionDto"];
+                        "application/json": components["schemas"]["FarmBoxSubscriptionDto"];
+                        "text/json": components["schemas"]["FarmBoxSubscriptionDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `farm_box.not_found`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /**
+                 * @description `farm_box.inactive`, `farm_box_subscription.has_standing_order` (delete the standing order first), `order.no_organization`,
+                 *     `request.conflict`.
+                 */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        post?: never;
+        /** Ends the subscription. Orders already created stay. */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `farm_box_subscription.none`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/farm-box-subscription/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Pauses the subscription (e.g. away on holiday): no new orders until it is resumed. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FarmBoxSubscriptionDto"];
+                        "application/json": components["schemas"]["FarmBoxSubscriptionDto"];
+                        "text/json": components["schemas"]["FarmBoxSubscriptionDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `farm_box_subscription.none`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/farm-box-subscription/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resumes the subscription. */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["FarmBoxSubscriptionDto"];
+                        "application/json": components["schemas"]["FarmBoxSubscriptionDto"];
+                        "text/json": components["schemas"]["FarmBoxSubscriptionDto"];
+                    };
+                };
+                /** @description Unauthorized */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Forbidden */
+                403: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description `farm_box_subscription.none`. */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -12381,6 +13413,8 @@ export interface components {
             status: components["schemas"]["OrderStatus"];
             /** @description True when it was filled in automatically from the organization's standing order. */
             fromStandingOrder: boolean;
+            /** @description True when it was filled in automatically from the organization's farm box. */
+            fromFarmBox: boolean;
             /**
              * Format: int32
              * @description How many products are in it.
@@ -13189,6 +14223,137 @@ export interface components {
             tag?: components["schemas"]["StringSegment"];
             isWeak?: boolean;
         };
+        /** @description A farm box, as ops see it. */
+        FarmBoxDto: {
+            /**
+             * Format: uuid
+             * @description Box id.
+             */
+            id: string;
+            /** @description Name in English. */
+            nameEn: string;
+            /** @description Name in Bangla. */
+            nameBn: string;
+            /** @description Who it is for, in English, or null. */
+            descriptionEn: null | string;
+            /** @description Who it is for, in Bangla, or null. */
+            descriptionBn: null | string;
+            /**
+             * Format: double
+             * @description What a box usually costs a week (BDT).
+             */
+            approxPrice: number;
+            /** @description False when it is no longer offered. */
+            isActive: boolean;
+            /**
+             * Format: int32
+             * @description Subscriptions that are not paused.
+             */
+            activeSubscribers: number;
+            /**
+             * Format: date-time
+             * @description When it was created (UTC).
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description When it last changed (UTC).
+             */
+            updatedAt: string;
+        };
+        /** @description One product in a week's box. */
+        FarmBoxItemDto: {
+            /**
+             * Format: uuid
+             * @description Product id.
+             */
+            productId: string;
+            /** @description Name in Bangla. */
+            productNameBn: string;
+            /** @description Name in English. */
+            productNameEn: string;
+            /** @description "Kg", "Piece" or "Dozen". */
+            unit: string;
+            /**
+             * Format: double
+             * @description Units in each box.
+             */
+            quantity: number;
+            /**
+             * Format: double
+             * @description This week's Dhaka price per unit (BDT), or null if it isn't on the price list.
+             */
+            unitPrice: null | number;
+            /**
+             * Format: double
+             * @description Quantity × unit price (BDT), or null.
+             */
+            lineTotal: null | number;
+        };
+        /** @description One product for a week's box. */
+        FarmBoxItemRequest: {
+            /**
+             * Format: uuid
+             * @description A product on the cycle's published price list.
+             */
+            productId: string;
+            /**
+             * Format: double
+             * @description Units in each box: more than 0, at most 10 000; whole numbers for pieces and dozens.
+             */
+            quantity: number;
+        };
+        /** @description The caller's organization's farm box subscription. */
+        FarmBoxSubscriptionDto: {
+            /**
+             * Format: uuid
+             * @description The box.
+             */
+            farmBoxId: string;
+            /** @description The box's name in English. */
+            farmBoxNameEn: string;
+            /** @description The box's name in Bangla. */
+            farmBoxNameBn: string;
+            /**
+             * Format: double
+             * @description What the box usually costs a week (BDT).
+             */
+            approxPrice: number;
+            /** @description True while paused: no orders are created. */
+            isPaused: boolean;
+            /**
+             * Format: date-time
+             * @description When it last changed (UTC).
+             */
+            updatedAt: string;
+        };
+        /** @description A box's contents in one cycle (week). */
+        FarmBoxWeekDto: {
+            /**
+             * Format: uuid
+             * @description The box.
+             */
+            farmBoxId: string;
+            /**
+             * Format: uuid
+             * @description The cycle (week).
+             */
+            cycleId: string;
+            /** @description True once ops sent it to subscribers: it can't change any more. */
+            isSent: boolean;
+            /**
+             * Format: date-time
+             * @description When it was sent (UTC), or null.
+             */
+            sentAt: null | string;
+            /** @description The products, by English name, with their price this week. */
+            items: components["schemas"]["FarmBoxItemDto"][];
+            /**
+             * Format: double
+             * @description What the box costs at this week's Dhaka prices (BDT). Each subscriber pays their own market's prices.
+             */
+            estimatedTotal: number;
+        };
         /** @description A product a farmer grows. */
         FarmerCropDto: {
             /**
@@ -13663,6 +14828,8 @@ export interface components {
             status: components["schemas"]["OrderStatus"];
             /** @description True when it was filled in automatically from the organization's standing order. */
             fromStandingOrder: boolean;
+            /** @description True when it was filled in automatically from the organization's farm box. */
+            fromFarmBox: boolean;
             /**
              * Format: date-time
              * @description Last moment the order can change (UTC).
@@ -14077,6 +15244,28 @@ export interface components {
          * @enum {unknown}
          */
         ProductUnit: "Kg" | "Piece" | "Dozen";
+        /** @description A farm box as buyers see it, with this week's contents once ops have sent them. */
+        PublicFarmBoxDto: {
+            /**
+             * Format: uuid
+             * @description Box id.
+             */
+            id: string;
+            /** @description Name in English. */
+            nameEn: string;
+            /** @description Name in Bangla. */
+            nameBn: string;
+            /** @description Who it is for, in English, or null. */
+            descriptionEn: null | string;
+            /** @description Who it is for, in Bangla, or null. */
+            descriptionBn: null | string;
+            /**
+             * Format: double
+             * @description What a box usually costs a week (BDT).
+             */
+            approxPrice: number;
+            thisWeek: null | components["schemas"]["FarmBoxWeekDto"];
+        };
         /** @description Body for getting new tokens, or for logging out. */
         RefreshTokenRequest: {
             /** @description The refresh token from the last login or refresh. */
@@ -14126,6 +15315,27 @@ export interface components {
             harvestDay: components["schemas"]["DayOfWeek"];
             /** @description First such day on or after the harvest day. */
             deliveryDay: components["schemas"]["DayOfWeek"];
+        };
+        /** @description Body for creating or changing a farm box. */
+        SaveFarmBoxRequest: {
+            /** @description Name in English, 2 to 100 characters. */
+            nameEn: string;
+            /** @description Name in Bangla, 2 to 100 characters. */
+            nameBn: string;
+            /** @description Who it is for, in English (optional, at most 300 characters). */
+            descriptionEn: null | string;
+            /** @description Who it is for, in Bangla (optional, at most 300 characters). */
+            descriptionBn: null | string;
+            /**
+             * Format: double
+             * @description What a box usually costs a week (BDT), more than 0, at most 100 000, 2 decimals.
+             */
+            approxPrice: number;
+        };
+        /** @description Body for setting a box's contents in one cycle (replaces what was there). */
+        SaveFarmBoxWeekRequest: {
+            /** @description The products and quantities; empty clears the box. */
+            items: components["schemas"]["FarmBoxItemRequest"][];
         };
         /** @description Body for adding a crop to a farmer, or changing it. */
         SaveFarmerCropRequest: {
@@ -14448,6 +15658,14 @@ export interface components {
             length?: number;
             value?: null | string;
             hasValue?: boolean;
+        };
+        /** @description Body for subscribing to a box, or switching to another one. */
+        SubscribeFarmBoxRequest: {
+            /**
+             * Format: uuid
+             * @description An offered box.
+             */
+            farmBoxId: string;
         };
         /** @description A farmer suggested for a product. */
         SuggestedFarmerDto: {

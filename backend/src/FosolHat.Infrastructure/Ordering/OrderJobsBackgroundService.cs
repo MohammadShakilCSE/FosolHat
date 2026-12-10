@@ -43,6 +43,7 @@ public class OrderJobsBackgroundService : BackgroundService
             using var scope = _scopeFactory.CreateScope();
             var jobService = scope.ServiceProvider.GetRequiredService<IOrderJobService>();
             await jobService.CreateOrdersFromStandingOrdersAsync(stoppingToken);
+            await jobService.CreateOrdersFromFarmBoxesAsync(stoppingToken);
             await jobService.LockDueOrdersAsync(stoppingToken);
             await jobService.ReleaseHeldOrdersAsync(stoppingToken);
         }

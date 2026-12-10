@@ -48,6 +48,8 @@ public static class DependencyInjection
         services.AddScoped<IOrderJobService, OrderJobService>();
         services.AddScoped<UndeliveredOrders>();
         services.AddScoped<IStandingOrderService, StandingOrderService>();
+        services.AddScoped<IFarmBoxService, FarmBoxService>();
+        services.AddScoped<IAdminFarmBoxService, AdminFarmBoxService>();
         AddRuntimeSettings(services, OrderingRuntimeSettings.All);
 
         // Supply

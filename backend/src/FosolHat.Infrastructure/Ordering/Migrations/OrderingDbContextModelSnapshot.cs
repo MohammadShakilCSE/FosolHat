@@ -23,6 +23,198 @@ namespace FosolHat.Infrastructure.Ordering.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("FosolHat.Domain.Ordering.FarmBox", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("ApproxPrice")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("approx_price");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("DescriptionBn")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("description_bn");
+
+                    b.Property<string>("DescriptionEn")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)")
+                        .HasColumnName("description_en");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("NameBn")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name_bn");
+
+                    b.Property<string>("NameEn")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name_en");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_farm_boxes");
+
+                    b.ToTable("farm_boxes", "ordering");
+                });
+
+            modelBuilder.Entity("FosolHat.Domain.Ordering.FarmBoxItem", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("FarmBoxWeekId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("farm_box_week_id");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("product_id");
+
+                    b.Property<string>("ProductNameBn")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("product_name_bn");
+
+                    b.Property<string>("ProductNameEn")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)")
+                        .HasColumnName("product_name_en");
+
+                    b.Property<decimal>("Quantity")
+                        .HasPrecision(12, 3)
+                        .HasColumnType("numeric(12,3)")
+                        .HasColumnName("quantity");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("unit");
+
+                    b.HasKey("Id")
+                        .HasName("pk_farm_box_items");
+
+                    b.HasIndex("FarmBoxWeekId", "ProductId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_farm_box_items_farm_box_week_id_product_id");
+
+                    b.ToTable("farm_box_items", "ordering");
+                });
+
+            modelBuilder.Entity("FosolHat.Domain.Ordering.FarmBoxSubscription", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("FarmBoxId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("farm_box_id");
+
+                    b.Property<bool>("IsPaused")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_paused");
+
+                    b.Property<Guid>("OrganizationId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("organization_id");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<Guid>("UpdatedByUserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updated_by_user_id");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_farm_box_subscriptions");
+
+                    b.HasIndex("FarmBoxId")
+                        .HasDatabaseName("ix_farm_box_subscriptions_farm_box_id");
+
+                    b.HasIndex("OrganizationId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_farm_box_subscriptions_organization_id");
+
+                    b.ToTable("farm_box_subscriptions", "ordering");
+                });
+
+            modelBuilder.Entity("FosolHat.Domain.Ordering.FarmBoxWeek", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CycleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("cycle_id");
+
+                    b.Property<Guid>("FarmBoxId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("farm_box_id");
+
+                    b.Property<DateTimeOffset?>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.Property<uint>("Version")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("xid")
+                        .HasColumnName("xmin");
+
+                    b.HasKey("Id")
+                        .HasName("pk_farm_box_weeks");
+
+                    b.HasIndex("CycleId")
+                        .HasDatabaseName("ix_farm_box_weeks_cycle_id");
+
+                    b.HasIndex("FarmBoxId", "CycleId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_farm_box_weeks_farm_box_id_cycle_id");
+
+                    b.ToTable("farm_box_weeks", "ordering");
+                });
+
             modelBuilder.Entity("FosolHat.Domain.Ordering.Order", b =>
                 {
                     b.Property<Guid>("Id")
@@ -54,6 +246,10 @@ namespace FosolHat.Infrastructure.Ordering.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)")
                         .HasColumnName("delivery_slot");
+
+                    b.Property<Guid?>("FarmBoxId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("farm_box_id");
 
                     b.Property<bool>("FromStandingOrder")
                         .HasColumnType("boolean")
@@ -251,6 +447,36 @@ namespace FosolHat.Infrastructure.Ordering.Migrations
                     b.ToTable("standing_order_lines", "ordering");
                 });
 
+            modelBuilder.Entity("FosolHat.Domain.Ordering.FarmBoxItem", b =>
+                {
+                    b.HasOne("FosolHat.Domain.Ordering.FarmBoxWeek", null)
+                        .WithMany("Items")
+                        .HasForeignKey("FarmBoxWeekId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_farm_box_items_farm_box_weeks_farm_box_week_id");
+                });
+
+            modelBuilder.Entity("FosolHat.Domain.Ordering.FarmBoxSubscription", b =>
+                {
+                    b.HasOne("FosolHat.Domain.Ordering.FarmBox", null)
+                        .WithMany()
+                        .HasForeignKey("FarmBoxId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_farm_box_subscriptions_farm_boxes_farm_box_id");
+                });
+
+            modelBuilder.Entity("FosolHat.Domain.Ordering.FarmBoxWeek", b =>
+                {
+                    b.HasOne("FosolHat.Domain.Ordering.FarmBox", null)
+                        .WithMany()
+                        .HasForeignKey("FarmBoxId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_farm_box_weeks_farm_boxes_farm_box_id");
+                });
+
             modelBuilder.Entity("FosolHat.Domain.Ordering.OrderLine", b =>
                 {
                     b.HasOne("FosolHat.Domain.Ordering.Order", null)
@@ -269,6 +495,11 @@ namespace FosolHat.Infrastructure.Ordering.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_standing_order_lines_standing_orders_standing_order_id");
+                });
+
+            modelBuilder.Entity("FosolHat.Domain.Ordering.FarmBoxWeek", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("FosolHat.Domain.Ordering.Order", b =>

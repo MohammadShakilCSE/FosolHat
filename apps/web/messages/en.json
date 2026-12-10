@@ -16,7 +16,8 @@
     "thisWeek": "This week",
     "home": "Home",
     "logoFirst": "Fosol",
-    "logoSecond": "Hat"
+    "logoSecond": "Hat",
+    "farmBoxes": "Farm boxes"
   },
   "Footer": {
     "tagline": "Fresh produce from Bangladeshi farms, harvested to order."
@@ -193,7 +194,8 @@
     "standing_order": {
       "none": "You have no standing order yet.",
       "no_lines": "This order is empty: add products first.",
-      "other_organization": "You can only repeat your own orders."
+      "other_organization": "You can only repeat your own orders.",
+      "has_farm_box": "You get a farm box every week. Cancel it first: you can have a standing order or a farm box, not both."
     },
     "wallet": {
       "no_organization": "Set up your business or household first; your wallet comes with it."
@@ -221,6 +223,14 @@
       "provider_unavailable": "The payment service isn't answering right now. Please try again in a few minutes.",
       "invalid_amount": "Enter an amount from ৳10 to ৳50,000.",
       "not_found": "We couldn't find this payment."
+    },
+    "farm_box": {
+      "not_found": "This farm box no longer exists. Reload the page.",
+      "inactive": "This farm box is no longer offered. Choose another one."
+    },
+    "farm_box_subscription": {
+      "none": "You don't have a farm box.",
+      "has_standing_order": "You already have a standing order. Delete it first: you can have a standing order or a farm box, not both."
     }
   },
   "NotFound": {
@@ -279,7 +289,8 @@
       "MorningTime": "6–10 am",
       "Afternoon": "Afternoon",
       "AfternoonTime": "2–8 pm"
-    }
+    },
+    "fromFarmBox": "We filled this in from your farm box. Change anything you like, or empty it to skip this week, before the cut-off."
   },
   "Organization": {
     "title": "My business",
@@ -339,6 +350,32 @@
     "delete": "Delete",
     "deleteConfirm": "Delete your standing order? Orders already filled in stay as they are.",
     "deleted": "Your standing order is deleted. Orders already filled in stay as they are."
+  },
+  "FarmBoxes": {
+    "title": "Farm boxes",
+    "intro": "A ready-made box of the week's best produce, chosen by our team. Each week we fill in your order with the box at that week's prices; you can still change it or empty it before the cut-off.",
+    "accountHint": "A ready-made box every week",
+    "loadError": "We couldn't load the farm boxes. Please try again in a moment.",
+    "noBoxes": "No farm boxes are on offer right now. Check back soon.",
+    "aboutPerWeek": "About {price} a week",
+    "thisWeek": "This week's box",
+    "notDecided": "This week's contents aren't decided yet.",
+    "yourBox": "Your farm box",
+    "yourBoxBadge": "✓ Your box",
+    "active": "Active",
+    "paused": "Paused",
+    "activeHelp": "Each week, once the box is ready, we fill in your order with it. Don't want it one week? Empty that week's order before the cut-off.",
+    "pausedHelp": "Paused: no boxes are ordered until you resume.",
+    "pause": "Pause",
+    "resume": "Resume",
+    "cancel": "Cancel subscription",
+    "cancelConfirm": "Cancel your farm box? Orders already filled in stay as they are.",
+    "subscribe": "Get this box every week",
+    "switchToThis": "Switch to this box",
+    "logInToSubscribe": "Log in to subscribe",
+    "notABuyer": "Team accounts can't subscribe. Log in with a buyer account.",
+    "setUpFirst": "Set up your business or household first, so we know where to deliver.",
+    "setUpLink": "Set up my business"
   },
   "Wallet": {
     "title": "My wallet",

@@ -16,6 +16,9 @@ public class OrderingDbContext : DbContext, IOrderingUnitOfWork
 
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<StandingOrder> StandingOrders => Set<StandingOrder>();
+    public DbSet<FarmBox> FarmBoxes => Set<FarmBox>();
+    public DbSet<FarmBoxWeek> FarmBoxWeeks => Set<FarmBoxWeek>();
+    public DbSet<FarmBoxSubscription> FarmBoxSubscriptions => Set<FarmBoxSubscription>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

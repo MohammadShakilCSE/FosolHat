@@ -27,10 +27,12 @@ public class Order : Entity
     /// <param name="cutoffAt">The cycle's cut-off (UTC).</param>
     /// <param name="now">The current time (UTC).</param>
     /// <param name="fromStandingOrder">True when the standing-order job created it from the organization's <see cref="StandingOrder"/>.</param>
+    /// <param name="farmBoxId">The box, when the farm-box job created it from the organization's <see cref="FarmBoxSubscription"/>.</param>
     public Order(
         Guid cycleId, Guid organizationId, Guid createdByUserId, Market market, DeliverySlot deliverySlot, DateTimeOffset cutoffAt,
-        DateTimeOffset now, bool fromStandingOrder = false)
+        DateTimeOffset now, bool fromStandingOrder = false, Guid? farmBoxId = null)
     {
+        FarmBoxId = farmBoxId;
         DeliverySlot = deliverySlot;
         CycleId = cycleId;
         OrganizationId = organizationId;
@@ -66,6 +68,9 @@ public class Order : Entity
 
     /// <summary>True when it was filled in automatically from the organization's standing order (members can still change it).</summary>
     public bool FromStandingOrder { get; private set; }
+
+    /// <summary>The farm box it was filled in from, or null (members can still change it).</summary>
+    public Guid? FarmBoxId { get; private set; }
 
     public OrderStatus Status { get; private set; }
     public DateTimeOffset CreatedAt { get; private set; }

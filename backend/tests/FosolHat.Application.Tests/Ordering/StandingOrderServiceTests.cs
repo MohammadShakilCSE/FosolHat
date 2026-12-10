@@ -12,6 +12,7 @@ public class StandingOrderServiceTests
 {
     private readonly IStandingOrderRepository _standingOrderRepository = Substitute.For<IStandingOrderRepository>();
     private readonly IOrderRepository _orderRepository = Substitute.For<IOrderRepository>();
+    private readonly IFarmBoxSubscriptionRepository _farmBoxSubscriptionRepository = Substitute.For<IFarmBoxSubscriptionRepository>();
     private readonly IOrganizationLookup _organizationLookup = Substitute.For<IOrganizationLookup>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IOrderingUnitOfWork _unitOfWork = Substitute.For<IOrderingUnitOfWork>();
@@ -28,7 +29,7 @@ public class StandingOrderServiceTests
         _organizationLookup.GetForUserAsync(_buyerId, Arg.Any<CancellationToken>()).Returns(_organization);
 
         _service = new StandingOrderService(
-            _standingOrderRepository, _orderRepository, _organizationLookup, _currentUser, _unitOfWork, _timeProvider);
+            _standingOrderRepository, _orderRepository, _farmBoxSubscriptionRepository, _organizationLookup, _currentUser, _unitOfWork, _timeProvider);
     }
 
     private Order ExistingOrder(Guid organizationId, decimal tomatoKg)
@@ -129,5 +130,17 @@ public class StandingOrderServiceTests
 
         _standingOrderRepository.Received(1).Remove(standingOrder);
         await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task SaveFromOrder_is_refused_while_the_organization_gets_a_farm_box()
+    {
+        var order = ExistingOrder(_organization.Id, 3);
+        _farmBoxSubscriptionRepository.ExistsForOrganizationAsync(_organization.Id, Arg.Any<CancellationToken>()).Returns(true);
+
+        var exception = await Assert.ThrowsAsync<BusinessRuleException>(() => _service.SaveFromOrderAsync(order.Id, CancellationToken.None));
+
+        Assert.Equal("standing_order.has_farm_box", exception.Code);
+        _standingOrderRepository.DidNotReceive().Add(Arg.Any<StandingOrder>());
     }
 }
