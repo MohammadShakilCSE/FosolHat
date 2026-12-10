@@ -10,6 +10,7 @@ public class StandingOrderService : IStandingOrderService
 {
     private readonly IStandingOrderRepository _standingOrderRepository;
     private readonly IOrderRepository _orderRepository;
+    private readonly IFarmBoxSubscriptionRepository _farmBoxSubscriptionRepository;
     private readonly IOrganizationLookup _organizationLookup;
     private readonly ICurrentUser _currentUser;
     private readonly IOrderingUnitOfWork _unitOfWork;
@@ -18,6 +19,7 @@ public class StandingOrderService : IStandingOrderService
     public StandingOrderService(
         IStandingOrderRepository standingOrderRepository,
         IOrderRepository orderRepository,
+        IFarmBoxSubscriptionRepository farmBoxSubscriptionRepository,
         IOrganizationLookup organizationLookup,
         ICurrentUser currentUser,
         IOrderingUnitOfWork unitOfWork,
@@ -25,6 +27,7 @@ public class StandingOrderService : IStandingOrderService
     {
         _standingOrderRepository = standingOrderRepository;
         _orderRepository = orderRepository;
+        _farmBoxSubscriptionRepository = farmBoxSubscriptionRepository;
         _organizationLookup = organizationLookup;
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
@@ -57,6 +60,13 @@ public class StandingOrderService : IStandingOrderService
         var standingOrder = await _standingOrderRepository.GetForOrganizationAsync(organization.Id, cancellationToken);
         if (standingOrder == null)
         {
+            // One order per organization and week: a standing order and a farm box would both want to fill it in.
+            if (await _farmBoxSubscriptionRepository.ExistsForOrganizationAsync(organization.Id, cancellationToken))
+            {
+                throw new BusinessRuleException(
+                    "standing_order.has_farm_box", "You get a farm box every week. Cancel it before setting up a standing order.");
+            }
+
             standingOrder = new StandingOrder(organization.Id, order, userId, now);
             _standingOrderRepository.Add(standingOrder);
         }

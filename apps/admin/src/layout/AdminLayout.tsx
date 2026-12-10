@@ -10,6 +10,7 @@ import {
   DollarOutlined,
   EnvironmentOutlined,
   FileTextOutlined,
+  GiftOutlined,
   HomeOutlined,
   IdcardOutlined,
   LogoutOutlined,
@@ -46,6 +47,7 @@ export function AdminLayout() {
     { type: "group", label: "Ordering", children: [
       { key: "/admin/orders", icon: <ShoppingCartOutlined />, label: "Orders" },
       { key: "/admin/organizations", icon: <BankOutlined />, label: "Organizations" },
+      { key: "/admin/farm-boxes", icon: <GiftOutlined />, label: "Farm boxes" },
     ] },
     { type: "group", label: "Supply", children: [
       { key: "/admin/hubs", icon: <EnvironmentOutlined />, label: "Hubs" },

@@ -15,6 +15,9 @@ public class OrderJobServiceTests
 {
     private readonly IOrderRepository _orderRepository = Substitute.For<IOrderRepository>();
     private readonly IStandingOrderRepository _standingOrderRepository = Substitute.For<IStandingOrderRepository>();
+    private readonly IFarmBoxRepository _farmBoxRepository = Substitute.For<IFarmBoxRepository>();
+    private readonly IFarmBoxWeekRepository _farmBoxWeekRepository = Substitute.For<IFarmBoxWeekRepository>();
+    private readonly IFarmBoxSubscriptionRepository _farmBoxSubscriptionRepository = Substitute.For<IFarmBoxSubscriptionRepository>();
     private readonly ICycleLookup _cycleLookup = Substitute.For<ICycleLookup>();
     private readonly ICatalogLookup _catalogLookup = Substitute.For<ICatalogLookup>();
     private readonly IOrganizationLookup _organizationLookup = Substitute.For<IOrganizationLookup>();
@@ -52,7 +55,8 @@ public class OrderJobServiceTests
 
         var undeliveredOrders = new UndeliveredOrders(_orderRepository, _deliveryLookup, _timeProvider);
         _service = new OrderJobService(
-            _orderRepository, _standingOrderRepository, _cycleLookup, _catalogLookup, _organizationLookup, _buyerCreditLookup,
+            _orderRepository, _standingOrderRepository, _farmBoxRepository, _farmBoxWeekRepository, _farmBoxSubscriptionRepository,
+            _cycleLookup, _catalogLookup, _organizationLookup, _buyerCreditLookup,
             undeliveredOrders, _appSettings, _unitOfWork, _timeProvider, NullLogger<OrderJobService>.Instance);
     }
 
@@ -290,5 +294,85 @@ public class OrderJobServiceTests
 
         Assert.Equal(0, count);
         await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    // A box offered this week with tomato and cabbage, and the organization subscribed to it.
+    private FarmBox SubscribedBox(bool sent = true, bool paused = false, bool boxActive = true)
+    {
+        var box = new FarmBox("Small box", "ছোট বাক্স", null, null, 800, _timeProvider.Now);
+        var subscription = new FarmBoxSubscription(_organization.Id, box, Guid.NewGuid(), _timeProvider.Now);
+        if (paused)
+        {
+            subscription.Pause(Guid.NewGuid(), _timeProvider.Now);
+        }
+        if (!boxActive)
+        {
+            box.Deactivate(_timeProvider.Now);
+        }
+
+        var week = new FarmBoxWeek(box.Id, _openCycle.Id, _timeProvider.Now);
+        week.SetItems(
+            [
+                new FarmBoxItemInput(_tomato.ProductId, _tomato.NameBn, _tomato.NameEn, _tomato.Unit, 2),
+                new FarmBoxItemInput(_cabbage.ProductId, _cabbage.NameBn, _cabbage.NameEn, _cabbage.Unit, 1),
+            ],
+            _timeProvider.Now);
+        if (sent)
+        {
+            week.Send(_timeProvider.Now);
+        }
+
+        _farmBoxSubscriptionRepository.ListActiveAsync(Arg.Any<CancellationToken>()).Returns(paused ? [] : [subscription]);
+        _farmBoxRepository.ListAsync(false, Arg.Any<CancellationToken>()).Returns(boxActive ? [box] : []);
+        _farmBoxWeekRepository.ListForCycleAsync(_openCycle.Id, true, Arg.Any<CancellationToken>()).Returns(sent ? [week] : []);
+        return box;
+    }
+
+    [Fact]
+    public async Task CreateFromFarmBoxes_gives_subscribers_the_sent_box_at_this_weeks_prices()
+    {
+        var box = SubscribedBox();
+        Order? created = null;
+        _orderRepository.Add(Arg.Do<Order>(order => created = order));
+
+        var count = await _service.CreateOrdersFromFarmBoxesAsync(CancellationToken.None);
+
+        Assert.Equal(1, count);
+        Assert.NotNull(created);
+        Assert.Equal(box.Id, created.FarmBoxId);
+        Assert.False(created.FromStandingOrder);
+        // Cabbage isn't on this week's Dhaka price list, so only the tomato is in the order.
+        var line = Assert.Single(created.Lines);
+        Assert.Equal(_tomato.ProductId, line.ProductId);
+        Assert.Equal(2, line.Quantity);
+        Assert.Equal(60, line.UnitPrice);
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task CreateFromFarmBoxes_waits_until_the_box_is_sent()
+    {
+        SubscribedBox(sent: false);
+
+        var count = await _service.CreateOrdersFromFarmBoxesAsync(CancellationToken.None);
+
+        Assert.Equal(0, count);
+        _orderRepository.DidNotReceive().Add(Arg.Any<Order>());
+    }
+
+    [Fact]
+    public async Task CreateFromFarmBoxes_skips_paused_subscriptions_boxes_no_longer_offered_and_organizations_with_an_order()
+    {
+        SubscribedBox(paused: true);
+        Assert.Equal(0, await _service.CreateOrdersFromFarmBoxesAsync(CancellationToken.None));
+
+        SubscribedBox(boxActive: false);
+        Assert.Equal(0, await _service.CreateOrdersFromFarmBoxesAsync(CancellationToken.None));
+
+        SubscribedBox();
+        _orderRepository.ListOrganizationIdsForCycleAsync(_openCycle.Id, Arg.Any<CancellationToken>()).Returns([_organization.Id]);
+        Assert.Equal(0, await _service.CreateOrdersFromFarmBoxesAsync(CancellationToken.None));
+
+        _orderRepository.DidNotReceive().Add(Arg.Any<Order>());
     }
 }

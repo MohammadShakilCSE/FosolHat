@@ -13,6 +13,7 @@ namespace FosolHat.Application.Ordering.Dtos;
 /// <param name="DeliverySlot">When on delivery day it arrives: Morning (6–10 am) or Afternoon (2–8 pm).</param>
 /// <param name="Status">Draft (can still change), OnHold (waiting for payment), Locked (final) or Cancelled.</param>
 /// <param name="FromStandingOrder">True when it was filled in automatically from the organization's standing order.</param>
+/// <param name="FromFarmBox">True when it was filled in automatically from the organization's farm box.</param>
 /// <param name="CutoffAt">Last moment the order can change (UTC).</param>
 /// <param name="Total">What the buyer pays (BDT), taken from the wallet on delivery.</param>
 /// <param name="Lines">The products ordered, by English name.</param>
@@ -32,6 +33,7 @@ public record OrderDto(
     DeliverySlot DeliverySlot,
     OrderStatus Status,
     bool FromStandingOrder,
+    bool FromFarmBox,
     DateTimeOffset CutoffAt,
     decimal Total,
     List<OrderLineDto> Lines,
@@ -57,7 +59,8 @@ public record OrderDto(
         }
 
         return new OrderDto(
-            order.Id, order.CycleId, order.OrganizationId, order.Market, order.DeliverySlot, order.Status, order.FromStandingOrder, order.CutoffAt, order.Total, lines,
+            order.Id, order.CycleId, order.OrganizationId, order.Market, order.DeliverySlot, order.Status, order.FromStandingOrder, order.FarmBoxId != null,
+            order.CutoffAt, order.Total, lines,
             order.CreatedAt, order.UpdatedAt, order.LockedAt, order.CancelledAt, order.HeldAt,
             order.Status == OrderStatus.OnHold ? order.HoldUntil : null, amountToPay, delivery);
     }
@@ -97,12 +100,13 @@ public record ChangeDeliverySlotRequest([Required, EnumDataType(typeof(DeliveryS
 /// <param name="Market">Whose prices it uses: Dhaka or HubLocal.</param>
 /// <param name="Status">Draft, OnHold, Locked or Cancelled.</param>
 /// <param name="FromStandingOrder">True when it was filled in automatically from the organization's standing order.</param>
+/// <param name="FromFarmBox">True when it was filled in automatically from the organization's farm box.</param>
 /// <param name="LineCount">How many products are in it.</param>
 /// <param name="Total">What the buyer pays (BDT).</param>
 /// <param name="UpdatedAt">When it last changed (UTC).</param>
 /// <param name="HoldUntil">While on hold: when it is cancelled unless the wallet covers it (UTC); otherwise null.</param>
 public record AdminOrderSummaryDto(
-    Guid Id, Guid CycleId, Guid OrganizationId, string? OrganizationName, Market Market, OrderStatus Status, bool FromStandingOrder, int LineCount, decimal Total, DateTimeOffset UpdatedAt,
+    Guid Id, Guid CycleId, Guid OrganizationId, string? OrganizationName, Market Market, OrderStatus Status, bool FromStandingOrder, bool FromFarmBox, int LineCount, decimal Total, DateTimeOffset UpdatedAt,
     DateTimeOffset? HoldUntil);
 
 /// <summary>How much of one product all buyers have ordered in a cycle (cancelled orders not counted).</summary>

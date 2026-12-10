@@ -35,6 +35,7 @@ const orderColumns: TableColumnsType<OrderSummary> = [
         <Tag color={orderStatusColors[order.status]}>{orderStatusLabels[order.status]}</Tag>
         {/* Filled in automatically from the buyer's standing order (they may have changed it since). */}
         {order.fromStandingOrder && <Tag>Standing</Tag>}
+        {order.fromFarmBox && <Tag color="lime">Farm box</Tag>}
       </Space>
     ),
   },

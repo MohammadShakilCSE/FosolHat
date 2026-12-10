@@ -11,6 +11,9 @@ public class OrderJobService : IOrderJobService
 {
     private readonly IOrderRepository _orderRepository;
     private readonly IStandingOrderRepository _standingOrderRepository;
+    private readonly IFarmBoxRepository _farmBoxRepository;
+    private readonly IFarmBoxWeekRepository _farmBoxWeekRepository;
+    private readonly IFarmBoxSubscriptionRepository _farmBoxSubscriptionRepository;
     private readonly ICycleLookup _cycleLookup;
     private readonly ICatalogLookup _catalogLookup;
     private readonly IOrganizationLookup _organizationLookup;
@@ -24,6 +27,9 @@ public class OrderJobService : IOrderJobService
     public OrderJobService(
         IOrderRepository orderRepository,
         IStandingOrderRepository standingOrderRepository,
+        IFarmBoxRepository farmBoxRepository,
+        IFarmBoxWeekRepository farmBoxWeekRepository,
+        IFarmBoxSubscriptionRepository farmBoxSubscriptionRepository,
         ICycleLookup cycleLookup,
         ICatalogLookup catalogLookup,
         IOrganizationLookup organizationLookup,
@@ -36,6 +42,9 @@ public class OrderJobService : IOrderJobService
     {
         _orderRepository = orderRepository;
         _standingOrderRepository = standingOrderRepository;
+        _farmBoxRepository = farmBoxRepository;
+        _farmBoxWeekRepository = farmBoxWeekRepository;
+        _farmBoxSubscriptionRepository = farmBoxSubscriptionRepository;
         _cycleLookup = cycleLookup;
         _catalogLookup = catalogLookup;
         _organizationLookup = organizationLookup;
@@ -205,6 +214,108 @@ public class OrderJobService : IOrderJobService
         }
 
         return createdCount;
+    }
+
+    public async Task<int> CreateOrdersFromFarmBoxesAsync(CancellationToken cancellationToken)
+    {
+        var now = _timeProvider.GetUtcNow();
+
+        var subscriptions = await _farmBoxSubscriptionRepository.ListActiveAsync(cancellationToken);
+        if (subscriptions.Count == 0)
+        {
+            return 0;
+        }
+
+        var cycles = await _cycleLookup.ListAcceptingOrdersAsync(now, cancellationToken);
+        if (cycles.Count == 0)
+        {
+            return 0;
+        }
+
+        // Only offered boxes fill in orders.
+        var activeBoxes = await _farmBoxRepository.ListAsync(includeInactive: false, cancellationToken);
+        var organizationIds = subscriptions.Select(subscription => subscription.OrganizationId).ToList();
+        var organizations = await _organizationLookup.ListByIdsAsync(organizationIds, cancellationToken);
+
+        var createdCount = 0;
+        foreach (var cycle in cycles)
+        {
+            var sentWeeks = await _farmBoxWeekRepository.ListForCycleAsync(cycle.Id, sentOnly: true, cancellationToken);
+            if (sentWeeks.Count == 0)
+            {
+                continue;
+            }
+
+            // Like the standing-order job: an organization that already has an order this week is left alone.
+            var organizationsWithOrder = await _orderRepository.ListOrganizationIdsForCycleAsync(cycle.Id, cancellationToken);
+            var pricesByMarket = new Dictionary<Market, List<ProductPriceInfo>>();
+
+            foreach (var subscription in subscriptions)
+            {
+                var week = sentWeeks.Find(w => w.FarmBoxId == subscription.FarmBoxId);
+                var organization = organizations.Find(o => o.Id == subscription.OrganizationId);
+                var boxIsOffered = activeBoxes.Exists(box => box.Id == subscription.FarmBoxId);
+
+                if (week == null || organization == null || !boxIsOffered || organizationsWithOrder.Contains(subscription.OrganizationId))
+                {
+                    continue;
+                }
+
+                if (!pricesByMarket.ContainsKey(organization.Market))
+                {
+                    pricesByMarket[organization.Market] = await _catalogLookup.GetPricesAsync(cycle.Id, organization.Market, cancellationToken);
+                }
+
+                var order = BuildFarmBoxOrder(subscription, week, organization, cycle, pricesByMarket[organization.Market], now);
+                if (order == null)
+                {
+                    continue;
+                }
+
+                _orderRepository.Add(order);
+                createdCount++;
+                _logger.LogInformation(
+                    "Order {OrderId} created from farm box {FarmBoxId} for cycle {CycleId}", order.Id, subscription.FarmBoxId, cycle.Id);
+            }
+        }
+
+        // Same as the standing-order job: a member's order saved at this moment wins (unique index), and the next run skips it.
+        if (createdCount > 0)
+        {
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+        }
+
+        return createdCount;
+    }
+
+    // Copies the week's box into a new draft at this week's prices of the organization's market.
+    // Products not on that market's list, or with another unit, are left out. Returns null if nothing is left.
+    private static Order? BuildFarmBoxOrder(
+        FarmBoxSubscription subscription, FarmBoxWeek week, OrganizationInfo organization, CycleInfo cycle, List<ProductPriceInfo> prices,
+        DateTimeOffset now)
+    {
+        var order = new Order(
+            cycle.Id, organization.Id, subscription.UpdatedByUserId, organization.Market, organization.DefaultDeliverySlot, cycle.CutoffAt,
+            now, farmBoxId: subscription.FarmBoxId);
+
+        foreach (var item in week.Items)
+        {
+            var price = prices.Find(p => p.ProductId == item.ProductId);
+            if (price == null || price.Unit != item.Unit)
+            {
+                continue;
+            }
+
+            var product = new OrderProduct(price.ProductId, price.NameBn, price.NameEn, price.Unit, price.BuyerPrice, price.WholeUnitsOnly);
+            order.SetLine(product, item.Quantity, now);
+        }
+
+        if (order.Lines.Count == 0)
+        {
+            return null;
+        }
+
+        return order;
     }
 
     // Copies the standing order into a new draft at this week's prices. Products not for sale this week,

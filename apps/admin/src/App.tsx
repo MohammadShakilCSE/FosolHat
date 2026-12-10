@@ -23,6 +23,7 @@ import { OnlineTopUpsPage } from "./pages/online-top-ups/OnlineTopUpsPage";
 import { OrdersPage } from "./pages/orders/OrdersPage";
 import { PayoutsPage } from "./pages/payouts/PayoutsPage";
 import { OrganizationsPage } from "./pages/organizations/OrganizationsPage";
+import { FarmBoxesPage } from "./pages/farm-boxes/FarmBoxesPage";
 import { PriceListsPage } from "./pages/price-lists/PriceListsPage";
 import { ProductsPage } from "./pages/products/ProductsPage";
 import { SettingsPage } from "./pages/settings/SettingsPage";
@@ -49,6 +50,7 @@ export function AppRoutes() {
           <Route path="price-lists" element={<PriceListsPage />} />
           <Route path="orders" element={<OrdersPage />} />
           <Route path="organizations" element={<OrganizationsPage />} />
+          <Route path="farm-boxes" element={<FarmBoxesPage />} />
           <Route path="hubs" element={<HubsPage />} />
           <Route path="farmers" element={<FarmersPage />} />
           <Route path="allocations" element={<AllocationsPage />} />

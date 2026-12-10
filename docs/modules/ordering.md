@@ -6,7 +6,7 @@ What each buyer gets each week. Orders belong to the buyer's **organization** (b
 
 Paying: locking doesn't charge anything. [Money](money.md) charges the wallet when the delivery is delivered. **Buyers on credit** are checked when their order grows (see "Credit check" below); **prepaid** buyers are checked at the cut-off (see "Prepaid hold" below).
 
-Built so far: **weekly orders** and **standing orders** (an organization's usual order, filled in automatically every week). Farm box subscriptions (households) come later. See "What's next".
+Built so far: **weekly orders**, **standing orders** (an organization's usual order, filled in automatically every week) and **farm boxes** (a ready-made weekly box whose contents ops choose; subscribers get it filled in as their order).
 
 ## Entities and rules
 
@@ -21,6 +21,7 @@ Built so far: **weekly orders** and **standing orders** (an organization's usual
 | `Market` | `Dhaka` or `HubLocal`: copied from the organization when the order is created. If ops change the organization's market mid-week, this order keeps its market, so its prices stay consistent |
 | `CutoffAt` | The cycle's cut-off (UTC), copied in when the order is created |
 | `FromStandingOrder` | True when the standing-order job created it (see below). Members can still change it like any order |
+| `FarmBoxId` | The farm box it was filled in from, when the farm box job created it (see below); otherwise null. Shown as `fromFarmBox` |
 | `Status` | `Draft`, `OnHold`, `Locked` or `Cancelled` |
 | `CreatedAt`, `UpdatedAt`, `LockedAt`, `CancelledAt` | When things happened (UTC) |
 | `HeldAt`, `HoldUntil` | When it was put on hold, and when it is cancelled if still unpaid (UTC); null if never held |
@@ -88,9 +89,37 @@ Rules:
 
 Saving or resuming a standing order mid-week fills in the current week within a minute if the organization has no order for it yet. If a member starts the week's order at the same moment the job creates it, the unique index (cycle, organization) makes the job's save fail, and the next run skips that organization.
 
+### Farm boxes (`Domain/Ordering/FarmBox.cs`, `FarmBoxWeek.cs`, `FarmBoxItem.cs`, `FarmBoxSubscription.cs`)
+
+A **farm box** is a ready-made weekly selection ("Family vegetable box") that buyers, mostly households, subscribe to instead of building an order themselves. Ops decide each week what goes in it.
+
+| Entity | Fields and rules |
+|---|---|
+| `FarmBox` | `NameEn`, `NameBn`, `DescriptionEn`, `DescriptionBn` (optional), `ApproxPrice` (the weekly target shown to buyers, above 0: `farm_box.invalid_price`), `IsActive`. Never deleted: `Deactivate` hides it from buyers and stops its orders, `Activate` brings it back |
+| `FarmBoxWeek` | The contents of one box for one cycle (unique per box and cycle). `Items`: `FarmBoxItem` with product id, names, unit and quantity (no price). `SetItems` replaces all items: at most 30 (`farm_box_week.too_many_items`), each product once (`farm_box_week.duplicate_product`), quantity above 0, up to 10 000 with at most 3 decimals (`farm_box_item.invalid_quantity`), whole numbers for pieces and dozens (`farm_box_item.whole_units_only`). `Send` sets `SentAt`: it needs at least one item (`farm_box_week.empty`), and after it nothing can change (`farm_box_week.already_sent`) |
+| `FarmBoxSubscription` | Which box an organization gets: `OrganizationId` (unique), `FarmBoxId`, `IsPaused`, `UpdatedByUserId`. `ChangeBox` switches to another active box (`farm_box.inactive`); `Pause`, `Resume`; cancelling deletes it |
+
+Rules in the services:
+
+- **Editing contents** (`AdminFarmBoxService`): the cycle must still take orders (`farm_box_week.cycle_closed`), and every product must be on that cycle's published Dhaka **or** HubLocal price list (`farm_box.product_not_priced`). The estimate (`estimatedTotal`) uses Dhaka prices; products not on the Dhaka list have no price in it.
+- **Sending** needs an active box (`farm_box.inactive`), a saved week with items (`farm_box_week.empty`) and a cycle that takes orders. Until it is sent, buyers don't see the contents and nothing is ordered.
+- **A standing order or a farm box, not both.** An organization with a standing order can't subscribe (`farm_box_subscription.has_standing_order`), and one with a subscription can't start a standing order (`standing_order.has_farm_box`); changing an existing standing order's lines is still allowed. Both would fill in the same weekly order.
+- Any member of the organization can subscribe, switch, pause, resume or cancel, like the weekly order.
+- **Skipping a week:** the buyer empties (or cancels) that week's order before the cut-off; an empty order is cancelled at the cut-off.
+
+### The farm box job
+
+`IOrderJobService.CreateOrdersFromFarmBoxesAsync` runs every minute, right after the standing-order job. For every cycle that accepts orders and every **sent** week of that cycle:
+
+- boxes that are inactive and subscriptions that are paused are skipped;
+- an organization that **already has an order for that cycle** (any status) is skipped, as in the standing-order job, so the box never overwrites what a member did;
+- otherwise a `Draft` with `FarmBoxId` set is created in the organization's **current** market, each line at that market's price; a product not on that market's list, or whose unit changed, is left out. If no line is left, no order is made.
+
+So sending a box fills in every subscriber's order within a minute, and a buyer who subscribes after the box was sent gets it within a minute too.
+
 ### The lock job
 
-`OrderJobsBackgroundService` runs the standing-order job, then `IOrderJobService.LockDueOrdersAsync`, then `ReleaseHeldOrdersAsync`, at startup and then once a minute. The lock job looks at every `Draft` order whose `CutoffAt` has passed: empty ones are cancelled, the others are locked, or put on hold (below). The job is idempotent: only drafts are looked at, so a repeated or delayed run is harmless.
+`OrderJobsBackgroundService` runs the standing-order job, the farm box job, then `IOrderJobService.LockDueOrdersAsync`, then `ReleaseHeldOrdersAsync`, at startup and then once a minute. The lock job looks at every `Draft` order whose `CutoffAt` has passed: empty ones are cancelled, the others are locked, or put on hold (below). The job is idempotent: only drafts are looked at, so a repeated or delayed run is harmless.
 
 ### Prepaid hold
 
@@ -151,11 +180,36 @@ The admin endpoints don't include it (`delivery` is `null`); ops see deliveries 
 | POST | `/standing-order/resume` | Resume it. Returns it |
 | DELETE | `/standing-order` | Delete it (204). Orders already created from it stay |
 
+### Farm boxes (buyer)
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/farm-boxes?cycleId=` | **No login needed.** The active boxes, cheapest first, each with `thisWeek`: the sent contents for that cycle with Dhaka prices, or `null` while they aren't decided. Without `cycleId`: the cycle taking orders with the earliest cut-off |
+| GET | `/farm-box-subscription` | The organization's subscription (box name, approx price, `isPaused`). 404 `farm_box_subscription.none` if there is none |
+| PUT | `/farm-box-subscription` | Body `{ "farmBoxId": "…" }`. Subscribes, or switches to another box. Returns the subscription |
+| POST | `/farm-box-subscription/pause` | Pause: no boxes until resumed. Returns the subscription |
+| POST | `/farm-box-subscription/resume` | Resume. Returns the subscription |
+| DELETE | `/farm-box-subscription` | Cancel (204). Orders already created from it stay |
+
+The four subscription endpoints need the Buyer role and an organization (`order.no_organization`).
+
+### Farm boxes (admin, `[Authorize(Roles = OpsOrAdmin)]`)
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/admin/farm-boxes` | Every box (active and inactive), cheapest first, with the number of active (not paused) subscribers |
+| POST | `/admin/farm-boxes` | Body: `nameEn`, `nameBn`, `descriptionEn`, `descriptionBn`, `approxPrice`. Creates a box (201) |
+| PUT | `/admin/farm-boxes/{farmBoxId}` | Same body. Changes the box |
+| POST | `/admin/farm-boxes/{farmBoxId}/deactivate`, `/activate` | Hides the box from buyers and stops its orders, or brings it back (204) |
+| GET | `/admin/farm-boxes/{farmBoxId}/weeks/{cycleId}` | The contents for that cycle with the Dhaka estimate; empty if none are saved yet |
+| PUT | `/admin/farm-boxes/{farmBoxId}/weeks/{cycleId}` | Body `{ "items": [{ "productId": "…", "quantity": 2 }] }`. Replaces the contents (until sent) |
+| POST | `/admin/farm-boxes/{farmBoxId}/weeks/{cycleId}/send` | Sends the contents: subscribers get their orders within a minute. Returns the week |
+
 ### Admin (`[Authorize(Roles = OpsOrAdmin)]`)
 
 | Method | Path | What it does |
 |---|---|---|
-| GET | `/admin/orders?cycleId=&status=` | Orders without lines, newest first (max 500), each with the organization's name, market, `fromStandingOrder`, line count and total |
+| GET | `/admin/orders?cycleId=&status=` | Orders without lines, newest first (max 500), each with the organization's name, market, `fromStandingOrder`, `fromFarmBox`, line count and total |
 | GET | `/admin/orders/{orderId}` | One order with lines |
 | POST | `/admin/orders/{orderId}/release-hold` | Locks an order on hold without waiting for payment. Returns the order |
 | POST | `/admin/orders/{orderId}/cancel-hold` | Cancels an order on hold now. Returns the order |
@@ -174,6 +228,19 @@ The organization (whose order, its name and market) comes from `IOrganizationLoo
 | `standing_order.none` | 404 | The organization has no standing order |
 | `standing_order.no_lines` | 409 | The order to repeat has no products |
 | `standing_order.other_organization` | 409 | The order to repeat belongs to another organization (normally answered as 403 `order.not_yours` first) |
+| `standing_order.has_farm_box` | 409 | Starting a standing order while the organization gets a farm box |
+| `farm_box.not_found` | 404 | No farm box with this id |
+| `farm_box.inactive` | 409 | Subscribing or switching to, or sending, a box that is no longer offered |
+| `farm_box.invalid_price` | 409 | Approximate price is 0 or less |
+| `farm_box.product_not_priced` | 409 | A product in the contents isn't on the cycle's published Dhaka or HubLocal price list |
+| `farm_box_week.cycle_closed` | 409 | Changing or sending contents for a cycle that no longer takes orders |
+| `farm_box_week.already_sent` | 409 | Changing or sending contents that were already sent |
+| `farm_box_week.empty` | 409 | Sending a box with no products |
+| `farm_box_week.too_many_items` | 409 | More than 30 products |
+| `farm_box_week.duplicate_product` | 409 | The same product twice |
+| `farm_box_item.invalid_quantity`, `farm_box_item.whole_units_only` | 409 | Same rules as order lines |
+| `farm_box_subscription.none` | 404 | The organization doesn't get a box |
+| `farm_box_subscription.has_standing_order` | 409 | Subscribing while the organization has a standing order |
 | `order.cutoff_passed` | 409 | The cut-off has passed, or the cycle no longer accepts orders |
 | `order.not_on_hold` | 409 | Releasing or cancelling the hold of an order that isn't on hold (any more) |
 | `order.locked` | 409 | The order is locked; nothing can change |
@@ -189,13 +256,17 @@ The organization (whose order, its name and market) comes from `IOrganizationLoo
 
 ## Database
 
-Schema **`ordering`**. Migrations are in `FosolHat.Infrastructure/Ordering/Migrations/` (`InitialOrdering`, `OrdersBelongToOrganizations`, `AddStandingOrders`, `AddOrderHold`, `AddDeliverySlot`), and the history table is `ordering.__ef_migrations_history`. `OrdersBelongToOrganizations` deletes the orders made before organizations existed: they belonged to a user, and there was no real data yet.
+Schema **`ordering`**. Migrations are in `FosolHat.Infrastructure/Ordering/Migrations/` (`InitialOrdering`, `OrdersBelongToOrganizations`, `AddStandingOrders`, `AddOrderHold`, `AddDeliverySlot`, `AddFarmBoxes`), and the history table is `ordering.__ef_migrations_history`. `OrdersBelongToOrganizations` deletes the orders made before organizations existed: they belonged to a user, and there was no real data yet.
 
 | Table | Columns | Keys and indexes |
 |---|---|---|
-| `ordering.orders` | `id`, `cycle_id`, `organization_id`, `created_by_user_id`, `market`, `delivery_slot` (text; rows from before slots got `Morning`), `from_standing_order`, `cutoff_at`, `status`, `created_at`, `updated_at`, `locked_at`, `cancelled_at`, `held_at`, `hold_until` (nullable) | PK `id`; **unique** (`cycle_id`, `organization_id`); index (`status`, `cutoff_at`) for the lock job; no FK to cycles, organizations or users (other areas' schemas); version = `xmin` |
+| `ordering.orders` | `id`, `cycle_id`, `organization_id`, `created_by_user_id`, `market`, `delivery_slot` (text; rows from before slots got `Morning`), `from_standing_order`, `farm_box_id` (nullable), `cutoff_at`, `status`, `created_at`, `updated_at`, `locked_at`, `cancelled_at`, `held_at`, `hold_until` (nullable) | PK `id`; **unique** (`cycle_id`, `organization_id`); index (`status`, `cutoff_at`) for the lock job; no FK to cycles, organizations or users (other areas' schemas); version = `xmin` |
 | `ordering.order_lines` | `id`, `order_id`, `product_id`, `product_name_bn`, `product_name_en`, `unit`, `quantity` numeric(12,3), `unit_price` numeric(12,2) | PK `id`; FK `order_id → orders.id` (cascade); **unique** (`order_id`, `product_id`); no FK to products (Catalog's schema) |
 | `ordering.standing_orders` | `id`, `organization_id`, `is_paused`, `updated_by_user_id`, `created_at`, `updated_at` | PK `id`; **unique** `organization_id`; no FK to organizations (Identity's schema); version = `xmin` (two members changing it at once) |
+| `ordering.farm_boxes` | `id`, `name_en`, `name_bn` (100), `description_en`, `description_bn` (300, nullable), `approx_price` numeric(12,2), `is_active`, `created_at`, `updated_at` | PK `id` |
+| `ordering.farm_box_weeks` | `id`, `farm_box_id`, `cycle_id`, `sent_at` (nullable), `created_at`, `updated_at` | PK `id`; FK `farm_box_id → farm_boxes.id` (restrict); **unique** (`farm_box_id`, `cycle_id`); index `cycle_id` for the job; version = `xmin` |
+| `ordering.farm_box_items` | `id`, `farm_box_week_id`, `product_id`, `product_name_bn`, `product_name_en`, `unit`, `quantity` numeric(12,3) | PK `id`; FK `farm_box_week_id → farm_box_weeks.id` (cascade); **unique** (`farm_box_week_id`, `product_id`) |
+| `ordering.farm_box_subscriptions` | `id`, `organization_id`, `farm_box_id`, `is_paused`, `updated_by_user_id`, `created_at`, `updated_at` | PK `id`; **unique** `organization_id`; FK `farm_box_id → farm_boxes.id` (restrict); version = `xmin` |
 | `ordering.standing_order_lines` | `id`, `standing_order_id`, `product_id`, `product_name_bn`, `product_name_en`, `unit`, `quantity` numeric(12,3) | PK `id`; FK `standing_order_id → standing_orders.id` (cascade); **unique** (`standing_order_id`, `product_id`) |
 
 ## Files
@@ -206,12 +277,15 @@ All paths are under `backend/src/`.
 |---|---|
 | `FosolHat.Domain/Ordering/Order.cs`, `OrderLine.cs`, `OrderStatus.cs`, `OrderProduct.cs` | The business objects and their rules |
 | `FosolHat.Domain/Ordering/StandingOrder.cs`, `StandingOrderLine.cs` | The standing order and its rules |
-| `FosolHat.Application/Ordering/Dtos/OrderDtos.cs`, `StandingOrderDtos.cs` | Request and response shapes |
-| `FosolHat.Application/Ordering/Interfaces/IOrderRepository.cs`, `IStandingOrderRepository.cs`, `IOrderingUnitOfWork.cs` | Interfaces the services use |
+| `FosolHat.Domain/Ordering/FarmBox.cs`, `FarmBoxWeek.cs`, `FarmBoxItem.cs`, `FarmBoxSubscription.cs` | Farm boxes, their weekly contents and subscriptions |
+| `FosolHat.Application/Ordering/Dtos/OrderDtos.cs`, `StandingOrderDtos.cs`, `FarmBoxDtos.cs` | Request and response shapes |
+| `FosolHat.Application/Ordering/Interfaces/IOrderRepository.cs`, `IStandingOrderRepository.cs`, `IFarmBoxRepository.cs`, `IFarmBoxWeekRepository.cs`, `IFarmBoxSubscriptionRepository.cs`, `IOrderingUnitOfWork.cs` | Interfaces the services use |
 | `FosolHat.Application/Ordering/Services/IStandingOrderService.cs`, `StandingOrderService.cs` | Buyer: get, save from an order, pause, resume, delete |
+| `FosolHat.Application/Ordering/Services/IFarmBoxService.cs`, `FarmBoxService.cs` | Buyer: boxes on offer, subscribe, switch, pause, resume, cancel |
+| `FosolHat.Application/Ordering/Services/IAdminFarmBoxService.cs`, `AdminFarmBoxService.cs` | Ops: boxes, weekly contents, send |
 | `FosolHat.Application/Ordering/Services/IOrderService.cs`, `OrderService.cs` | Buyer use cases: own orders, set line, cancel; the cycle, price and ownership checks |
 | `FosolHat.Application/Ordering/Services/IAdminOrderService.cs`, `AdminOrderService.cs` | Ops: order list, one order, demand per product, release or cancel a hold |
-| `FosolHat.Application/Ordering/Services/IOrderJobService.cs`, `OrderJobService.cs` | The standing-order job, the lock job (with the prepaid hold) and the release job |
+| `FosolHat.Application/Ordering/Services/IOrderJobService.cs`, `OrderJobService.cs` | The standing-order job, the farm box job, the lock job (with the prepaid hold) and the release job |
 | `FosolHat.Application/Ordering/Services/UndeliveredOrders.cs` | The total of a buyer's locked, not yet delivered orders, and what a held order still misses (credit check and prepaid hold) |
 | `FosolHat.Application/Ordering/OrderingRuntimeSettings.cs` | `ordering.prepaid_hold_enabled`, `ordering.prepaid_hold_hours` |
 | `FosolHat.Application/Common/ICycleLookup.cs`, `ICatalogLookup.cs`, `IOrganizationLookup.cs`, `IDeliveryLookup.cs`, `IUserLookup.cs`, `IBuyerCreditLookup.cs` | How Ordering reads cycles, prices, organizations, delivery progress, the driver's phone and the buyer's credit (implemented by Cycles, Catalog, Identity, Fulfillment and Money) |
@@ -219,20 +293,21 @@ All paths are under `backend/src/`.
 | `FosolHat.Infrastructure/Ordering/OrderingDbContext.cs` | EF Core context for schema `ordering`; also the unit of work |
 | `FosolHat.Infrastructure/Ordering/OrderRepository.cs`, `OrderConfiguration.cs`, `OrderLineConfiguration.cs` | Queries and tables for orders |
 | `FosolHat.Infrastructure/Ordering/StandingOrderRepository.cs`, `StandingOrderConfiguration.cs`, `StandingOrderLineConfiguration.cs` | Queries and tables for standing orders |
+| `FosolHat.Infrastructure/Ordering/FarmBoxRepository.cs`, `FarmBoxWeekRepository.cs`, `FarmBoxSubscriptionRepository.cs` and their `…Configuration.cs` files | Queries and tables for farm boxes |
 | `FosolHat.Infrastructure/Ordering/OrderJobsBackgroundService.cs` | Runs the jobs every minute |
-| `FosolHat.Api/Controllers/Ordering/OrdersController.cs`, `StandingOrderController.cs`, `AdminOrdersController.cs` | The endpoints above |
+| `FosolHat.Api/Controllers/Ordering/OrdersController.cs`, `StandingOrderController.cs`, `AdminOrdersController.cs`, `FarmBoxesController.cs`, `AdminFarmBoxesController.cs` | The endpoints above |
 
 Registration: services in `FosolHat.Application/DependencyInjection.cs`; DbContext, unit of work, repository, lookups and the background job in `FosolHat.Infrastructure/DependencyInjection.cs`.
 
-Tests: `backend/tests/FosolHat.Domain.Tests/Ordering/` (`OrderTests`, `StandingOrderTests`) and `backend/tests/FosolHat.Application.Tests/Ordering/` (`OrderServiceTests`, `StandingOrderServiceTests`, `AdminOrderServiceTests`, `OrderJobServiceTests`, `UndeliveredOrdersTests`).
+Tests: `backend/tests/FosolHat.Domain.Tests/Ordering/` (`OrderTests`, `StandingOrderTests`, `FarmBoxTests`) and `backend/tests/FosolHat.Application.Tests/Ordering/` (`OrderServiceTests`, `StandingOrderServiceTests`, `FarmBoxServiceTests`, `AdminOrderServiceTests`, `OrderJobServiceTests`, `UndeliveredOrdersTests`).
 
 Frontends:
-- buyer website: `apps/web/src/app/[locale]/order/` ("Repeat every week" in the summary), `apps/web/src/app/[locale]/standing-order/`, and the "My orders" list on `/account`; an order on hold shows "Waiting for payment" with the amount missing, the deadline and a link to the wallet (`/orders?id=…`);
-- admin app: `apps/admin/src/pages/orders/` (a "Standing" tag on orders created from a standing order; "On hold" filter, with the deadline and Release / Cancel buttons in `HeldOrderActions`).
+- buyer website: `apps/web/src/app/[locale]/order/` ("Repeat every week" in the summary), `apps/web/src/app/[locale]/standing-order/`, `apps/web/src/app/[locale]/farm-boxes/` (boxes with this week's contents, subscribe, switch, pause, resume, cancel; a note on orders filled in from a box), and the "My orders" list on `/account`; an order on hold shows "Waiting for payment" with the amount missing, the deadline and a link to the wallet (`/orders?id=…`);
+- admin app: `apps/admin/src/pages/farm-boxes/` (boxes, weekly contents with the estimate, send) and `apps/admin/src/pages/orders/` (a "Standing" or "Farm box" tag on orders filled in automatically; "On hold" filter, with the deadline and Release / Cancel buttons in `HeldOrderActions`).
 
 ## What's next
 
-- **Farm box subscriptions** for households: like a standing order, but the box's contents are chosen by ops each week.
+- **Farm boxes:** copy last week's contents into a new week, a delivery-slot preference, and box sizes per household.
 - **Editing a standing order line by line** (today it is replaced from an order) and an **admin list of standing orders**, if ops need them.
 - **A preferred slot on the standing order** (today every order starts at the organization's default, and a buyer who always wants the other slot changes it each week).
 

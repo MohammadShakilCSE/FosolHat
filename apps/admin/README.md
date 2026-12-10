@@ -1,6 +1,6 @@
 # Admin app
 
-The web app for the Fosol Hat team (**Ops** and **Admin** roles): products and categories, weekly price lists, cycle schedules and cycles, orders, organizations, hubs, farmers and allocations, deliveries and shipments, users and runtime settings. **Hub agents** and **drivers** use the phone-sized `/field` pages of the same app: agents weigh harvests, pack crates and manage their hub's farmers; drivers pick up and deliver.
+The web app for the Fosol Hat team (**Ops** and **Admin** roles): products and categories, weekly price lists, cycle schedules and cycles, orders, organizations, farm boxes, hubs, farmers and allocations, deliveries and shipments, users and runtime settings. **Hub agents** and **drivers** use the phone-sized `/field` pages of the same app: agents weigh harvests, pack crates and manage their hub's farmers; drivers pick up and deliver.
 
 Stack: React 19 + TypeScript, [Vite](https://vite.dev), [Ant Design](https://ant.design) for the components, [TanStack Query](https://tanstack.com/query) for loading and caching API data, [React Router](https://reactrouter.com) for pages. API calls go through the typed client in [`packages/api-client`](../../packages/api-client/README.md), generated from the backend's OpenAPI description.
 
@@ -53,11 +53,13 @@ src/
     ├── price-lists/      PriceListsPage (pick cycle + market), CreatePriceListCard (new draft, by default
     │                     a copy of last week's), PriceListEditor (type prices per product, save, publish)
     ├── orders/           OrdersPage (pick a cycle: total ordered per product, and every order;
-    │                     "Standing" marks orders filled in from a standing order;
+    │                     "Standing" / "Farm box" mark orders filled in automatically;
     │                     open a row to see its products in OrderLines; "On hold" orders show the
     │                     deadline with Release / Cancel in HeldOrderActions)
     ├── organizations/    OrganizationsPage (search), OrganizationDrawer (details, members, market switch),
     │                     OrganizationFormModal (correct the details)
+    ├── farm-boxes/       FarmBoxesPage (boxes with subscriber counts, activate/deactivate), FarmBoxFormModal,
+    │                     FarmBoxWeekModal (pick a cycle, choose products and quantities, estimate, send to subscribers)
     ├── hubs/             HubsPage, HubDrawer (details, open/close, add or remove hub agents), HubFormModal
     ├── farmers/          FarmersPage (hub filter in the address ?hubId=, search, show inactive, crops), FarmerFormModal
     ├── allocations/      AllocationsPage (pick cycle + hub: ordered vs planned per product, allocations with their

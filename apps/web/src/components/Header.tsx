@@ -22,6 +22,7 @@ export function Header() {
     { href: "/#how-it-works", label: t("howItWorks") },
     { href: "/#this-week", label: t("thisWeek") },
     { href: "/produce", label: t("produce") },
+    { href: "/farm-boxes", label: t("farmBoxes") },
   ];
 
   return (

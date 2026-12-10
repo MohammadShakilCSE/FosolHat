@@ -80,6 +80,7 @@ async function AccountDetails({ locale }: { locale: string }) {
 async function MyOrganizationLink({ accessToken }: { accessToken: string }) {
   const t = await getTranslations("Organization");
   const tStanding = await getTranslations("StandingOrder");
+  const tFarmBoxes = await getTranslations("FarmBoxes");
   const myOrganization = await loadMyOrganization(accessToken);
 
   if (myOrganization.kind === "found") {
@@ -102,6 +103,16 @@ async function MyOrganizationLink({ accessToken }: { accessToken: string }) {
           <span>
             <span className="block text-lg font-bold">{tStanding("title")}</span>
             <span className="block text-sm text-text-secondary">{tStanding("accountHint")}</span>
+          </span>
+          <span className="text-sm font-semibold text-primary">{t("manage")}</span>
+        </Link>
+        <Link
+          href="/farm-boxes"
+          className="flex items-center justify-between gap-4 rounded-lg border border-border bg-surface p-5 shadow-sm transition-colors duration-200 hover:bg-surface-secondary"
+        >
+          <span>
+            <span className="block text-lg font-bold">{tFarmBoxes("title")}</span>
+            <span className="block text-sm text-text-secondary">{tFarmBoxes("accountHint")}</span>
           </span>
           <span className="text-sm font-semibold text-primary">{t("manage")}</span>
         </Link>
