@@ -4594,6 +4594,354 @@
         }
       }
     },
+    "/admin/notifications": {
+      "get": {
+        "tags": [
+          "AdminNotifications"
+        ],
+        "summary": "The newest messages first, at most 200.",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "description": "Only Pending, Sent or Failed messages.",
+            "schema": {
+              "$ref": "#/components/schemas/NotificationStatus"
+            }
+          },
+          {
+            "name": "template",
+            "in": "query",
+            "description": "Only one kind of message.",
+            "schema": {
+              "$ref": "#/components/schemas/NotificationTemplate"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotificationDto"
+                  }
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotificationDto"
+                  }
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/NotificationDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/notifications/{notificationId}/retry": {
+      "post": {
+        "tags": [
+          "AdminNotifications"
+        ],
+        "summary": "Sends a failed message again (it starts over with 5 attempts).",
+        "parameters": [
+          {
+            "name": "notificationId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationDto"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationDto"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationDto"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`notification.not_found`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "`notification.not_failed`: only failed messages can be sent again.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/notifications/farmer-allocations": {
+      "post": {
+        "tags": [
+          "AdminNotifications"
+        ],
+        "summary": "Sends every farmer with allocations in the cycle (optionally one hub) an SMS with what to bring.\r\nFarmers who already got the very same message are skipped, so pressing twice is harmless.",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendFarmerAllocationsRequest"
+              }
+            },
+            "text/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendFarmerAllocationsRequest"
+              }
+            },
+            "application/*+json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendFarmerAllocationsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendFarmerAllocationsResult"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendFarmerAllocationsResult"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SendFarmerAllocationsResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`cycleId` missing.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`cycle.not_found`.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "text/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/admin/payout-batches": {
       "get": {
         "tags": [
@@ -13983,6 +14331,91 @@
         ],
         "description": "Where produce is sold. Each market has its own price list per cycle (Catalog), and each buyer organization\r\nbuys in one market (Identity). Shared by several business areas, so it lives in Common."
       },
+      "NotificationDto": {
+        "required": [
+          "id",
+          "template",
+          "recipientPhone",
+          "text",
+          "status",
+          "attempts",
+          "lastError",
+          "nextAttemptAt",
+          "createdAt",
+          "sentAt"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Message id.",
+            "format": "uuid"
+          },
+          "template": {
+            "description": "DeliveryOnTheWay, DeliveryCompleted or FarmerAllocation.",
+            "$ref": "#/components/schemas/NotificationTemplate"
+          },
+          "recipientPhone": {
+            "type": "string",
+            "description": "The phone number it goes to."
+          },
+          "text": {
+            "type": "string",
+            "description": "The text."
+          },
+          "status": {
+            "description": "Pending, Sent or Failed.",
+            "$ref": "#/components/schemas/NotificationStatus"
+          },
+          "attempts": {
+            "type": "integer",
+            "description": "Failed sends so far.",
+            "format": "int32"
+          },
+          "lastError": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "The gateway's last error, or null."
+          },
+          "nextAttemptAt": {
+            "type": "string",
+            "description": "When it will be (re)tried while Pending (UTC).",
+            "format": "date-time"
+          },
+          "createdAt": {
+            "type": "string",
+            "description": "When it was queued (UTC).",
+            "format": "date-time"
+          },
+          "sentAt": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "When it was sent (UTC), or null.",
+            "format": "date-time"
+          }
+        },
+        "description": "One SMS in the outbox."
+      },
+      "NotificationStatus": {
+        "enum": [
+          "Pending",
+          "Sent",
+          "Failed"
+        ],
+        "description": "Where a message is: waiting to be sent (or retried), sent, or given up after too many failures."
+      },
+      "NotificationTemplate": {
+        "enum": [
+          "DeliveryOnTheWay",
+          "DeliveryCompleted",
+          "FarmerAllocation"
+        ],
+        "description": "Which message it is. The text itself is written when the message is queued."
+      },
       "OrderDto": {
         "required": [
           "id",
@@ -14973,6 +15406,49 @@
         },
         "description": "Body for creating or updating a product."
       },
+      "SendFarmerAllocationsRequest": {
+        "required": [
+          "cycleId",
+          "hubId"
+        ],
+        "type": "object",
+        "properties": {
+          "cycleId": {
+            "type": "string",
+            "description": "The cycle (week).",
+            "format": "uuid"
+          },
+          "hubId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Only this hub's farmers; null = every hub.",
+            "format": "uuid"
+          }
+        },
+        "description": "Send each farmer an SMS with what to bring this week."
+      },
+      "SendFarmerAllocationsResult": {
+        "required": [
+          "queued",
+          "alreadySent"
+        ],
+        "type": "object",
+        "properties": {
+          "queued": {
+            "type": "integer",
+            "description": "Messages queued now.",
+            "format": "int32"
+          },
+          "alreadySent": {
+            "type": "integer",
+            "description": "Farmers skipped because they already got the very same message.",
+            "format": "int32"
+          }
+        },
+        "description": "What \"SMS farmers\" did."
+      },
       "SetOrderLineRequest": {
         "required": [
           "quantity"
@@ -15492,6 +15968,9 @@
     },
     {
       "name": "StandingOrder"
+    },
+    {
+      "name": "AdminNotifications"
     },
     {
       "name": "AdminPayoutBatches"

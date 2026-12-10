@@ -1,0 +1,65 @@
+using System.Globalization;
+using FosolHat.Application.Common;
+
+namespace FosolHat.Application.Notifications.Services;
+
+/// <summary>
+/// The text of every SMS. Messages are in Bangla: farmers and most buyers read Bangla, and one short language keeps
+/// each SMS cheap (a Bangla SMS part holds 70 characters). Numbers use ordinary digits, which every phone shows.
+/// </summary>
+public static class SmsTexts
+{
+    /// <summary>"ফসল হাট: আপনার অর্ডার পথে আছে। ড্রাইভার: 01946201001"</summary>
+    public static string DeliveryOnTheWay(string? driverPhone)
+    {
+        if (driverPhone == null)
+        {
+            return "ফসল হাট: আপনার অর্ডার পথে আছে।";
+        }
+
+        return $"ফসল হাট: আপনার অর্ডার পথে আছে। ড্রাইভার: {LocalPhone(driverPhone)}";
+    }
+
+    /// <summary>"ফসল হাট: আপনার অর্ডার পৌঁছেছে। মোট ৳930। ধন্যবাদ!"</summary>
+    public static string DeliveryCompleted(decimal deliveredTotal)
+    {
+        return $"ফসল হাট: আপনার অর্ডার পৌঁছেছে। মোট ৳{Amount(deliveredTotal)}। ধন্যবাদ!";
+    }
+
+    /// <summary>"ফসল হাট: এই সপ্তাহে Dhamrai hub-এ আনুন: আলু 50 কেজি, ডিম 10 ডজন।"</summary>
+    public static string FarmerAllocation(FarmerAllocationInfo farmer)
+    {
+        var items = new List<string>();
+        foreach (var item in farmer.Items)
+        {
+            items.Add($"{item.ProductNameBn} {Amount(item.Quantity)} {UnitName(item.Unit)}");
+        }
+
+        return $"ফসল হাট: এই সপ্তাহে {farmer.HubName}-এ আনুন: {string.Join(", ", items)}।";
+    }
+
+    private static string UnitName(string unit)
+    {
+        if (unit == "Kg")
+        {
+            return "কেজি";
+        }
+        if (unit == "Dozen")
+        {
+            return "ডজন";
+        }
+        return "টি";
+    }
+
+    // 50 -> "50", 2.5 -> "2.5", 930.50 -> "930.5"
+    private static string Amount(decimal value)
+    {
+        return value.ToString("0.###", CultureInfo.InvariantCulture);
+    }
+
+    // "+8801946201001" -> "01946201001": the way people write numbers in Bangladesh.
+    private static string LocalPhone(string phoneNumber)
+    {
+        return phoneNumber.StartsWith("+88") ? phoneNumber[3..] : phoneNumber;
+    }
+}

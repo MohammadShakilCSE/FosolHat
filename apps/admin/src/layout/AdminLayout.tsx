@@ -9,6 +9,7 @@ import {
   HomeOutlined,
   IdcardOutlined,
   LogoutOutlined,
+  MessageOutlined,
   ProfileOutlined,
   ScheduleOutlined,
   SettingOutlined,
@@ -53,6 +54,9 @@ export function AdminLayout() {
     { type: "group", label: "Money", children: [
       { key: "/admin/wallets", icon: <WalletOutlined />, label: "Wallets" },
       { key: "/admin/payouts", icon: <DollarOutlined />, label: "Farmer payouts" },
+    ] },
+    { type: "group", label: "Notifications", children: [
+      { key: "/admin/notifications", icon: <MessageOutlined />, label: "SMS messages" },
     ] },
     { type: "group", label: "Cycles", children: [
       { key: "/admin/cycles", icon: <CalendarOutlined />, label: "Cycles" },

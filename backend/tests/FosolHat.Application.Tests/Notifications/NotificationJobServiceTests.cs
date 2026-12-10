@@ -1,0 +1,97 @@
+using FosolHat.Application.Common;
+using FosolHat.Application.Notifications.Interfaces;
+using FosolHat.Application.Notifications.Services;
+using FosolHat.Domain.Notifications;
+using Microsoft.Extensions.Logging.Abstractions;
+using NSubstitute;
+using NSubstitute.ExceptionExtensions;
+using Xunit;
+
+namespace FosolHat.Application.Tests.Notifications;
+
+public class NotificationJobServiceTests
+{
+    private readonly INotificationRepository _notificationRepository = Substitute.For<INotificationRepository>();
+    private readonly INotificationsUnitOfWork _unitOfWork = Substitute.For<INotificationsUnitOfWork>();
+    private readonly ISmsSender _smsSender = Substitute.For<ISmsSender>();
+    private readonly IDeliveryLookup _deliveryLookup = Substitute.For<IDeliveryLookup>();
+    private readonly IUserLookup _userLookup = Substitute.For<IUserLookup>();
+    private readonly FixedTimeProvider _timeProvider = new();
+    private readonly NotificationJobService _service;
+
+    public NotificationJobServiceTests()
+    {
+        _service = new NotificationJobService(
+            _notificationRepository, _unitOfWork, _smsSender, _deliveryLookup, _userLookup, _timeProvider,
+            NullLogger<NotificationJobService>.Instance);
+        _userLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
+        _notificationRepository.ListExistingKeysAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>()).Returns([]);
+    }
+
+    [Fact]
+    public async Task A_picked_up_delivery_gets_an_on_the_way_message_with_the_driver_number()
+    {
+        var driverId = Guid.NewGuid();
+        var delivery = new DeliveryProgressInfo(Guid.NewGuid(), "Spice Garden", "+8801711111111", driverId, null, null);
+        _deliveryLookup.ListPickedUpAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([delivery]);
+        _userLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>())
+            .Returns([new UserInfo(driverId, "+8801946201001", Roles.Driver, true)]);
+
+        var queued = await _service.QueueDeliveryMessagesAsync(CancellationToken.None);
+
+        Assert.Equal(1, queued);
+        _notificationRepository.Received(1).Add(Arg.Is<Notification>(n =>
+            n.Template == NotificationTemplate.DeliveryOnTheWay
+            && n.RecipientPhone == "+8801711111111"
+            && n.Text.Contains("01946201001")
+            && n.DedupeKey == $"delivery-on-the-way:{delivery.DeliveryId}"));
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_delivered_delivery_gets_only_the_delivered_message_with_the_total()
+    {
+        var delivery = new DeliveryProgressInfo(Guid.NewGuid(), "Spice Garden", "+8801711111111", null, _timeProvider.Now, 930.5m);
+        _deliveryLookup.ListPickedUpAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([delivery]);
+
+        var queued = await _service.QueueDeliveryMessagesAsync(CancellationToken.None);
+
+        Assert.Equal(1, queued);
+        _notificationRepository.Received(1).Add(Arg.Is<Notification>(n =>
+            n.Template == NotificationTemplate.DeliveryCompleted && n.Text.Contains("৳930.5")));
+    }
+
+    [Fact]
+    public async Task A_message_already_queued_is_not_queued_again()
+    {
+        var delivery = new DeliveryProgressInfo(Guid.NewGuid(), "Spice Garden", "+8801711111111", null, null, null);
+        _deliveryLookup.ListPickedUpAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([delivery]);
+        _notificationRepository.ListExistingKeysAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
+            .Returns([$"delivery-on-the-way:{delivery.DeliveryId}"]);
+
+        var queued = await _service.QueueDeliveryMessagesAsync(CancellationToken.None);
+
+        Assert.Equal(0, queued);
+        _notificationRepository.DidNotReceive().Add(Arg.Any<Notification>());
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Sending_marks_messages_sent_and_failures_for_retry()
+    {
+        var good = new Notification(NotificationTemplate.DeliveryCompleted, "+8801711111111", "ok", "k1", _timeProvider.Now);
+        var bad = new Notification(NotificationTemplate.DeliveryCompleted, "+8801722222222", "ok", "k2", _timeProvider.Now);
+        _notificationRepository.ListDueAsync(_timeProvider.Now, Arg.Any<int>(), Arg.Any<CancellationToken>()).Returns([good, bad]);
+        _smsSender.SendAsync("+8801722222222", Arg.Any<string>(), Arg.Any<CancellationToken>())
+            .ThrowsAsync(new InvalidOperationException("gateway down"));
+
+        var sent = await _service.SendDueMessagesAsync(CancellationToken.None);
+
+        Assert.Equal(1, sent);
+        Assert.Equal(NotificationStatus.Sent, good.Status);
+        Assert.Equal(NotificationStatus.Pending, bad.Status);
+        Assert.Equal(1, bad.Attempts);
+        Assert.Equal("gateway down", bad.LastError);
+        await _unitOfWork.Received(2).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+}
