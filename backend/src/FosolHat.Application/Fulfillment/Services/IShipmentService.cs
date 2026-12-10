@@ -12,6 +12,9 @@ public interface IShipmentService
     /// <summary>A cycle's shipments, optionally one hub's.</summary>
     Task<List<ShipmentDto>> GetAllAsync(Guid cycleId, Guid? hubId, CancellationToken cancellationToken);
 
+    /// <summary>One shipment with its deliveries and crates (e.g. for the printed loading list).</summary>
+    Task<ShipmentDto> GetAsync(Guid shipmentId, CancellationToken cancellationToken);
+
     /// <summary>
     /// Creates a truck run. Throws NotFoundException (cycle.not_found, hub.not_found) and BusinessRuleException
     /// (hub.inactive, shipment.vehicle_required, shipment.driver_required, shipment.driver_phone_required).

@@ -5,6 +5,7 @@ import { RequireTeamMember } from "./auth/RequireTeamMember";
 import { FieldFarmersPage } from "./field/FieldFarmersPage";
 import { FieldHomePage } from "./field/FieldHomePage";
 import { FieldLayout } from "./field/FieldLayout";
+import { FieldLoadingPage } from "./field/FieldLoadingPage";
 import { FieldPackingPage } from "./field/FieldPackingPage";
 import { AdminLayout } from "./layout/AdminLayout";
 import { AllocationsPage } from "./pages/allocations/AllocationsPage";
@@ -21,6 +22,7 @@ import { NotificationsPage } from "./pages/notifications/NotificationsPage";
 import { ReportsPage } from "./pages/reports/ReportsPage";
 import { AgedDebtPage } from "./pages/aged-debt/AgedDebtPage";
 import { InvoicePrintPage } from "./pages/invoices/InvoicePrintPage";
+import { ShipmentPrintPage } from "./pages/shipments/ShipmentPrintPage";
 import { InvoicesPage } from "./pages/invoices/InvoicesPage";
 import { OnlineTopUpsPage } from "./pages/online-top-ups/OnlineTopUpsPage";
 import { OrdersPage } from "./pages/orders/OrdersPage";
@@ -72,12 +74,20 @@ export function AppRoutes() {
           <Route path="users" element={<UsersPage />} />
           <Route path="settings" element={<SettingsPage />} />
         </Route>
-        {/* Outside AdminLayout: a page with only the invoice, so only the invoice is printed. */}
+        {/* Outside AdminLayout: pages with only the sheet to print, so the menu isn't printed. */}
         <Route
           path="/print/invoices/:invoiceId"
           element={
             <RequireTeamMember>
               <InvoicePrintPage />
+            </RequireTeamMember>
+          }
+        />
+        <Route
+          path="/print/shipments/:shipmentId"
+          element={
+            <RequireTeamMember>
+              <ShipmentPrintPage />
             </RequireTeamMember>
           }
         />
@@ -91,6 +101,7 @@ export function AppRoutes() {
         >
           <Route index element={<FieldHomePage />} />
           <Route path="packing" element={<FieldPackingPage />} />
+          <Route path="loading" element={<FieldLoadingPage />} />
           <Route path="farmers" element={<FieldFarmersPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/admin" replace />} />

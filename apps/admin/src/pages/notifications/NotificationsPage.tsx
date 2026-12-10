@@ -12,6 +12,7 @@ type NotificationStatus = Schema<"NotificationStatus">;
 type NotificationTemplate = Schema<"NotificationTemplate">;
 
 const templateLabels: Record<NotificationTemplate, string> = {
+  TruckLeft: "Truck left the hub",
   DeliveryOnTheWay: "Delivery on the way",
   DeliveryCompleted: "Delivered",
   FarmerAllocation: "Farmer allocation",

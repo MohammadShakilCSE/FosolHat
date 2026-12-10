@@ -4,6 +4,7 @@
 
 **Sending SMS to buyers and farmers.**
 
+- **Buyers** get an SMS when the truck with their order leaves the hub for Dhaka ([Fulfillment](fulfillment.md) shipments).
 - **Buyers** get an SMS automatically when the driver picks up their order ("on the way", with the driver's number), and when it is delivered (with what they pay).
 - **Buyers** also get an SMS when ops credit or reject their complaint ([Support](support.md)).
 - **Prepaid buyers** get an SMS when their order is put on hold at the cut-off: how much to add to the wallet, and by when ([Ordering](ordering.md)).
@@ -47,7 +48,7 @@ Login codes (OTP) don't go through the outbox. They are sent immediately by Iden
 
 | Field | Meaning |
 |---|---|
-| `Template` | `DeliveryOnTheWay`, `DeliveryCompleted`, `FarmerAllocation`, `ComplaintResolved`, `OrderOnHold`, `InvoiceIssued`, `InvoiceDueTomorrow`, `InvoiceOverdue`, `CutoffReminder`, `OrderConfirmed`, `PaymentReceived`, `HoldEnding` |
+| `Template` | `TruckLeft`, `DeliveryOnTheWay`, `DeliveryCompleted`, `FarmerAllocation`, `ComplaintResolved`, `OrderOnHold`, `InvoiceIssued`, `InvoiceDueTomorrow`, `InvoiceOverdue`, `CutoffReminder`, `OrderConfirmed`, `PaymentReceived`, `HoldEnding` |
 | `RecipientPhone` | The number it goes to, e.g. "+8801712345678" |
 | `Text` | The message, at most 500 characters |
 | `DedupeKey` | Unique per message, so the same message is never queued twice (see below) |
@@ -68,6 +69,7 @@ All texts are in **Bangla**: farmers and most buyers read Bangla, and one short 
 
 | Template | Example |
 |---|---|
+| `TruckLeft` | ফসল হাট: আপনার অর্ডার ট্রাকে ঢাকার পথে রওনা হয়েছে। সকালে পৌঁছে দেওয়া হবে। (বিকেলে for the afternoon slot) |
 | `DeliveryOnTheWay` | ফসল হাট: আপনার অর্ডার পথে আছে। ড্রাইভার: 01946201001 |
 | `DeliveryCompleted` | ফসল হাট: আপনার অর্ডার পৌঁছেছে। মোট ৳930। ধন্যবাদ! |
 | `FarmerAllocation` | ফসল হাট: এই সপ্তাহে Dhamrai hub-এ আনুন: আলু 50 কেজি, ডিম 10 ডজন। |
@@ -84,6 +86,10 @@ All texts are in **Bangla**: farmers and most buyers read Bangla, and one short 
 
 ### The job (`NotificationJobService`, run by `NotificationJobsBackgroundService` every minute)
 
+1. **Queue truck-left messages.**
+   - Reads the deliveries on trucks that left their hub in the **last 12 hours** and are still on the way (not arrived, not picked up) through `IDeliveryLookup.ListOnDispatchedTrucksAsync`, which Fulfillment implements.
+   - Sends `TruckLeft` to the delivery's contact phone, with the buyer's delivery slot (morning or afternoon).
+   - Key: `truck-left:{deliveryId}`.
 1. **Queue delivery messages.**
    - Reads the deliveries picked up in the **last 12 hours** through `IDeliveryLookup.ListPickedUpAsync`, which Fulfillment implements. Older ones are not worth a message any more.
    - A delivery on the way gets `DeliveryOnTheWay`; the driver's number is read through `IUserLookup`.

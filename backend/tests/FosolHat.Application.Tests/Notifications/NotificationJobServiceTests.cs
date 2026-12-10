@@ -48,6 +48,41 @@ public class NotificationJobServiceTests
     }
 
     [Fact]
+    public async Task Buyers_on_a_truck_that_left_get_one_message_with_their_slot()
+    {
+        var morning = new DeliveryOnTruckInfo(Guid.NewGuid(), "+8801711111111", "Morning");
+        var afternoon = new DeliveryOnTruckInfo(Guid.NewGuid(), "+8801722222222", "Afternoon");
+        var alreadyTold = new DeliveryOnTruckInfo(Guid.NewGuid(), "+8801733333333", "Morning");
+        _deliveryLookup.ListOnDispatchedTrucksAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>())
+            .Returns([morning, afternoon, alreadyTold]);
+        _notificationRepository.ListExistingKeysAsync(Arg.Any<IReadOnlyCollection<string>>(), Arg.Any<CancellationToken>())
+            .Returns([$"truck-left:{alreadyTold.DeliveryId}"]);
+
+        var queued = await _service.QueueTruckLeftMessagesAsync(CancellationToken.None);
+
+        Assert.Equal(2, queued);
+        _notificationRepository.Received(1).Add(Arg.Is<Notification>(n =>
+            n.Template == NotificationTemplate.TruckLeft
+            && n.RecipientPhone == "+8801711111111"
+            && n.Text.Contains("সকালে")
+            && n.DedupeKey == $"truck-left:{morning.DeliveryId}"));
+        _notificationRepository.Received(1).Add(Arg.Is<Notification>(n =>
+            n.RecipientPhone == "+8801722222222" && n.Text.Contains("বিকেলে")));
+        await _unitOfWork.Received(1).SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task No_truck_left_gives_no_messages()
+    {
+        _deliveryLookup.ListOnDispatchedTrucksAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns([]);
+
+        var queued = await _service.QueueTruckLeftMessagesAsync(CancellationToken.None);
+
+        Assert.Equal(0, queued);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task A_held_order_gets_one_message_with_what_is_missing_and_the_deadline()
     {
         var organization = new OrganizationInfo(Guid.NewGuid(), "Spice Garden", Market.Dhaka, "+8801711111111", "House 5", "Dhanmondi", DeliverySlot.Morning);

@@ -5,7 +5,7 @@ namespace FosolHat.Application.Notifications.Dtos;
 
 /// <summary>One SMS in the outbox.</summary>
 /// <param name="Id">Message id.</param>
-/// <param name="Template">DeliveryOnTheWay, DeliveryCompleted or FarmerAllocation.</param>
+/// <param name="Template">Which message, e.g. TruckLeft, DeliveryOnTheWay or FarmerAllocation.</param>
 /// <param name="RecipientPhone">The phone number it goes to.</param>
 /// <param name="Text">The text.</param>
 /// <param name="Status">Pending, Sent or Failed.</param>

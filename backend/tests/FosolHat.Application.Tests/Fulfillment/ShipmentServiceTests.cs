@@ -31,7 +31,8 @@ public class ShipmentServiceTests
         _hubLookup.ListAsync(Arg.Any<CancellationToken>()).Returns([_hub]);
         _deliveryRepository.ListByShipmentsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
 
-        _service = new ShipmentService(_shipmentRepository, _deliveryRepository, _cycleLookup, _hubLookup, _unitOfWork, _timeProvider);
+        var dtoBuilder = new ShipmentDtoBuilder(_deliveryRepository, _hubLookup);
+        _service = new ShipmentService(_shipmentRepository, _deliveryRepository, _cycleLookup, _hubLookup, dtoBuilder, _unitOfWork, _timeProvider);
     }
 
     private Shipment SavedShipment()

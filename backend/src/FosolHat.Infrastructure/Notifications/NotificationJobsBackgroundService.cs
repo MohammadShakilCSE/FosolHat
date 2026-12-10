@@ -41,6 +41,7 @@ public class NotificationJobsBackgroundService : BackgroundService
             // A background service lives for the whole app, but DbContext and services are per request (scoped).
             using var scope = _scopeFactory.CreateScope();
             var jobService = scope.ServiceProvider.GetRequiredService<INotificationJobService>();
+            await jobService.QueueTruckLeftMessagesAsync(stoppingToken);
             await jobService.QueueDeliveryMessagesAsync(stoppingToken);
             await jobService.QueueComplaintMessagesAsync(stoppingToken);
             await jobService.QueueOrderOnHoldMessagesAsync(stoppingToken);

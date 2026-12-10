@@ -104,7 +104,32 @@ public class Shipment : Entity
         UpdatedAt = now;
     }
 
-    /// <summary>Takes a delivery off the truck again. Only while loading.</summary>
+    /// <summary>
+    /// A crate was scanned at the truck. The first crate of a delivery puts the delivery on the truck (same checks as
+    /// <see cref="Load"/>); every crate is then marked as loaded. Only while loading.
+    /// </summary>
+    public void LoadCrate(Delivery delivery, string qrCode, DateTimeOffset now)
+    {
+        EnsureLoading();
+
+        // Checked before loading, so a wrong crate doesn't put the delivery on the truck.
+        var code = Delivery.NormalizeQrCode(qrCode);
+        if (!delivery.Crates.Any(crate => crate.QrCode == code))
+        {
+            throw new BusinessRuleException("crate.not_found", "This crate isn't part of this delivery.");
+        }
+
+        if (delivery.ShipmentId != Id)
+        {
+            // Not on this truck yet. Load checks the hub and week, and refuses a delivery on another truck.
+            Load(delivery, now);
+        }
+
+        delivery.MarkCrateLoaded(code, now);
+        UpdatedAt = now;
+    }
+
+    /// <summary>Takes a delivery off the truck again (its crates count as not loaded any more). Only while loading.</summary>
     public void Unload(Delivery delivery, DateTimeOffset now)
     {
         EnsureLoading();

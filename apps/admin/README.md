@@ -69,8 +69,9 @@ src/
     │                     AllocationFormModal (plan or change), SuggestionsModal (from crops), supplyRows.ts (puts demand and allocations side by side)
     ├── deliveries/       DeliveriesPage (pick cycle + hub, create deliveries, status counts), DeliveryDetails
     │                     (with the proof photo in DeliveryPhotoModal and a map link), AssignDeliveryModal (packing hub and driver)
-    ├── shipments/        ShipmentsPage (trucks from a hub to Dhaka), ShipmentCard (load, take off, left, arrived),
-    │                     ShipmentFormModal (number plate and truck driver)
+    ├── shipments/        ShipmentsPage (trucks from a hub to Dhaka), ShipmentCard (load, take off, left, arrived,
+    │                     loading list), ShipmentFormModal (number plate and truck driver),
+    │                     ShipmentPrintPage (/print/shipments/:id: an A4 loading list with signature lines, no menu)
     ├── wallets/          WalletsPage (balances, lowest first), WalletDrawer (history, credit terms), TopUpModal,
     │                     AdjustWalletModal, CreditTermsModal (prepaid or credit: limit and payment days)
     ├── invoices/         InvoicesPage (weekly invoices of credit buyers, overdue filter, issue now), InvoiceDrawer (with Print),
@@ -83,12 +84,13 @@ src/
     └── complaints/       ComplaintsPage (Open / Credited / Rejected), ComplaintPhotoModal (private photo),
                           ResolveComplaintModal (credit the wallet or reject with a note)
 field/                    the hub agents' and drivers' pages at /field, made for a phone
-├── FieldLayout.tsx       who is working, Log out; agents get Harvest / Packing / Farmers tabs
+├── FieldLayout.tsx       who is working, Log out; agents get Harvest / Packing / Loading / Farmers tabs
 ├── FieldHomePage.tsx     /field: the harvest page for agents, the deliveries page for drivers
 ├── FieldHarvestPage.tsx  this week's allocations per farmer; LogHarvestModal weighs or corrects,
 │                         HarvestPhotoButton takes a photo of a weighing; without a connection, weighings wait
 │                         on the phone (weighingQueue.ts, PendingWeighings, useOnline)
 ├── FieldPackingPage.tsx  one card per buyer: scan crate codes, "Packing done", reopen
+├── FieldLoadingPage.tsx  load the hub's trucks: scan each crate onto the truck, take off, "Truck left"
 ├── FieldFarmersPage.tsx  search, register and edit the hub's farmers (FieldFarmerFormModal) and their crops
 └── FieldDeliveriesPage.tsx  the driver's route: pick up, deliver (CompleteDeliveryModal: accepted quantities,
                           photo at the door, GPS position)

@@ -10,6 +10,12 @@ public interface INotificationJobService
     Task<int> QueueDeliveryMessagesAsync(CancellationToken cancellationToken);
 
     /// <summary>
+    /// Queues an SMS to the buyer when the truck with their order leaves the hub ("on the way to Dhaka"). Not sent if a
+    /// driver already picked the order up. Each delivery gets one message. Returns how many were queued.
+    /// </summary>
+    Task<int> QueueTruckLeftMessagesAsync(CancellationToken cancellationToken);
+
+    /// <summary>
     /// Queues an SMS to the buyer when ops credit or reject their complaint. Each complaint gets one message.
     /// Returns how many were queued.
     /// </summary>

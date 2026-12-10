@@ -10,7 +10,7 @@ import { colors } from "../theme";
 
 /**
  * The frame around the field pages, made for a phone: who is working (the hub's name for agents) and Log out on top.
- * Hub agents get three tabs: Harvest, Packing and Farmers. Drivers have one page: their deliveries.
+ * Hub agents get four tabs: Harvest, Packing, Loading (the truck) and Farmers. Drivers have one page: their deliveries.
  */
 export function FieldLayout() {
   const session = useSession();
@@ -95,6 +95,7 @@ export function FieldLayout() {
           options={[
             { value: "/field", label: "Harvest" },
             { value: "/field/packing", label: "Packing" },
+            { value: "/field/loading", label: "Loading" },
             { value: "/field/farmers", label: "Farmers" },
           ]}
         />

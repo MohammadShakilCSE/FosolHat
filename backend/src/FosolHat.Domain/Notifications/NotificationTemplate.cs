@@ -3,6 +3,9 @@ namespace FosolHat.Domain.Notifications;
 /// <summary>Which message it is. The text itself is written when the message is queued.</summary>
 public enum NotificationTemplate
 {
+    /// <summary>To the buyer: the truck with their order left the hub for Dhaka.</summary>
+    TruckLeft,
+
     /// <summary>To the buyer: the driver has picked up the order.</summary>
     DeliveryOnTheWay,
 

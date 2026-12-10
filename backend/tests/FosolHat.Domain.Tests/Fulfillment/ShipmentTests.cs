@@ -144,4 +144,49 @@ public class ShipmentTests
         delivery.PickUp(shipment, Now);
         Assert.Equal(DeliveryStatus.OutForDelivery, delivery.Status);
     }
+
+    [Fact]
+    public void Scanning_a_crate_loads_its_delivery_and_marks_the_crate()
+    {
+        var shipment = CreateShipment();
+        var delivery = PackedDelivery();
+
+        shipment.LoadCrate(delivery, " fh-001 ", Now);
+
+        Assert.Equal(shipment.Id, delivery.ShipmentId);
+        Assert.Equal(Now, delivery.Crates[0].LoadedAt);
+
+        // A second scan of the same crate is harmless and keeps the first time.
+        shipment.LoadCrate(delivery, "FH-001", Now.AddMinutes(5));
+        Assert.Equal(Now, delivery.Crates[0].LoadedAt);
+    }
+
+    [Fact]
+    public void Scanning_checks_the_truck_and_the_crate()
+    {
+        var shipment = CreateShipment();
+        var delivery = PackedDelivery();
+        CreateShipment().Load(delivery, Now);
+
+        var otherTruck = Assert.Throws<BusinessRuleException>(() => shipment.LoadCrate(delivery, "FH-001", Now));
+        Assert.Equal("delivery.already_on_shipment", otherTruck.Code);
+
+        var otherHub = Assert.Throws<BusinessRuleException>(() => shipment.LoadCrate(PackedDelivery(hubId: Guid.NewGuid()), "FH-001", Now));
+        Assert.Equal("shipment.wrong_hub", otherHub.Code);
+
+        var unknownCrate = Assert.Throws<BusinessRuleException>(() => shipment.LoadCrate(PackedDelivery(), "FH-999", Now));
+        Assert.Equal("crate.not_found", unknownCrate.Code);
+    }
+
+    [Fact]
+    public void Unloading_forgets_which_crates_were_scanned()
+    {
+        var shipment = CreateShipment();
+        var delivery = PackedDelivery();
+        shipment.LoadCrate(delivery, "FH-001", Now);
+
+        shipment.Unload(delivery, Now);
+
+        Assert.Null(delivery.Crates[0].LoadedAt);
+    }
 }

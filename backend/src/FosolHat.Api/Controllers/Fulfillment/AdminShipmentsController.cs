@@ -38,6 +38,17 @@ public class AdminShipmentsController : ControllerBase
         return Ok(shipments);
     }
 
+    /// <summary>One shipment with its deliveries and crates (the printed loading list uses it).</summary>
+    /// <response code="404">`shipment.not_found`.</response>
+    [HttpGet("{shipmentId:guid}")]
+    [ProducesResponseType<ShipmentDto>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<ShipmentDto>> Get(Guid shipmentId, CancellationToken cancellationToken)
+    {
+        var shipment = await _shipmentService.GetAsync(shipmentId, cancellationToken);
+        return Ok(shipment);
+    }
+
     /// <summary>Creates a truck run for a hub.</summary>
     /// <response code="400">A field missing or too long.</response>
     /// <response code="404">`cycle.not_found` or `hub.not_found`.</response>
@@ -124,7 +135,7 @@ public class AdminShipmentsController : ControllerBase
         return Ok(shipment);
     }
 
-    /// <summary>The truck leaves the hub.</summary>
+    /// <summary>The truck leaves the hub. The buyers on it get an SMS.</summary>
     /// <response code="404">`shipment.not_found`.</response>
     /// <response code="409">`shipment.already_dispatched` or `shipment.empty`.</response>
     [HttpPost("{shipmentId:guid}/dispatch")]

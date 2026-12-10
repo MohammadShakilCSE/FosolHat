@@ -37,6 +37,10 @@ namespace FosolHat.Infrastructure.Fulfillment.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("delivery_id");
 
+                    b.Property<DateTimeOffset?>("LoadedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("loaded_at");
+
                     b.Property<DateTimeOffset>("PackedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("packed_at");

@@ -38,7 +38,14 @@ public record ShipmentDto(
 /// <param name="Area">The buyer's area.</param>
 /// <param name="Status">The delivery's status (Packed until a driver picks it up in Dhaka).</param>
 /// <param name="CrateCodes">The codes of its crates.</param>
-public record ShipmentDeliveryDto(Guid DeliveryId, string OrganizationName, string Area, DeliveryStatus Status, List<string> CrateCodes);
+/// <param name="LoadedCrateCodes">The crates the hub agent has scanned onto the truck (a subset of <paramref name="CrateCodes"/>).</param>
+public record ShipmentDeliveryDto(
+    Guid DeliveryId,
+    string OrganizationName,
+    string Area,
+    DeliveryStatus Status,
+    List<string> CrateCodes,
+    List<string> LoadedCrateCodes);
 
 /// <summary>Creates a truck run for a hub.</summary>
 /// <param name="CycleId">The cycle (week).</param>
@@ -65,3 +72,13 @@ public record UpdateShipmentRequest(
 /// <summary>Puts one packed delivery on the truck.</summary>
 /// <param name="DeliveryId">The delivery (packed at the shipment's hub, same cycle).</param>
 public record LoadDeliveryRequest([Required] Guid DeliveryId);
+
+/// <summary>A crate scanned at the truck.</summary>
+/// <param name="QrCode">The code on the QR sticker: 3–50 letters, digits or dashes.</param>
+public record ScanCrateRequest([Required, StringLength(50, MinimumLength = 3)] string QrCode);
+
+/// <summary>Truck loading at the hub agent's hub, for the latest cycle.</summary>
+/// <param name="CycleId">The cycle (week) shown, or null if the hub has no deliveries yet.</param>
+/// <param name="Trucks">The hub's shipments of that cycle, oldest first (loading ones and those that left).</param>
+/// <param name="Waiting">Packed deliveries that are not on a truck yet.</param>
+public record FieldLoadingDto(Guid? CycleId, List<ShipmentDto> Trucks, List<ShipmentDeliveryDto> Waiting);

@@ -75,6 +75,14 @@ public class DeliveryRepository : IDeliveryRepository
             .AnyAsync(d => d.Crates.Any(c => c.QrCode == qrCode), cancellationToken);
     }
 
+    public async Task<Delivery?> FindByCrateCodeAsync(Guid cycleId, string qrCode, CancellationToken cancellationToken)
+    {
+        return await _db.Deliveries
+            .Include(d => d.Lines)
+            .Include(d => d.Crates)
+            .FirstOrDefaultAsync(d => d.CycleId == cycleId && d.Crates.Any(c => c.QrCode == qrCode), cancellationToken);
+    }
+
     public async Task<Guid?> FindLatestCycleIdForHubAsync(Guid hubId, CancellationToken cancellationToken)
     {
         return await _db.Deliveries
