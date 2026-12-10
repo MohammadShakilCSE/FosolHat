@@ -82,7 +82,7 @@ Inside each layer there is **one folder per business area**. Each area owns its 
 | [Money](../modules/money.md) | Wallets, ledger, invoices, payouts | **Started** (double-entry ledger, buyer wallets with manual and online bKash/Nagad top-ups and delivery charges, farmer payout batches with bKash CSV, credit terms with limits and weekly invoices); reports next |
 | [Notifications](../modules/notifications.md) | SMS and WhatsApp messages | **Started** (SMS outbox with retries, delivery SMS to buyers, weekly SMS to farmers, BulkSMSBD gateway shared with login codes); WhatsApp next |
 | [Support](../modules/support.md) | Complaints | **Done** (complaints within 24 h with private photos, credit or reject; credits booked by Money, SMS by Notifications) |
-| [Settings](../modules/settings.md) | Runtime settings admins change without a restart (feature switches, limits) | **Done** |
+| [Settings](../modules/settings.md) | Runtime settings admins change without a restart (feature switches, limits) | **Done** (API and the admin Settings page) |
 
 **Why separate business areas?** Think of them as departments. Accounts (Money) doesn't open the Orders department's filing cabinet; it asks, or gets a message. In code, that means **an area's folder never uses another area's folder or tables**. Things every area shares live in the `Common` folders (`Domain/Common`: `Entity`, `BusinessRuleException`; `Application/Common`: `Roles`, `ICurrentUser`, the other exceptions, runtime settings).
 
