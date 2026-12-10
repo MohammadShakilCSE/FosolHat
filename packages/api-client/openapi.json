@@ -21792,7 +21792,8 @@
           "summary",
           "products",
           "hubs",
-          "farmers"
+          "farmers",
+          "months"
         ],
         "type": "object",
         "properties": {
@@ -21822,7 +21823,7 @@
             "items": {
               "$ref": "#/components/schemas/ComplaintReportHubDto"
             },
-            "description": "Per packing hub, most complaints first."
+            "description": "Per packing hub with deliveries or complaints in the period, highest complaint rate first."
           },
           "farmers": {
             "type": "array",
@@ -21830,6 +21831,13 @@
               "$ref": "#/components/schemas/ComplaintReportFarmerDto"
             },
             "description": "Per farmer the complained products can have come from; farmers who were the only source first."
+          },
+          "months": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ComplaintReportMonthDto"
+            },
+            "description": "The trend: the 6 calendar months up to the month of To, oldest first (empty months included)."
           }
         },
         "description": "Complaints in a period, grouped to find quality problems at the source: per product, per hub and per farmer.\r\nRejected complaints only appear in ComplaintReportSummaryDto: they were judged unfounded, so they\r\ndon't count against a product, hub or farmer."
@@ -21892,7 +21900,9 @@
         "required": [
           "hubId",
           "hubName",
+          "deliveries",
           "complaints",
+          "complaintRatePercent",
           "creditedAmount"
         ],
         "type": "object",
@@ -21909,10 +21919,23 @@
             "type": "string",
             "description": "The hub's name (\"No hub\" when null)."
           },
+          "deliveries": {
+            "type": "integer",
+            "description": "Deliveries packed there and handed over in the period.",
+            "format": "int32"
+          },
           "complaints": {
             "type": "integer",
             "description": "How many complaints.",
             "format": "int32"
+          },
+          "complaintRatePercent": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Complaints per 100 deliveries (1 decimal), or null without deliveries in the period.",
+            "format": "double"
           },
           "creditedAmount": {
             "type": "number",
@@ -21922,6 +21945,44 @@
         },
         "description": "Open and credited complaints about deliveries packed at one hub."
       },
+      "ComplaintReportMonthDto": {
+        "required": [
+          "year",
+          "month",
+          "complaints",
+          "rejected",
+          "creditedAmount"
+        ],
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "description": "The year.",
+            "format": "int32"
+          },
+          "month": {
+            "type": "integer",
+            "description": "The month, 1–12.",
+            "format": "int32"
+          },
+          "complaints": {
+            "type": "integer",
+            "description": "Open and credited complaints reported that month.",
+            "format": "int32"
+          },
+          "rejected": {
+            "type": "integer",
+            "description": "Rejected complaints reported that month.",
+            "format": "int32"
+          },
+          "creditedAmount": {
+            "type": "number",
+            "description": "What was given back for them (BDT).",
+            "format": "double"
+          }
+        },
+        "description": "One calendar month (Bangladesh time) of the trend."
+      },
       "ComplaintReportProductDto": {
         "required": [
           "productId",
@@ -21930,6 +21991,8 @@
           "unit",
           "complaints",
           "quantity",
+          "deliveredQuantity",
+          "complaintRatePercent",
           "creditedAmount",
           "badQuality",
           "damaged",
@@ -21963,6 +22026,19 @@
           "quantity": {
             "type": "number",
             "description": "How much of it the buyers complained about.",
+            "format": "double"
+          },
+          "deliveredQuantity": {
+            "type": "number",
+            "description": "How much of it buyers accepted at the door in the period.",
+            "format": "double"
+          },
+          "complaintRatePercent": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "description": "Quantity as a percentage of DeliveredQuantity (1 decimal), or null when none\r\n        was delivered in the period (e.g. delivered just before it started).",
             "format": "double"
           },
           "creditedAmount": {

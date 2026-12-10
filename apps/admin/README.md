@@ -40,6 +40,7 @@ src/
 │   ├── Brand.tsx         the logo: "ফ" badge and "Fosol Hat" name
 │   └── PageHeader.tsx    the top of every page: title, one-line description, main buttons
 ├── common/
+│   ├── csv.ts            downloadCsv(fileName, header, rows): a CSV file Excel opens with Bangla text
 │   ├── errors.ts         getErrorMessage(error): API error → sentence for a message box
 │   ├── format.ts         dates and times in Bangladesh time, week days, units, markets, taka amounts
 │   ├── deliverySlot.ts   delivery slot labels and colours (deliveries table, driver stops)
@@ -82,7 +83,7 @@ src/
     ├── online-top-ups/   OnlineTopUpsPage (bKash/Nagad payments from the website, with status and provider ids)
     ├── payouts/          PayoutsPage (build a farmer payout batch per cycle, bKash CSV, mark paid, delete draft)
     ├── notifications/    NotificationsPage (the SMS outbox: filter by status and kind, send failed messages again)
-    └── complaints/       ComplaintsPage (Open / Credited / Rejected, Source per complaint), ComplaintReportPage
+    └── complaints/       ComplaintsPage (Open / Credited / Rejected, Source per complaint), ComplaintReportPage (with ComplaintTrend chart and CSV downloads)
                           (per product, farmer and hub), ComplaintPhotoModal (private photo),
                           ResolveComplaintModal (credit the wallet or reject with a note)
 field/                    the hub agents' and drivers' pages at /field, made for a phone

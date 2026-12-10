@@ -14590,10 +14590,12 @@ export interface components {
             summary: components["schemas"]["ComplaintReportSummaryDto"];
             /** @description Per product, most complaints first. */
             products: components["schemas"]["ComplaintReportProductDto"][];
-            /** @description Per packing hub, most complaints first. */
+            /** @description Per packing hub with deliveries or complaints in the period, highest complaint rate first. */
             hubs: components["schemas"]["ComplaintReportHubDto"][];
             /** @description Per farmer the complained products can have come from; farmers who were the only source first. */
             farmers: components["schemas"]["ComplaintReportFarmerDto"][];
+            /** @description The trend: the 6 calendar months up to the month of To, oldest first (empty months included). */
+            months: components["schemas"]["ComplaintReportMonthDto"][];
         };
         /** @description Open and credited complaints about products a farmer supplied that week, at that hub. */
         ComplaintReportFarmerDto: {
@@ -14634,12 +14636,50 @@ export interface components {
             hubName: string;
             /**
              * Format: int32
+             * @description Deliveries packed there and handed over in the period.
+             */
+            deliveries: number;
+            /**
+             * Format: int32
              * @description How many complaints.
              */
             complaints: number;
             /**
              * Format: double
+             * @description Complaints per 100 deliveries (1 decimal), or null without deliveries in the period.
+             */
+            complaintRatePercent: null | number;
+            /**
+             * Format: double
              * @description What was given back (BDT).
+             */
+            creditedAmount: number;
+        };
+        /** @description One calendar month (Bangladesh time) of the trend. */
+        ComplaintReportMonthDto: {
+            /**
+             * Format: int32
+             * @description The year.
+             */
+            year: number;
+            /**
+             * Format: int32
+             * @description The month, 1–12.
+             */
+            month: number;
+            /**
+             * Format: int32
+             * @description Open and credited complaints reported that month.
+             */
+            complaints: number;
+            /**
+             * Format: int32
+             * @description Rejected complaints reported that month.
+             */
+            rejected: number;
+            /**
+             * Format: double
+             * @description What was given back for them (BDT).
              */
             creditedAmount: number;
         };
@@ -14666,6 +14706,17 @@ export interface components {
              * @description How much of it the buyers complained about.
              */
             quantity: number;
+            /**
+             * Format: double
+             * @description How much of it buyers accepted at the door in the period.
+             */
+            deliveredQuantity: number;
+            /**
+             * Format: double
+             * @description Quantity as a percentage of DeliveredQuantity (1 decimal), or null when none
+             *             was delivered in the period (e.g. delivered just before it started).
+             */
+            complaintRatePercent: null | number;
             /**
              * Format: double
              * @description What was given back for it (BDT).

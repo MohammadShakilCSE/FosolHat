@@ -8,7 +8,7 @@
 2. **Ops** look at the complaint and its photo on the admin page "Complaints". They either **credit** money back to the buyer's wallet (at most what the bad produce cost) or **reject** it with a note the buyer sees.
 3. Within a minute, [Money](money.md) books the credit into the wallet, and [Notifications](notifications.md) sends the buyer an SMS with the outcome. Both read resolved complaints through `IComplaintLookup`.
 
-4. The **complaint report** (admin page "Complaint report") groups a period's complaints per product, packing hub and **farmer**, to find quality problems at the source. Farmers are found through the harvest weighed at the delivery's hub that week ([Fulfillment traceability](fulfillment.md)): a farmer who was the **only source** of a complained product is certainly the source; otherwise they are a **possible source**. Rejected complaints count only in the totals, since they were judged unfounded.
+4. The **complaint report** (admin page "Complaint report") groups a period's complaints per product, packing hub and **farmer**, to find quality problems at the source. Farmers are found through the harvest weighed at the delivery's hub that week ([Fulfillment traceability](fulfillment.md)): a farmer who was the **only source** of a complained product is certainly the source; otherwise they are a **possible source**. It also gives **rates**: complaints about a product as a share of the quantity buyers accepted in the period, and complaints per 100 deliveries of each hub; plus a 6-month trend and CSV downloads. Rejected complaints count only in the totals and as "rejected" in the trend, since they were judged unfounded.
 
 Buyers pay only for what they accepted at the door (see [Fulfillment](fulfillment.md)), so a complaint is about produce they **accepted** and found bad later.
 
@@ -70,7 +70,7 @@ Rules:
 | GET | `/admin/complaints/{complaintId}/photo` | The photo |
 | POST | `/admin/complaints/{complaintId}/credit` | Body `{ amount, note? }`. Returns the complaint |
 | POST | `/admin/complaints/{complaintId}/reject` | Body `{ note }`. Returns the complaint |
-| GET | `/admin/complaints/report?from=&to=` | Bangladesh dates, both included; default the last 30 days. `{ from, to, summary, products, hubs, farmers }`: totals (total, open, credited, rejected, claimed and credited amounts, complaints not traced to a farmer); per product (count, quantity, reasons, credited) most first; per hub; per farmer (`complaints` = possible source, `onlySource` = certain, products) certain ones first |
+| GET | `/admin/complaints/report?from=&to=` | Bangladesh dates, both included; default the last 30 days. `{ from, to, summary, products, hubs, farmers, months }`: totals (total, open, credited, rejected, claimed and credited amounts, complaints not traced to a farmer); per product (count, quantity, `deliveredQuantity` accepted in the period, `complaintRatePercent` = quantity / delivered × 100, null when nothing was delivered, reasons, credited) most first; per hub (`deliveries` in the period, complaints, `complaintRatePercent` per 100 deliveries) highest rate first; per farmer (`complaints` = possible source, `onlySource` = certain, products) certain ones first; `months`: the 6 calendar months up to the last day (complaints, rejected, credited), empty months included |
 
 ## Error codes
 
@@ -117,7 +117,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Support/Services/IAdminComplaintService.cs`, `AdminComplaintService.cs` | Ops: list, credit, reject, photo |
 | `FosolHat.Application/Support/Services/IComplaintReportService.cs`, `ComplaintReportService.cs`, `Dtos/ComplaintReportDtos.cs` | Ops: the complaint report |
 | `FosolHat.Application/Support/Services/ComplaintPhotoReader.cs` | Checks uploads and loads photos (shared by both services) |
-| `FosolHat.Application/Common/IDeliveryLookup.cs` | How Support reads delivered orders (`ListDeliveredForOrganizationAsync`, `GetDeliveredAsync`, and `ListPlacesAsync`: each delivery's week and hub for the report; implemented by Fulfillment) |
+| `FosolHat.Application/Common/IDeliveryLookup.cs` | How Support reads delivered orders (`ListDeliveredForOrganizationAsync`, `GetDeliveredAsync`, `ListPlacesAsync`: each delivery's week and hub for the report, and `ListDeliveredBetweenAsync`: deliveries and accepted quantities in the period, for the rates; implemented by Fulfillment) |
 | `FosolHat.Application/Common/IHarvestSourceLookup.cs`, `IHubLookup.cs` | How the report finds the farmers of a product at a hub that week, and hub names (implemented by Supply) |
 | `FosolHat.Application/Common/IComplaintLookup.cs`, `FosolHat.Infrastructure/Support/ComplaintLookup.cs` | How Money and Notifications read resolved complaints |
 | `FosolHat.Application/Common/ImageFormat.cs` | Which images are accepted (shared with Catalog) |
@@ -138,7 +138,7 @@ Frontend:
   - `ComplaintsPage`: Open, Credited and Rejected lists; open a row for the buyer's words and our note. "Source" shows the farmers the complained product came from ([Fulfillment](fulfillment.md) traceability), with their harvest photo to compare with the buyer's.
   - `ComplaintPhotoModal`: fetches the private photo with the login token.
   - `ResolveComplaintModal`: credit or reject.
-  - `ComplaintReportPage` (`/admin/complaint-report`): period picker (last 7, 30, 90 days), totals, and tables per product, farmer ("only source" in red) and packing hub.
+  - `ComplaintReportPage` (`/admin/complaint-report`): period picker (last 7, 30, 90 days), totals, a "Last 6 months" column chart (`ComplaintTrend`), and tables per product (with rate), farmer ("only source" in red) and packing hub (per 100 deliveries). Per product and per farmer download as CSV (`complaintReportCsv.ts`, using `common/csv.ts`).
 - Buyer website (`apps/web`):
   - `/complaints`: recent deliveries with "Report a problem" per product (`ReportProblemForm`, server action `src/complaints/actions.ts`), and "My reports" with the outcome.
   - The account page links there.
@@ -148,6 +148,6 @@ Frontend:
 
 - **Showing the photo to the buyer** on the website (a server route that forwards it with the login token).
 - **Replacement deliveries** as a resolution, besides credit.
-- **Complaint report, more:** complaint *rates* (complaints per delivered kilo of a product, per farmer's supplied quantity), a CSV download, and a trend over months.
+- **Complaint report, more:** a complaint rate per farmer (complaints against the quantity they supplied), once crates are linked to exact harvests.
 
 More detail: [docs/architecture.md](../architecture.md), sections 3, 5 and 6.
