@@ -19,6 +19,10 @@ public class DeliveryConfiguration : IEntityTypeConfiguration<Delivery>
         builder.Property(d => d.Status).HasConversion<string>().HasMaxLength(20);
         builder.Property(d => d.ReceiverName).HasMaxLength(100);
         builder.Property(d => d.Note).HasMaxLength(300);
+        builder.Property(d => d.ProofPhotoFileName).HasMaxLength(100);
+        // 6 decimals of a degree is about 10 cm: more than a phone's GPS can tell.
+        builder.Property(d => d.DeliveredLatitude).HasPrecision(9, 6);
+        builder.Property(d => d.DeliveredLongitude).HasPrecision(9, 6);
 
         // One delivery per order. No foreign keys to orders, hubs or users: other areas (other schemas).
         builder.HasIndex(d => d.OrderId).IsUnique();

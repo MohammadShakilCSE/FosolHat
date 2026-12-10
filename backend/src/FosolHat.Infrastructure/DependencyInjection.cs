@@ -170,6 +170,8 @@ public static class DependencyInjection
 
         services.AddScoped<IFulfillmentUnitOfWork>(provider => provider.GetRequiredService<FulfillmentDbContext>());
         services.AddScoped<IDeliveryRepository, DeliveryRepository>();
+        services.Configure<DeliveryPhotoSettings>(configuration.GetSection(DeliveryPhotoSettings.SectionName));
+        services.AddSingleton<IDeliveryPhotoStorage, LocalDeliveryPhotoStorage>();
 
         // How other business areas (Money, Notifications, Support, Ordering: delivery status for buyers) read deliveries.
         services.AddScoped<IDeliveryLookup, DeliveryLookup>();

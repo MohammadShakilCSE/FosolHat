@@ -41,7 +41,7 @@ public class DeliveryServiceTests
 
         var dtoBuilder = new DeliveryDtoBuilder(_hubLookup, _userLookup);
         _service = new DeliveryService(
-            _deliveryRepository, dtoBuilder, _cycleLookup, _orderLookup, _organizationLookup, _hubLookup, _userLookup, _unitOfWork, _timeProvider);
+            _deliveryRepository, dtoBuilder, new DeliveryPhotos(Substitute.For<IDeliveryPhotoStorage>()), _cycleLookup, _orderLookup, _organizationLookup, _hubLookup, _userLookup, _unitOfWork, _timeProvider);
     }
 
     private LockedOrderInfo LockedOrder()

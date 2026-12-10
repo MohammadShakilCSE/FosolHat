@@ -79,6 +79,8 @@ export function AssignDeliveryModal({ delivery, hubs, onClose }: Props) {
         >
           <Select
             allowClear
+            // Type part of the phone number to find a driver quickly.
+            showSearch={{ optionFilterProp: "label" }}
             placeholder="Not chosen"
             loading={drivers.isLoading}
             options={drivers.data?.map((driver) => ({ value: driver.userId, label: driver.phoneNumber }))}

@@ -10,6 +10,7 @@ using FosolHat.Application.Notifications.Services;
 using FosolHat.Application.Support.Services;
 using FosolHat.Application.Ordering;
 using FosolHat.Application.Ordering.Services;
+using FosolHat.Application.Fulfillment;
 using FosolHat.Application.Fulfillment.Services;
 using FosolHat.Application.Supply.Services;
 using FosolHat.Application.Settings.Services;
@@ -63,6 +64,8 @@ public static class DependencyInjection
         services.AddScoped<IDriverService, DriverService>();
         // A helper class shared by the three services above, not a boundary: no interface needed.
         services.AddScoped<DeliveryDtoBuilder>();
+        services.AddScoped<DeliveryPhotos>();
+        AddRuntimeSettings(services, FulfillmentRuntimeSettings.All);
 
         // Money
         services.AddScoped<IWalletService, WalletService>();

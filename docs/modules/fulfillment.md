@@ -7,6 +7,7 @@
 1. **Ops** create the week's deliveries and choose, for each one, the **hub** that packs it and the **driver** who delivers it (admin page "Deliveries").
 2. The **hub agent** packs it into crates. Each crate has a pre-printed **QR sticker**: the agent scans (or types) its code, then presses "Packing done" (field app, Packing tab).
 3. The **driver** sees their route, marks the delivery **picked up**, and at the buyer's door records **who received it** and **how much of each product the buyer accepted** (field app for drivers).
+4. **Proof of delivery:** the driver takes a **photo at the door** and the phone sends its **GPS position** with the hand-over. Ops see both on the delivery (photo, and a Google Maps link).
 
 The buyer pays for the accepted quantities only (`DeliveredTotal`). [Money](money.md) charges it to the buyer's wallet once the delivery is delivered: it reads delivered orders through `IDeliveryLookup`.
 
@@ -26,6 +27,8 @@ Status: `Pending` (packing) → `Packed` → `OutForDelivery` → `Delivered`.
 | `Lines` | `DeliveryLine`: product id and names, `Unit`, `OrderedQuantity`, `UnitPrice` (copied from the order), `AcceptedQuantity` (null before delivery) |
 | `Crates` | `Crate`: `QrCode` (capital letters), `CycleId`, `PackedByUserId`, `PackedAt` |
 | `ReceiverName`, `Note` | Filled in at delivery |
+| `ProofPhotoFileName` | The driver's photo at the door (a private file, see below), or null |
+| `DeliveredLatitude`, `DeliveredLongitude` | Where the driver's phone was at hand-over (degrees, 6 decimals), or null when the driver didn't share it |
 | `PackedAt`, `PickedUpAt`, `DeliveredAt`, `CreatedAt`, `UpdatedAt` | UTC |
 
 Computed: `OrderedTotal` (Σ ordered × price) and `DeliveredTotal` (Σ accepted × price, null before delivery), each line rounded to 2 decimals.
@@ -38,6 +41,9 @@ Rules:
 - **Packing done** (`MarkPacked`) needs at least one crate (`delivery.no_crates`). **Reopen** (`ReopenPacking`) goes back to packing until the driver picks it up.
 - **Pick-up** (`PickUp`) only when packed (`delivery.not_packed`).
 - **Delivering** (`Complete`): only after pick-up (`delivery.not_out_for_delivery`); a receiver name of 2–100 characters (`delivery.receiver_required`); an accepted quantity for **every** product (`delivery.line_missing`), between 0 and the ordered quantity (`delivery_line.invalid_quantity`), whole for pieces and dozens (`delivery_line.whole_units_only`).
+- **Proof photo** (`SetProofPhoto`): only after pick-up (`delivery.not_out_for_delivery`); it can also be added or retaken after delivery, and the old file is deleted. JPEG, PNG or WebP up to 5 MB, checked by the file's first bytes (`delivery.photo_invalid`, `delivery.photo_too_large`). With the setting **`fulfillment.proof_photo_required`** on (default off), completing needs a photo first (`delivery.photo_required`).
+- **GPS position** at hand-over: optional (the driver may refuse the browser's question); latitude and longitude are sent together (`delivery.location_incomplete`) and must be on Earth (`delivery.invalid_location`). Rounded to 6 decimals (about 10 cm).
+- **Photos are private:** they show buyers' doors, so they are kept outside the public files (`DeliveryPhotos:Folder` in appsettings, default `private-uploads/deliveries`) and served only through the API to the delivery's driver and to ops.
 - Agents only see and pack **their hub's** deliveries (`delivery.not_in_your_hub`, 403; `field.no_hub` without a hub). Drivers only handle **their own** (`delivery.not_yours`, 403).
 
 ## API
@@ -47,6 +53,7 @@ Rules:
 | Method | Path | What it does |
 |---|---|---|
 | GET | `/admin/deliveries?cycleId=&hubId=` | A cycle's deliveries (optionally one hub's), by area and buyer |
+| GET | `/admin/deliveries/{deliveryId}/photo` | The driver's photo at the door (image file) |
 | POST | `/admin/deliveries/generate` | Body `{ cycleId }`. Creates the missing deliveries. Returns `{ created }` |
 | PUT | `/admin/deliveries/{deliveryId}/assignment` | Body `{ hubId, driverUserId }` (null = not chosen). Returns the delivery |
 | GET | `/admin/deliveries/drivers` | Active users with the Driver role: `{ userId, phoneNumber }` |
@@ -68,6 +75,8 @@ Rules:
 | GET | `/field/deliveries` | The driver's deliveries not yet delivered, plus those delivered in the last 12 hours |
 | POST | `/field/deliveries/{deliveryId}/pick-up` | Takes the packed crates |
 | POST | `/field/deliveries/{deliveryId}/complete` | Body below. Hands it over |
+| POST | `/field/deliveries/{deliveryId}/photo` | multipart/form-data, field `photo`. Adds or replaces the photo at the door |
+| GET | `/field/deliveries/{deliveryId}/photo` | The photo (image file) |
 
 Every change returns the delivery (`DeliveryDto`). Example of a hand-over where the buyer refused 1.5 kg of tomatoes:
 
@@ -79,7 +88,9 @@ POST /field/deliveries/01a2.../complete
     { "productId": "0193...", "acceptedQuantity": 8.5 },
     { "productId": "0194...", "acceptedQuantity": 5 }
   ],
-  "note": "1.5 kg tomatoes soft"
+  "note": "1.5 kg tomatoes soft",
+  "latitude": 23.793561,
+  "longitude": 90.404412
 }
 ```
 
@@ -98,7 +109,12 @@ POST /field/deliveries/01a2.../complete
 | `crate.in_use` | 409 | The crate is on another buyer's delivery this cycle |
 | `delivery.no_crates` | 409 | "Packing done" without crates |
 | `delivery.not_packed` | 409 | Picking up (or reopening) a delivery that isn't packed |
-| `delivery.not_out_for_delivery` | 409 | Completing before pick-up |
+| `delivery.not_out_for_delivery` | 409 | Completing (or adding a photo) before pick-up |
+| `delivery.photo_required` | 409 | Completing without a photo while `fulfillment.proof_photo_required` is on |
+| `delivery.photo_invalid` / `delivery.photo_too_large` | 400 | Not a JPEG, PNG or WebP image / over 5 MB |
+| `delivery.no_photo` | 404 | Reading the photo of a delivery that has none |
+| `delivery.location_incomplete` | 400 | Only one of latitude and longitude sent |
+| `delivery.invalid_location` | 409 | A position that isn't on Earth |
 | `delivery.receiver_required` | 409 | Receiver name missing or too long |
 | `delivery.line_missing` / `delivery_line.not_found` | 409 | A product without an accepted quantity / a product that isn't in the delivery |
 | `delivery_line.invalid_quantity` / `delivery_line.whole_units_only` | 409 | Below 0, above the ordered quantity, or too many decimals / not whole for pieces and dozens |
@@ -110,11 +126,11 @@ POST /field/deliveries/01a2.../complete
 
 ## Database
 
-Schema **`fulfillment`**. Migrations are in `FosolHat.Infrastructure/Fulfillment/Migrations/` (`InitialFulfillment`), and the history table is `fulfillment.__ef_migrations_history`.
+Schema **`fulfillment`**. Migrations are in `FosolHat.Infrastructure/Fulfillment/Migrations/` (`InitialFulfillment`, `AddProofOfDelivery`), and the history table is `fulfillment.__ef_migrations_history`.
 
 | Table | Columns | Keys and indexes |
 |---|---|---|
-| `fulfillment.deliveries` | `id`, `cycle_id`, `order_id`, `organization_id`, `organization_name`, `contact_phone`, `delivery_address`, `area`, `hub_id`, `driver_user_id` (both nullable), `status` (text), `receiver_name`, `note` (nullable), `packed_at`, `picked_up_at`, `delivered_at` (nullable), `created_at`, `updated_at`, `xmin` (row version) | PK `id`; **unique** `order_id`; index (`cycle_id`, `hub_id`); index `driver_user_id`; no foreign keys to other schemas |
+| `fulfillment.deliveries` | `id`, `cycle_id`, `order_id`, `organization_id`, `organization_name`, `contact_phone`, `delivery_address`, `area`, `hub_id`, `driver_user_id` (both nullable), `status` (text), `receiver_name`, `note`, `proof_photo_file_name` (nullable), `delivered_latitude`, `delivered_longitude` (9,6, nullable), `packed_at`, `picked_up_at`, `delivered_at` (nullable), `created_at`, `updated_at`, `xmin` (row version) | PK `id`; **unique** `order_id`; index (`cycle_id`, `hub_id`); index `driver_user_id`; no foreign keys to other schemas |
 | `fulfillment.delivery_lines` | `id`, `delivery_id`, `product_id`, `product_name_bn`, `product_name_en`, `unit`, `ordered_quantity` (12,3), `unit_price` (12,2), `accepted_quantity` (12,3, nullable) | PK `id`; FK `delivery_id → deliveries.id` (cascade) |
 | `fulfillment.crates` | `id`, `delivery_id`, `cycle_id`, `qr_code`, `packed_by_user_id`, `packed_at` | PK `id`; FK `delivery_id → deliveries.id` (cascade); **unique** (`cycle_id`, `qr_code`) |
 
@@ -130,6 +146,9 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Fulfillment/Services/IDeliveryService.cs`, `DeliveryService.cs` | Ops: create, assign, list drivers |
 | `FosolHat.Application/Fulfillment/Services/IPackingService.cs`, `PackingService.cs` | Hub agents: packing list, crates, packing done, reopen |
 | `FosolHat.Application/Fulfillment/Services/IDriverService.cs`, `DriverService.cs` | Drivers: route, pick-up, hand-over |
+| `FosolHat.Application/Fulfillment/Services/DeliveryPhotos.cs`, `Interfaces/IDeliveryPhotoStorage.cs` | Checking, saving and reading proof photos (shared by the driver and admin services) |
+| `FosolHat.Application/Fulfillment/FulfillmentRuntimeSettings.cs` | `fulfillment.proof_photo_required` |
+| `FosolHat.Infrastructure/Fulfillment/LocalDeliveryPhotoStorage.cs`, `DeliveryPhotoSettings.cs` | Photos as files in a private folder (replace with private object storage when there are several servers) |
 | `FosolHat.Application/Fulfillment/Services/DeliveryDtoBuilder.cs` | Builds `DeliveryDto`s with hub names and driver phone numbers (shared by the three services) |
 | `FosolHat.Application/Common/IOrderLookup.cs`, `IHubLookup.cs` | How Fulfillment reads locked orders (implemented by Ordering) and hubs (implemented by Supply) |
 | `FosolHat.Application/Common/IOrganizationLookup.cs`, `IUserLookup.cs` | Buyers' addresses and drivers (implemented by Identity) |
@@ -144,13 +163,13 @@ Tests: `backend/tests/FosolHat.Domain.Tests/Fulfillment/DeliveryTests.cs` and `b
 
 Frontend (admin app, `apps/admin/src/`):
 
-- `pages/deliveries/`: pick a cycle (and hub), "Create deliveries", counts per status, the table (open a row for address, crates, accepted quantities), and `AssignDeliveryModal`.
+- `pages/deliveries/`: pick a cycle (and hub), "Create deliveries", counts per status, the table (open a row for address, crates, accepted quantities, the photo in `DeliveryPhotoModal` and a map link), and `AssignDeliveryModal` (drivers searchable by phone number).
 - `field/FieldPackingPage.tsx`: the hub agent's Packing tab.
-- `field/FieldDeliveriesPage.tsx` and `CompleteDeliveryModal.tsx`: the driver's page at `/field` (the login page sends drivers there).
+- `field/FieldDeliveriesPage.tsx` and `CompleteDeliveryModal.tsx`: the driver's page at `/field` (the login page sends drivers there). The modal opens the back camera for the photo (sent at once) and asks the phone for its position.
 
 ## What's next
 
-- **Proof of delivery:** signature, photo and GPS (needs uploads), and camera QR scanning in the browser.
+- **Proof of delivery, more:** the buyer's signature, and camera QR scanning in the browser for packing. Clean up photos after some months.
 - **Shipments:** the truck run from the hubs to Dhaka, grouping crates.
 - **Delivery slots:** B2B 6–10 am, homes 2–8 pm.
 - Linking crates to the **harvest logs** they came from (traceability).

@@ -10,6 +10,7 @@ public class DeliveryService : IDeliveryService
 {
     private readonly IDeliveryRepository _deliveryRepository;
     private readonly DeliveryDtoBuilder _dtoBuilder;
+    private readonly DeliveryPhotos _photos;
     private readonly ICycleLookup _cycleLookup;
     private readonly IOrderLookup _orderLookup;
     private readonly IOrganizationLookup _organizationLookup;
@@ -21,6 +22,7 @@ public class DeliveryService : IDeliveryService
     public DeliveryService(
         IDeliveryRepository deliveryRepository,
         DeliveryDtoBuilder dtoBuilder,
+        DeliveryPhotos photos,
         ICycleLookup cycleLookup,
         IOrderLookup orderLookup,
         IOrganizationLookup organizationLookup,
@@ -31,6 +33,7 @@ public class DeliveryService : IDeliveryService
     {
         _deliveryRepository = deliveryRepository;
         _dtoBuilder = dtoBuilder;
+        _photos = photos;
         _cycleLookup = cycleLookup;
         _orderLookup = orderLookup;
         _organizationLookup = organizationLookup;
@@ -107,6 +110,17 @@ public class DeliveryService : IDeliveryService
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return await _dtoBuilder.BuildAsync(delivery, cancellationToken);
+    }
+
+    public async Task<DeliveryPhoto> GetProofPhotoAsync(Guid deliveryId, CancellationToken cancellationToken)
+    {
+        var delivery = await _deliveryRepository.GetByIdAsync(deliveryId, cancellationToken);
+        if (delivery == null)
+        {
+            throw new NotFoundException("delivery.not_found", "There is no delivery with this id.");
+        }
+
+        return await _photos.LoadAsync(delivery, cancellationToken);
     }
 
     public async Task<List<DriverDto>> ListDriversAsync(CancellationToken cancellationToken)

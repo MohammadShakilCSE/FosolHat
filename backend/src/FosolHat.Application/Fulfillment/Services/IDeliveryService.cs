@@ -20,6 +20,9 @@ public interface IDeliveryService
     /// </summary>
     Task<DeliveryDto> AssignAsync(Guid deliveryId, AssignDeliveryRequest request, CancellationToken cancellationToken);
 
+    /// <summary>The driver's photo at the door. Throws NotFoundException (delivery.not_found, delivery.no_photo).</summary>
+    Task<DeliveryPhoto> GetProofPhotoAsync(Guid deliveryId, CancellationToken cancellationToken);
+
     /// <summary>The active users with the Driver role, who can be chosen as drivers.</summary>
     Task<List<DriverDto>> ListDriversAsync(CancellationToken cancellationToken);
 }

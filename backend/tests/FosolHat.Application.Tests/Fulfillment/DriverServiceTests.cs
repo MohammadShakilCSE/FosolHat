@@ -1,4 +1,6 @@
 using FosolHat.Application.Common;
+using FosolHat.Application.Common.Settings;
+using FosolHat.Application.Fulfillment;
 using FosolHat.Application.Fulfillment.Dtos;
 using FosolHat.Application.Fulfillment.Interfaces;
 using FosolHat.Application.Fulfillment.Services;
@@ -16,6 +18,8 @@ public class DriverServiceTests
     private readonly IUserLookup _userLookup = Substitute.For<IUserLookup>();
     private readonly ICurrentUser _currentUser = Substitute.For<ICurrentUser>();
     private readonly IFulfillmentUnitOfWork _unitOfWork = Substitute.For<IFulfillmentUnitOfWork>();
+    private readonly IDeliveryPhotoStorage _photoStorage = Substitute.For<IDeliveryPhotoStorage>();
+    private readonly IAppSettings _appSettings = Substitute.For<IAppSettings>();
     private readonly FixedTimeProvider _timeProvider = new();
     private readonly DriverService _service;
 
@@ -29,7 +33,8 @@ public class DriverServiceTests
         _userLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
 
         var dtoBuilder = new DeliveryDtoBuilder(_hubLookup, _userLookup);
-        _service = new DriverService(_deliveryRepository, dtoBuilder, _currentUser, _unitOfWork, _timeProvider);
+        _service = new DriverService(
+            _deliveryRepository, dtoBuilder, new DeliveryPhotos(_photoStorage), _currentUser, _unitOfWork, _appSettings, _timeProvider);
     }
 
     private Delivery PackedDeliveryFor(Guid driverId)
@@ -84,5 +89,92 @@ public class DriverServiceTests
     {
         var exception = await Assert.ThrowsAsync<NotFoundException>(() => _service.PickUpAsync(Guid.NewGuid(), CancellationToken.None));
         Assert.Equal("delivery.not_found", exception.Code);
+    }
+
+    // The first bytes of a JPEG file: enough for the format check.
+    private static MemoryStream JpegPhoto()
+    {
+        return new MemoryStream([0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10]);
+    }
+
+    [Fact]
+    public async Task Complete_keeps_the_gps_location()
+    {
+        var delivery = PackedDeliveryFor(_driverId);
+        await _service.PickUpAsync(delivery.Id, CancellationToken.None);
+
+        var result = await _service.CompleteAsync(
+            delivery.Id,
+            new CompleteDeliveryRequest("Rahim", [new AcceptedLineRequest(_tomato.ProductId, 10)], null, 23.7461m, 90.3742m),
+            CancellationToken.None);
+
+        Assert.Equal(23.7461m, result.DeliveredLatitude);
+        Assert.Equal(90.3742m, result.DeliveredLongitude);
+    }
+
+    [Fact]
+    public async Task Complete_refuses_half_a_location()
+    {
+        var delivery = PackedDeliveryFor(_driverId);
+        await _service.PickUpAsync(delivery.Id, CancellationToken.None);
+
+        var exception = await Assert.ThrowsAsync<BadRequestException>(() => _service.CompleteAsync(
+            delivery.Id,
+            new CompleteDeliveryRequest("Rahim", [new AcceptedLineRequest(_tomato.ProductId, 10)], null, 23.7461m, null),
+            CancellationToken.None));
+        Assert.Equal("delivery.location_incomplete", exception.Code);
+    }
+
+    [Fact]
+    public async Task When_the_setting_requires_a_photo_complete_needs_one()
+    {
+        _appSettings.GetAsync(FulfillmentRuntimeSettings.ProofPhotoRequired, Arg.Any<CancellationToken>()).Returns(true);
+        var delivery = PackedDeliveryFor(_driverId);
+        await _service.PickUpAsync(delivery.Id, CancellationToken.None);
+
+        var exception = await Assert.ThrowsAsync<BusinessRuleException>(() => _service.CompleteAsync(
+            delivery.Id,
+            new CompleteDeliveryRequest("Rahim", [new AcceptedLineRequest(_tomato.ProductId, 10)], null),
+            CancellationToken.None));
+        Assert.Equal("delivery.photo_required", exception.Code);
+    }
+
+    [Fact]
+    public async Task A_photo_is_saved_and_a_retaken_one_replaces_the_old_file()
+    {
+        var delivery = PackedDeliveryFor(_driverId);
+        await _service.PickUpAsync(delivery.Id, CancellationToken.None);
+        _photoStorage.SaveAsync(delivery.Id, Arg.Any<byte[]>(), ".jpg", Arg.Any<CancellationToken>()).Returns("first.jpg", "second.jpg");
+
+        var result = await _service.AddProofPhotoAsync(delivery.Id, JpegPhoto(), CancellationToken.None);
+        await _service.AddProofPhotoAsync(delivery.Id, JpegPhoto(), CancellationToken.None);
+
+        Assert.True(result.HasProofPhoto);
+        Assert.Equal("second.jpg", delivery.ProofPhotoFileName);
+        await _photoStorage.Received(1).DeleteAsync("first.jpg", Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_photo_before_pick_up_is_refused_and_not_saved()
+    {
+        var delivery = PackedDeliveryFor(_driverId);
+
+        var exception = await Assert.ThrowsAsync<BusinessRuleException>(
+            () => _service.AddProofPhotoAsync(delivery.Id, JpegPhoto(), CancellationToken.None));
+
+        Assert.Equal("delivery.not_out_for_delivery", exception.Code);
+        await _photoStorage.DidNotReceive().SaveAsync(Arg.Any<Guid>(), Arg.Any<byte[]>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task A_file_that_is_not_an_image_is_refused()
+    {
+        var delivery = PackedDeliveryFor(_driverId);
+        await _service.PickUpAsync(delivery.Id, CancellationToken.None);
+
+        var exception = await Assert.ThrowsAsync<BadRequestException>(
+            () => _service.AddProofPhotoAsync(delivery.Id, new MemoryStream("hello"u8.ToArray()), CancellationToken.None));
+
+        Assert.Equal("delivery.photo_invalid", exception.Code);
     }
 }

@@ -149,7 +149,7 @@ public class DeliveryTests
     {
         var delivery = CreatePickedUpDelivery();
 
-        delivery.Complete(" Rahim ", Accepted(tomato: 8.5m, cabbage: 12), "1.5 kg tomatoes soft", Now);
+        delivery.Complete(" Rahim ", Accepted(tomato: 8.5m, cabbage: 12), "1.5 kg tomatoes soft", null, false, Now);
 
         Assert.Equal(DeliveryStatus.Delivered, delivery.Status);
         Assert.Equal("Rahim", delivery.ReceiverName);
@@ -164,7 +164,7 @@ public class DeliveryTests
         var delivery = CreatePickedUpDelivery();
         var accepted = new Dictionary<Guid, decimal> { [_tomato.ProductId] = 10 };
 
-        var exception = Assert.Throws<BusinessRuleException>(() => delivery.Complete("Rahim", accepted, null, Now));
+        var exception = Assert.Throws<BusinessRuleException>(() => delivery.Complete("Rahim", accepted, null, null, false, Now));
         Assert.Equal("delivery.line_missing", exception.Code);
     }
 
@@ -175,7 +175,7 @@ public class DeliveryTests
         var accepted = Accepted(10, 12);
         accepted[Guid.NewGuid()] = 1;
 
-        var exception = Assert.Throws<BusinessRuleException>(() => delivery.Complete("Rahim", accepted, null, Now));
+        var exception = Assert.Throws<BusinessRuleException>(() => delivery.Complete("Rahim", accepted, null, null, false, Now));
         Assert.Equal("delivery_line.not_found", exception.Code);
     }
 
@@ -187,7 +187,7 @@ public class DeliveryTests
     {
         var delivery = CreatePickedUpDelivery();
 
-        var exception = Assert.Throws<BusinessRuleException>(() => delivery.Complete("Rahim", Accepted(tomato, cabbage), null, Now));
+        var exception = Assert.Throws<BusinessRuleException>(() => delivery.Complete("Rahim", Accepted(tomato, cabbage), null, null, false, Now));
         Assert.Equal(code, exception.Code);
     }
 
@@ -195,11 +195,63 @@ public class DeliveryTests
     public void Completing_needs_the_receiver_and_a_picked_up_delivery()
     {
         var notPickedUp = CreateDelivery();
-        var notPickedUpException = Assert.Throws<BusinessRuleException>(() => notPickedUp.Complete("Rahim", Accepted(10, 12), null, Now));
+        var notPickedUpException = Assert.Throws<BusinessRuleException>(() => notPickedUp.Complete("Rahim", Accepted(10, 12), null, null, false, Now));
         Assert.Equal("delivery.not_out_for_delivery", notPickedUpException.Code);
 
         var delivery = CreatePickedUpDelivery();
-        var exception = Assert.Throws<BusinessRuleException>(() => delivery.Complete(" ", Accepted(10, 12), null, Now));
+        var exception = Assert.Throws<BusinessRuleException>(() => delivery.Complete(" ", Accepted(10, 12), null, null, false, Now));
         Assert.Equal("delivery.receiver_required", exception.Code);
+    }
+
+    [Fact]
+    public void Completing_keeps_the_gps_location()
+    {
+        var delivery = CreatePickedUpDelivery();
+
+        delivery.Complete("Rahim", Accepted(10, 12), null, new DeliveryLocation(23.7461m, 90.3742m), false, Now);
+
+        Assert.Equal(23.7461m, delivery.DeliveredLatitude);
+        Assert.Equal(90.3742m, delivery.DeliveredLongitude);
+    }
+
+    [Fact]
+    public void Completing_refuses_a_location_off_the_map()
+    {
+        var delivery = CreatePickedUpDelivery();
+
+        var exception = Assert.Throws<BusinessRuleException>(
+            () => delivery.Complete("Rahim", Accepted(10, 12), null, new DeliveryLocation(123, 90), false, Now));
+        Assert.Equal("delivery.invalid_location", exception.Code);
+    }
+
+    [Fact]
+    public void When_a_photo_is_required_completing_needs_one_first()
+    {
+        var delivery = CreatePickedUpDelivery();
+
+        var exception = Assert.Throws<BusinessRuleException>(
+            () => delivery.Complete("Rahim", Accepted(10, 12), null, null, true, Now));
+        Assert.Equal("delivery.photo_required", exception.Code);
+
+        delivery.SetProofPhoto("abc.jpg", Now);
+        delivery.Complete("Rahim", Accepted(10, 12), null, null, true, Now);
+        Assert.Equal(DeliveryStatus.Delivered, delivery.Status);
+    }
+
+    [Fact]
+    public void A_proof_photo_can_be_added_only_after_pick_up_and_replaced_later()
+    {
+        var packing = CreateDelivery();
+        var exception = Assert.Throws<BusinessRuleException>(() => packing.SetProofPhoto("abc.jpg", Now));
+        Assert.Equal("delivery.not_out_for_delivery", exception.Code);
+
+        var delivery = CreatePickedUpDelivery();
+        Assert.Null(delivery.SetProofPhoto("first.jpg", Now));
+        delivery.Complete("Rahim", Accepted(10, 12), null, null, false, Now);
+
+        var previous = delivery.SetProofPhoto("second.png", Now);
+
+        Assert.Equal("first.jpg", previous);
+        Assert.Equal("second.png", delivery.ProofPhotoFileName);
     }
 }

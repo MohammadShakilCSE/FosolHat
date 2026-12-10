@@ -1,4 +1,5 @@
 using FosolHat.Application.Common;
+using FosolHat.Application.Common.Settings;
 using FosolHat.Application.Fulfillment.Dtos;
 using FosolHat.Application.Fulfillment.Interfaces;
 using FosolHat.Domain.Common;
@@ -13,21 +14,27 @@ public class DriverService : IDriverService
 
     private readonly IDeliveryRepository _deliveryRepository;
     private readonly DeliveryDtoBuilder _dtoBuilder;
+    private readonly DeliveryPhotos _photos;
     private readonly ICurrentUser _currentUser;
     private readonly IFulfillmentUnitOfWork _unitOfWork;
+    private readonly IAppSettings _appSettings;
     private readonly TimeProvider _timeProvider;
 
     public DriverService(
         IDeliveryRepository deliveryRepository,
         DeliveryDtoBuilder dtoBuilder,
+        DeliveryPhotos photos,
         ICurrentUser currentUser,
         IFulfillmentUnitOfWork unitOfWork,
+        IAppSettings appSettings,
         TimeProvider timeProvider)
     {
         _deliveryRepository = deliveryRepository;
         _dtoBuilder = dtoBuilder;
+        _photos = photos;
         _currentUser = currentUser;
         _unitOfWork = unitOfWork;
+        _appSettings = appSettings;
         _timeProvider = timeProvider;
     }
 
@@ -58,10 +65,52 @@ public class DriverService : IDriverService
             acceptedQuantities[line.ProductId] = line.AcceptedQuantity;
         }
 
-        delivery.Complete(request.ReceiverName, acceptedQuantities, request.Note, _timeProvider.GetUtcNow());
+        DeliveryLocation? location = null;
+        if (request.Latitude != null && request.Longitude != null)
+        {
+            // Phones send 15 decimals; the table keeps 6 (about 10 cm), so round now and the reply matches what is saved.
+            location = new DeliveryLocation(Math.Round(request.Latitude.Value, 6), Math.Round(request.Longitude.Value, 6));
+        }
+        else if (request.Latitude != null || request.Longitude != null)
+        {
+            throw new BadRequestException("delivery.location_incomplete", "Send both the latitude and the longitude, or neither.");
+        }
+
+        var photoRequired = await _appSettings.GetAsync(FulfillmentRuntimeSettings.ProofPhotoRequired, cancellationToken);
+
+        delivery.Complete(request.ReceiverName, acceptedQuantities, request.Note, location, photoRequired, _timeProvider.GetUtcNow());
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 
         return await _dtoBuilder.BuildAsync(delivery, cancellationToken);
+    }
+
+    public async Task<DeliveryDto> AddProofPhotoAsync(Guid deliveryId, Stream photo, CancellationToken cancellationToken)
+    {
+        var delivery = await LoadMyDeliveryAsync(deliveryId, cancellationToken);
+
+        // Check the status before saving the file, so a refused photo never leaves a file behind.
+        if (delivery.Status != DeliveryStatus.OutForDelivery && delivery.Status != DeliveryStatus.Delivered)
+        {
+            throw new BusinessRuleException("delivery.not_out_for_delivery", "Pick up the delivery before adding a photo.");
+        }
+
+        var fileName = await _photos.SaveUploadAsync(delivery.Id, photo, cancellationToken);
+        var previousFileName = delivery.SetProofPhoto(fileName, _timeProvider.GetUtcNow());
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+        // A retaken photo with the same type has the same file name and was simply overwritten.
+        if (previousFileName != fileName)
+        {
+            await _photos.DeleteAsync(previousFileName, cancellationToken);
+        }
+
+        return await _dtoBuilder.BuildAsync(delivery, cancellationToken);
+    }
+
+    public async Task<DeliveryPhoto> GetProofPhotoAsync(Guid deliveryId, CancellationToken cancellationToken)
+    {
+        var delivery = await LoadMyDeliveryAsync(deliveryId, cancellationToken);
+        return await _photos.LoadAsync(delivery, cancellationToken);
     }
 
     private async Task<Delivery> LoadMyDeliveryAsync(Guid deliveryId, CancellationToken cancellationToken)
