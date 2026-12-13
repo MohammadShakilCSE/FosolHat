@@ -28,7 +28,7 @@ public class ComplaintServiceTests
     public ComplaintServiceTests()
     {
         _service = new ComplaintService(
-            _complaintRepository, _unitOfWork, _photoStorage, new ComplaintPhotoReader(_photoStorage), _deliveryLookup,
+            _complaintRepository, _unitOfWork, _photoStorage, new ComplaintPhotoReader(_photoStorage, new FakeImageSanitizer()), _deliveryLookup,
             _organizationLookup, _currentUser, _timeProvider, NullLogger<ComplaintService>.Instance);
         _currentUser.UserId.Returns(_userId);
         _organizationLookup.GetForUserAsync(_userId, Arg.Any<CancellationToken>()).Returns(_spiceGarden);

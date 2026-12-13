@@ -23,7 +23,7 @@ public class ProductServiceTests
 
     public ProductServiceTests()
     {
-        _productService = new ProductService(_productRepository, _categoryRepository, _unitOfWork, _imageStorage);
+        _productService = new ProductService(_productRepository, _categoryRepository, _unitOfWork, _imageStorage, new FakeImageSanitizer());
     }
 
     private Product AddExistingProduct()

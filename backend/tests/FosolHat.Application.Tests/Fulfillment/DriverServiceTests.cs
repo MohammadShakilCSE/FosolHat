@@ -36,7 +36,7 @@ public class DriverServiceTests
         _shipmentRepository.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);
         var dtoBuilder = new DeliveryDtoBuilder(_hubLookup, _userLookup, _shipmentRepository);
         _service = new DriverService(
-            _deliveryRepository, _shipmentRepository, dtoBuilder, new DeliveryPhotos(_photoStorage), _currentUser, _unitOfWork, _appSettings, _timeProvider);
+            _deliveryRepository, _shipmentRepository, dtoBuilder, new DeliveryPhotos(_photoStorage, new FakeImageSanitizer()), _currentUser, _unitOfWork, _appSettings, _timeProvider);
     }
 
     private Delivery PackedDeliveryFor(Guid driverId)
