@@ -13,6 +13,9 @@ public interface IOtpCodeRepository
     /// <summary>How many codes were sent to this phone number since the given time (for the hourly limit).</summary>
     Task<int> CountCreatedSinceAsync(string phoneNumber, DateTimeOffset since, CancellationToken cancellationToken);
 
+    /// <summary>How many codes were sent to all phone numbers together since the given time (for the SMS budget).</summary>
+    Task<int> CountAllCreatedSinceAsync(DateTimeOffset since, CancellationToken cancellationToken);
+
     /// <summary>
     /// Deletes every code created before the given time, straight away (no save needed). Returns how many were deleted.
     /// </summary>

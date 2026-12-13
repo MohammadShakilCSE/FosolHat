@@ -93,6 +93,34 @@ public class AuthServiceTests
         Assert.Equal("otp.too_many_requests", error.Code);
     }
 
+    [Fact]
+    public async Task Request_when_the_hourly_sms_budget_for_all_numbers_is_used_up_is_refused()
+    {
+        var defaultBudget = IdentityRuntimeSettings.OtpMaxCodesPerHourAllNumbers.DefaultValue;
+        _otpCodeRepository.CountAllCreatedSinceAsync(_timeProvider.Now.AddHours(-1), Arg.Any<CancellationToken>()).Returns(defaultBudget);
+
+        var error = await Assert.ThrowsAsync<TooManyRequestsException>(
+            () => _authService.RequestOtpAsync(new RequestOtpRequest(Phone), CancellationToken.None));
+
+        Assert.Equal("otp.busy", error.Code);
+        await _otpSender.DidNotReceive().SendAsync(Arg.Any<string>(), Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
+    public async Task Login_still_sends_a_code_when_the_sms_budget_is_used_up()
+    {
+        var user = new User(Phone, UserRole.Buyer, _timeProvider.Now.AddDays(-10));
+        user.SetPassword(Password, _timeProvider.Now.AddDays(-10));
+        _userRepository.GetByPhoneNumberAsync(Phone, Arg.Any<CancellationToken>()).Returns(user);
+        var defaultBudget = IdentityRuntimeSettings.OtpMaxCodesPerHourAllNumbers.DefaultValue;
+        _otpCodeRepository.CountAllCreatedSinceAsync(Arg.Any<DateTimeOffset>(), Arg.Any<CancellationToken>()).Returns(defaultBudget);
+
+        var result = await _authService.StartLoginAsync(new StartLoginRequest(Phone, Password), CancellationToken.None);
+
+        Assert.True(result.OtpRequired);
+        await _otpSender.Received(1).SendAsync(Phone, Arg.Any<string>(), Arg.Any<CancellationToken>());
+    }
+
     // ---------- Set a password (sign-up, first password, forgotten password) ----------
 
     [Fact]

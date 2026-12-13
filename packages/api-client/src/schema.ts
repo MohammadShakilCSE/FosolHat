@@ -8667,7 +8667,7 @@ export interface paths {
                         "text/json": components["schemas"]["ValidationProblemDetails"];
                     };
                 };
-                /** @description `otp.too_soon` (wait 60 seconds), `otp.too_many_requests` (5 codes per hour), or too many requests from this IP. */
+                /** @description `otp.too_soon` (wait 60 seconds), `otp.too_many_requests` (5 codes per hour), `otp.busy` (the hourly SMS budget for all numbers is used up), or too many requests from this IP. */
                 429: {
                     headers: {
                         [name: string]: unknown;

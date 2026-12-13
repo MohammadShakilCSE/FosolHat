@@ -55,7 +55,26 @@ public class AuthService : IAuthService
         // Always a code, even while login codes are switched off: setting a password without proving the phone
         // would let anyone take over any account.
         var phoneNumber = NormalizePhoneNumber(request.PhoneNumber);
+        await CheckSmsBudgetAsync(cancellationToken);
         return await SendCodeAsync(phoneNumber, cancellationToken);
+    }
+
+    // Anyone can ask for a code for any number, so the per-number limits alone don't stop someone asking codes for
+    // thousands of different numbers (and running up the SMS bill). Login (StartLoginAsync) is not checked here:
+    // it needs the right password first, and must keep working even when someone uses up this budget.
+    private async Task CheckSmsBudgetAsync(CancellationToken cancellationToken)
+    {
+        var now = _timeProvider.GetUtcNow();
+        var maxCodesPerHour = await _appSettings.GetAsync(IdentityRuntimeSettings.OtpMaxCodesPerHourAllNumbers, cancellationToken);
+        var codesInLastHour = await _otpCodeRepository.CountAllCreatedSinceAsync(now.AddHours(-1), cancellationToken);
+
+        if (codesInLastHour >= maxCodesPerHour)
+        {
+            _logger.LogWarning(
+                "SMS budget reached: {CodeCount} login codes in the last hour (setting identity.otp.max_codes_per_hour_all_numbers = {Limit})",
+                codesInLastHour, maxCodesPerHour);
+            throw new TooManyRequestsException("otp.busy", "We are sending a lot of codes right now. Please try again in a few minutes.");
+        }
     }
 
     public async Task<OtpRequestedDto> StartLoginAsync(StartLoginRequest request, CancellationToken cancellationToken)

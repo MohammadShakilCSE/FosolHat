@@ -30,6 +30,13 @@ public static class IdentityRuntimeSettings
         defaultValue: 5, minimum: 1, maximum: 50,
         "Most codes sent to one phone number per hour. Limits SMS cost and stops someone flooding a phone.");
 
+    public static readonly IntegerSetting OtpMaxCodesPerHourAllNumbers = new(
+        "identity.otp.max_codes_per_hour_all_numbers",
+        defaultValue: 500, minimum: 10, maximum: 100_000,
+        "Most codes sent per hour to all numbers together before \"send me a code\" (sign-up, forgotten password) " +
+        "stops for a while. Stops someone running up the SMS bill by asking codes for thousands of numbers. " +
+        "Logging in with a password is never stopped by this. Raise it if real users hit it.");
+
     public static readonly IntegerSetting OtpMaxWrongAttempts = new(
         "identity.otp.max_wrong_attempts",
         defaultValue: 5, minimum: 1, maximum: 10,
@@ -52,6 +59,7 @@ public static class IdentityRuntimeSettings
         OtpLifetimeMinutes,
         OtpResendWaitSeconds,
         OtpMaxCodesPerHour,
+        OtpMaxCodesPerHourAllNumbers,
         OtpMaxWrongAttempts,
         PasswordMaxWrongAttempts,
         PasswordLockoutMinutes,

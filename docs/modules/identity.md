@@ -101,6 +101,7 @@ The number `01700000000` becomes **Admin** when its account is created (its firs
 - Only the **latest** code for a number counts. Asking for a new code makes the previous one useless.
 - **Resend wait:** 60 seconds between codes for the same number (`otp.too_soon`).
 - **Hourly limit:** at most 5 codes per number per hour (`otp.too_many_requests`). This keeps SMS costs down and stops someone flooding a phone.
+- **SMS budget for all numbers:** at most 500 codes per hour to all numbers together before `POST /auth/otp/request` (sign-up, forgotten password) answers `otp.busy` (429) for a while, with a warning in the log. Without it, someone could ask codes for thousands of different numbers and run up the SMS bill. Logging in with a password still sends its code, so using up the budget never stops people logging in.
 - **5 wrong guesses** and the code is dead, even if the next guess is right (`otp.too_many_attempts`). Without this, someone could try all 1,000,000 codes.
 - A code works **once**.
 - The wrong-guess counter is saved **before** the error is returned. Many guesses sent at the same moment can't share one counter value: the table has a version (`xmin`), so only one save wins and the others get `request.conflict` (409).
@@ -207,6 +208,7 @@ Content-Type: application/json
 | `password.invalid_length` | 409 | New password shorter than 8 or longer than 128 characters (the request validation normally catches this as 400) |
 | `otp.too_soon` | 429 | A code was sent less than 60 seconds ago |
 | `otp.too_many_requests` | 429 | 5 codes were sent to this number in the last hour |
+| `otp.busy` | 429 | The hourly SMS budget for all numbers is used up (`POST /auth/otp/request` only) |
 | `otp.sms_failed` | 503 | The SMS gateway refused the code or couldn't be reached (logged as an error for ops). The code is already saved, so the user can ask again after the 60-second wait |
 | `otp.invalid` | 401 | Wrong code, already used, or no code was requested |
 | `otp.expired` | 401 | The code is older than 5 minutes |
@@ -276,6 +278,7 @@ Changed by admins through `/admin/settings` without a restart (declared in `Iden
 | `identity.otp.lifetime_minutes` | 5 | 1–30 | How long a code works |
 | `identity.otp.resend_wait_seconds` | 60 | 0–3600 | Wait before another code |
 | `identity.otp.max_codes_per_hour` | 5 | 1–50 | Codes per number per hour |
+| `identity.otp.max_codes_per_hour_all_numbers` | 500 | 10–100,000 | Codes per hour to all numbers together before `POST /auth/otp/request` stops (`otp.busy`); login is never stopped |
 | `identity.otp.max_wrong_attempts` | 5 | 1–10 | Wrong guesses per code |
 | `identity.password.max_wrong_attempts` | 5 | 3–20 | Wrong passwords in a row before the account is locked |
 | `identity.password.lockout_minutes` | 15 | 1–1440 | How long the lock lasts |
