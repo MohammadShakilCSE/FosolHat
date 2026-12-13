@@ -9667,7 +9667,7 @@ export interface paths {
                         "text/json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description `organization.none`. */
+                /** @description `organization.none`, or `organization.invitation_not_found` (already answered or cancelled). */
                 404: {
                     headers: {
                         [name: string]: unknown;
@@ -9678,7 +9678,7 @@ export interface paths {
                         "text/json": components["schemas"]["ProblemDetails"];
                     };
                 };
-                /** @description `organization.invitation_not_found` (already answered or cancelled) or `request.conflict`. */
+                /** @description `request.conflict`. */
                 409: {
                     headers: {
                         [name: string]: unknown;
