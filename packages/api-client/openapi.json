@@ -14232,7 +14232,7 @@
             }
           },
           "404": {
-            "description": "`organization.none`.",
+            "description": "`organization.none`, or `organization.invitation_not_found` (already answered or cancelled).",
             "content": {
               "text/plain": {
                 "schema": {
@@ -14252,7 +14252,7 @@
             }
           },
           "409": {
-            "description": "`organization.invitation_not_found` (already answered or cancelled) or `request.conflict`.",
+            "description": "`request.conflict`.",
             "content": {
               "text/plain": {
                 "schema": {

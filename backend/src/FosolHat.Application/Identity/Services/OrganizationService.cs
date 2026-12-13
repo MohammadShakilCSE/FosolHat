@@ -91,6 +91,12 @@ public class OrganizationService : IOrganizationService
     {
         var organization = await LoadMineAsOwnerAsync(cancellationToken);
 
+        // Checked here so a missing invitation is a 404 like in accept and decline (the entity's own check is a 409).
+        if (!organization.Invitations.Any(i => i.Id == invitationId))
+        {
+            throw new NotFoundException("organization.invitation_not_found", "This invitation no longer exists.");
+        }
+
         organization.CancelInvitation(invitationId, _timeProvider.GetUtcNow());
         await _unitOfWork.SaveChangesAsync(cancellationToken);
 

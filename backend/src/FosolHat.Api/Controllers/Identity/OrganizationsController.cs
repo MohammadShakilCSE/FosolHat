@@ -89,8 +89,8 @@ public class OrganizationsController : ControllerBase
 
     /// <summary>Takes back an invitation nobody has answered yet. Owner only.</summary>
     /// <response code="403">`organization.not_owner`.</response>
-    /// <response code="404">`organization.none`.</response>
-    /// <response code="409">`organization.invitation_not_found` (already answered or cancelled) or `request.conflict`.</response>
+    /// <response code="404">`organization.none`, or `organization.invitation_not_found` (already answered or cancelled).</response>
+    /// <response code="409">`request.conflict`.</response>
     [HttpDelete("mine/invitations/{invitationId:guid}")]
     [ProducesResponseType<OrganizationDto>(StatusCodes.Status200OK)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]

@@ -136,6 +136,18 @@ public class OrganizationServiceTests
     }
 
     [Fact]
+    public async Task Cancelling_an_invitation_that_does_not_exist_is_not_found()
+    {
+        ExistingOrganization();
+
+        var exception = await Assert.ThrowsAsync<NotFoundException>(() =>
+            _service.CancelInvitationAsync(Guid.NewGuid(), CancellationToken.None));
+
+        Assert.Equal("organization.invitation_not_found", exception.Code);
+        await _unitOfWork.DidNotReceive().SaveChangesAsync(Arg.Any<CancellationToken>());
+    }
+
+    [Fact]
     public async Task Someone_else_cannot_accept_or_see_the_invitation()
     {
         var (_, _, invitationId) = InvitedUser();
