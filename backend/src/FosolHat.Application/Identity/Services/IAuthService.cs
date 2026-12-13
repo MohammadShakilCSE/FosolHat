@@ -50,4 +50,11 @@ public interface IAuthService
 
     /// <summary>The user with this id. Throws NotFoundException if it does not exist.</summary>
     Task<UserDto> GetUserAsync(Guid userId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// True when the user an access token was made for still exists, is active and still has the role written in the
+    /// token. Checked on every request, so blocking a user or changing their role takes effect at once instead of
+    /// when the 15-minute token runs out.
+    /// </summary>
+    Task<bool> IsAccessTokenUserCurrentAsync(Guid userId, string role, CancellationToken cancellationToken);
 }
