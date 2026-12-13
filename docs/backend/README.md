@@ -230,6 +230,8 @@ if (order.BuyerId != _currentUser.UserId)
 
 Services never use `HttpContext`. `ICurrentUser` is implemented in the Api project, so in tests you replace it with `Substitute.For<ICurrentUser>()`.
 
+**Login rate limit and the reverse proxy.** The `/auth` endpoints allow 20 requests a minute per IP address (`AuthenticationSetup.AddLoginRateLimit`). On a server the API sits behind a reverse proxy, so every request arrives from the proxy's address. Set **`ReverseProxy:TrustedNetworks`** to the network the proxy sends from (for Docker Compose usually `["172.16.0.0/12"]`); the API then takes the visitor's address from the proxy's `X-Forwarded-For` header (`Common/ReverseProxySetup.cs`, first in the pipeline). Only those networks are trusted, and only the last address the proxy added counts, so a visitor can't pretend to be someone else by sending the header themselves. Left empty outside Development, the API logs a warning at start-up, because all users would share one limit.
+
 ## 7. Logging
 
 We use **Serilog**. It's set up once in `FosolHat.Api` (`Program.cs` and the `"Serilog"` section of `appsettings.json`). Services just use the normal .NET `ILogger<T>`, and Serilog writes what they log.

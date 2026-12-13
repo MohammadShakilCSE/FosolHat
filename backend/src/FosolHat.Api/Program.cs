@@ -45,6 +45,7 @@ try
 
     builder.Services.AddJwtAuthentication(builder.Configuration);
     builder.Services.AddLoginRateLimit();
+    builder.Services.AddReverseProxySupport(builder.Configuration);
 
     var app = builder.Build();
 
@@ -58,6 +59,10 @@ try
     }
 
     // One log line per HTTP request: method, path, status code and duration.
+    // First, so the request log and the rate limit see the visitor's real address, not the proxy's.
+    app.UseForwardedHeaders();
+    app.WarnIfNoTrustedProxy();
+
     app.UseSerilogRequestLogging();
 
     app.UseExceptionHandler();
