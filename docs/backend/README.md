@@ -206,7 +206,7 @@ Each business area's page in docs/modules/ lists its error codes.
 
 ### Login and permissions
 
-Apps send `Authorization: Bearer <access token>` (from `/auth/login`). The API checks the token on every request; it is set up in `FosolHat.Api/Common/AuthenticationSetup.cs`.
+Apps send `Authorization: Bearer <access token>` (from `/auth/login`). The API checks the token on every request; it is set up in `FosolHat.Api/Common/AuthenticationSetup.cs`. Besides the signature and expiry it checks that the user is still active and still has the role in the token, so blocking someone or changing their role works at once (401 otherwise).
 
 **Protect a controller** with a role from `FosolHat.Application.Common.Roles` (never type the role as a string):
 

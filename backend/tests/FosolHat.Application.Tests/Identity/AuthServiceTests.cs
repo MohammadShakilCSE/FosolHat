@@ -499,4 +499,51 @@ public class AuthServiceTests
         _refreshTokenRepository.GetByHashAsync(Secrets.Hash(plainToken), Arg.Any<CancellationToken>()).Returns(token);
         return token;
     }
+
+    // ---------- Is the user of an access token still current? ----------
+
+    [Fact]
+    public async Task Token_user_who_is_active_with_the_same_role_is_current()
+    {
+        var user = new User(Phone, UserRole.Buyer, _timeProvider.Now);
+        _userRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+
+        var isCurrent = await _authService.IsAccessTokenUserCurrentAsync(user.Id, "Buyer", CancellationToken.None);
+
+        Assert.True(isCurrent);
+    }
+
+    [Fact]
+    public async Task Token_of_an_admin_who_was_made_a_buyer_is_no_longer_current()
+    {
+        var user = new User(Phone, UserRole.Admin, _timeProvider.Now);
+        user.ChangeRole(UserRole.Buyer);
+        _userRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+
+        var isCurrent = await _authService.IsAccessTokenUserCurrentAsync(user.Id, "Admin", CancellationToken.None);
+
+        Assert.False(isCurrent);
+    }
+
+    [Fact]
+    public async Task Token_of_a_blocked_user_is_no_longer_current()
+    {
+        var user = new User(Phone, UserRole.Buyer, _timeProvider.Now);
+        user.Deactivate();
+        _userRepository.GetByIdAsync(user.Id, Arg.Any<CancellationToken>()).Returns(user);
+
+        var isCurrent = await _authService.IsAccessTokenUserCurrentAsync(user.Id, "Buyer", CancellationToken.None);
+
+        Assert.False(isCurrent);
+    }
+
+    [Fact]
+    public async Task Token_of_a_user_who_does_not_exist_is_not_current()
+    {
+        _userRepository.GetByIdAsync(Arg.Any<Guid>(), Arg.Any<CancellationToken>()).Returns((User?)null);
+
+        var isCurrent = await _authService.IsAccessTokenUserCurrentAsync(Guid.NewGuid(), "Buyer", CancellationToken.None);
+
+        Assert.False(isCurrent);
+    }
 }

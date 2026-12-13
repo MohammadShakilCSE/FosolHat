@@ -366,6 +366,18 @@ public class AuthService : IAuthService
         return UserDto.From(user);
     }
 
+    public async Task<bool> IsAccessTokenUserCurrentAsync(Guid userId, string role, CancellationToken cancellationToken)
+    {
+        var user = await _userRepository.GetByIdAsync(userId, cancellationToken);
+        if (user == null || !user.IsActive)
+        {
+            return false;
+        }
+
+        // The token still says "Admin" after an admin was made a buyer: that token must stop working now.
+        return user.Role.ToString() == role;
+    }
+
     private AuthTokensDto IssueTokens(User user, DateTimeOffset now)
     {
         var accessToken = _tokenService.CreateAccessToken(user, now);
