@@ -37,8 +37,8 @@ public static class AuthenticationSetup
                 };
 
                 // A valid signature only proves the token was true when it was made. Also check the user as they are
-                // now, so a blocked user or one whose role changed is turned away at once (401: the app then refreshes,
-                // which a blocked user can't, and a user with a new role gets a token with that role).
+                // now, so a blocked user or one whose role changed is turned away at once (401: the apps treat it as logged
+                // out; a blocked user can't log in again, and a user with a new role logs in and gets that role).
                 options.Events = new JwtBearerEvents
                 {
                     OnTokenValidated = CheckUserIsStillCurrentAsync,
