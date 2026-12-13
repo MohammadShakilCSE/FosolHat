@@ -42,7 +42,7 @@ public static class AuthenticationSetup
 
     // Per-IP limit on the login endpoints, on top of the per-phone limits in AuthService.
     // It stops one machine from asking codes for thousands of different numbers.
-    // NOTE: behind a reverse proxy every request has the proxy's IP. Configure forwarded headers when deploying.
+    // Behind a reverse proxy the real address comes from ReverseProxySetup (ReverseProxy:TrustedNetworks).
     public static IServiceCollection AddLoginRateLimit(this IServiceCollection services)
     {
         services.AddRateLimiter(options =>
