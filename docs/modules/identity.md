@@ -79,7 +79,7 @@ The number `01700000000` becomes **Admin** when its account is created (its firs
 - A new user is a **Buyer**, unless their number is in `Identity:AdminPhoneNumbers` (then **Admin**). The setting only matters on first login; afterwards roles change through `/admin/users`.
 - **Passwords:** 8 to 128 characters (`password.invalid_length`). Only the hash is kept; passwords are never logged.
 - **Same answer for every login failure:** a wrong password, an unknown number and an account without a password all get `auth.invalid_credentials`, and take about as long (a dummy hash is checked), so nobody can find out which numbers have an account. The message points to "set a password".
-- **Lock-out:** after 5 wrong passwords in a row the account is locked for 15 minutes (`password.locked`, 429), even for the right password. Setting a new password by SMS lifts the lock. Both numbers are runtime settings.
+- **Lock-out:** after 5 wrong passwords in a row the account is locked for 15 minutes (`password.locked`, 429), even for the right password. Setting a new password by SMS lifts the lock. Both numbers are runtime settings. Wrong passwords sent at the same moment can't share one counter value: the `users` row has a version (`xmin`), so only one save wins and the others get `request.conflict` (409) without an answer about the password.
 - **Changing the password** (`/auth/password/change`, logged in) needs the current one; a wrong one is `password.wrong_current` (409) and counts towards the lock-out.
 - **Setting or changing a password logs out every other device** (all refresh tokens revoked): if someone knew the old password, they are out.
 - **Users are never deleted**, because orders and payments will point to them. Block them instead.
@@ -217,7 +217,7 @@ Content-Type: application/json
 | `user.deactivated` | 403 | The account is blocked |
 | `user.not_found` | 404 | No user with this id |
 | `user.cannot_change_self` | 409 | Admins can't change their own role or block themselves |
-| `request.conflict` | 409 | The same code or token was used twice at the same moment; try again |
+| `request.conflict` | 409 | The same code, token or account was used twice at the same moment; try again |
 | `phone.invalid` | 400 | Not a Bangladeshi mobile number (only when a service is called without the controller's validation) |
 | `organization.none` | 404 | The caller hasn't set up an organization yet (`/organizations/mine`) |
 | `organization.not_found` | 404 | No organization with this id (admin) |
@@ -238,7 +238,7 @@ Schema **`identity`**. Migrations are in `FosolHat.Infrastructure/Identity/Migra
 
 | Table | Columns | Keys and indexes |
 |---|---|---|
-| `identity.users` | `id`, `phone_number`, `role`, `is_active`, `created_at`, `last_login_at`, `password_hash`, `password_changed_at`, `failed_password_attempts`, `locked_until` | PK `id`; **unique** `phone_number` |
+| `identity.users` | `id`, `phone_number`, `role`, `is_active`, `created_at`, `last_login_at`, `password_hash`, `password_changed_at`, `failed_password_attempts`, `locked_until`, `xmin` (row version) | PK `id`; **unique** `phone_number` |
 | `identity.otp_codes` | `id`, `phone_number`, `code_hash`, `created_at`, `expires_at`, `failed_attempts`, `used_at` | PK `id`; index (`phone_number`, `created_at`); version = PostgreSQL's hidden `xmin` column |
 | `identity.refresh_tokens` | `id`, `user_id`, `token_hash`, `created_at`, `expires_at`, `revoked_at` | PK `id`; **unique** `token_hash`; FK `user_id → users.id` (restrict); version = `xmin` |
 | `identity.organizations` | `id`, `name`, `type`, `contact_phone`, `delivery_address`, `area`, `market`, `created_at`, `updated_at` | PK `id`; version = `xmin` |

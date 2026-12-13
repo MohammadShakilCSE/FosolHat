@@ -17,5 +17,9 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
 
         // One account per phone number. Also makes "find user by phone" fast.
         builder.HasIndex(u => u.PhoneNumber).IsUnique();
+
+        // Wrong passwords sent at the same moment would otherwise all read FailedPasswordAttempts = 0 and save 1,
+        // so the lock-out would never happen. With a version, only the first save wins; the others get 409.
+        builder.Property<uint>("Version").IsRowVersion();
     }
 }
