@@ -189,6 +189,7 @@ Services and entities **throw** these exceptions (`BusinessRuleException` from `
 | `TooManyRequestsException` | 429 | Asked too often (a new SMS code within a minute) |
 | `ServiceUnavailableException` | 503 | An outside service isn't working right now (the SMS gateway refused a login code) |
 | `DbUpdateConcurrencyException` (EF Core) | 409 `request.conflict` | Two requests changed the same versioned row at the same moment; the second one loses and can retry |
+| `DbUpdateException` from a unique index (PostgreSQL `23505`) | 409 `request.conflict` | Two requests added the same thing at the same moment (both checked "does it exist?" first); the unique index stops the second one, which can retry |
 | *(invalid request body)* | 400 | Automatic, from the validation attributes on request DTOs |
 | *(no token / wrong role)* | 401 / 403 | Automatic, from `[Authorize]` (see below) |
 | *(anything else)* | 500 | A bug; the details are in the server log |
