@@ -124,7 +124,14 @@ public class Journal : Entity
     /// </summary>
     public static Journal Adjustment(Guid organizationId, decimal amount, string reason, Guid userId, DateTimeOffset now)
     {
-        CheckAmount(Math.Abs(amount));
+        // Not CheckAmount: an adjustment may take money out, so "must be more than 0" would be the wrong message.
+        if (amount == 0 || Math.Abs(amount) > MaxAmount || decimal.Round(amount, 2) != amount)
+        {
+            throw new BusinessRuleException(
+                "money.invalid_amount",
+                $"The amount can't be 0. Use a plus amount to add money or a minus amount to take it out, at most {MaxAmount:0} " +
+                "either way, with at most 2 decimal places.");
+        }
 
         var trimmedReason = reason.Trim();
         if (trimmedReason.Length < 2 || trimmedReason.Length > 200)

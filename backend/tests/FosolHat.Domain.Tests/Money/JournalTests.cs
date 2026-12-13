@@ -76,6 +76,19 @@ public class JournalTests
     {
         var exception = Assert.Throws<BusinessRuleException>(() => Journal.Adjustment(_organizationId, 0, "Nothing", _userId, Now));
         Assert.Equal("money.invalid_amount", exception.Code);
+        // The message must not say "more than 0": minus amounts are allowed.
+        Assert.DoesNotContain("more than 0", exception.Message);
+    }
+
+    [Theory]
+    [InlineData(-10_000_000.01)]
+    [InlineData(10_000_000.01)]
+    [InlineData(-5.555)]
+    public void An_adjustment_too_large_or_with_too_many_decimals_is_refused(double amount)
+    {
+        var exception = Assert.Throws<BusinessRuleException>(
+            () => Journal.Adjustment(_organizationId, (decimal)amount, "Correction", _userId, Now));
+        Assert.Equal("money.invalid_amount", exception.Code);
     }
 
     [Fact]
