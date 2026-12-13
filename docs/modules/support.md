@@ -45,7 +45,7 @@ Rules:
 
 ### Photos
 
-- JPEG, PNG or WebP, at most 5 MB. The first bytes are checked, not the file name (`Application/Common/ImageFormat.cs`, shared with Catalog's product photos). Errors: `complaint.photo_invalid`, `complaint.photo_too_large`.
+- JPEG, PNG or WebP, at most 5 MB. The first bytes are checked, not the file name (`Application/Common/ImageFormat.cs`, shared with Catalog's product photos), and only a clean copy is saved, without metadata such as the buyer's GPS position (`IImageSanitizer`, see [Catalog](catalog.md)). Errors: `complaint.photo_invalid`, `complaint.photo_too_large`.
 - Photos are **private**. Unlike product photos, they are never served as public files.
   - `LocalComplaintPhotoStorage` saves them in a folder the API doesn't serve: `ComplaintPhotos:Folder`, default `private-uploads/complaints`, which is git-ignored.
   - The API reads them only for the buyer's organization (`GET /complaints/{id}/photo`) or ops (`GET /admin/complaints/{id}/photo`).

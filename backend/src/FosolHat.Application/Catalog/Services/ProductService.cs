@@ -12,17 +12,20 @@ public class ProductService : IProductService
     private readonly ICategoryRepository _categoryRepository;
     private readonly ICatalogUnitOfWork _unitOfWork;
     private readonly IProductImageStorage _imageStorage;
+    private readonly IImageSanitizer _imageSanitizer;
 
     public ProductService(
         IProductRepository productRepository,
         ICategoryRepository categoryRepository,
         ICatalogUnitOfWork unitOfWork,
-        IProductImageStorage imageStorage)
+        IProductImageStorage imageStorage,
+        IImageSanitizer imageSanitizer)
     {
         _productRepository = productRepository;
         _categoryRepository = categoryRepository;
         _unitOfWork = unitOfWork;
         _imageStorage = imageStorage;
+        _imageSanitizer = imageSanitizer;
     }
 
     public async Task<List<ProductDto>> GetAllAsync(Guid? categoryId, bool includeInactive, CancellationToken cancellationToken)
@@ -81,14 +84,16 @@ public class ProductService : IProductService
         var product = await LoadProductAsync(productId, cancellationToken);
 
         var content = await ReadImageAsync(image, cancellationToken);
-        var extension = ImageFormat.DetectExtension(content);
-        if (extension == null)
+
+        // Product photos are public on the website: only a clean copy is saved (no hidden content, no metadata).
+        var cleanImage = _imageSanitizer.Clean(content);
+        if (cleanImage == null)
         {
             throw new BadRequestException("product.image_invalid", "The photo must be a JPEG, PNG or WebP image.");
         }
 
         var oldFileName = product.ImageFileName;
-        var newFileName = await _imageStorage.SaveAsync(product.Id, content, extension, cancellationToken);
+        var newFileName = await _imageStorage.SaveAsync(product.Id, cleanImage.Content, cleanImage.Extension, cancellationToken);
 
         product.SetImage(newFileName);
         await _unitOfWork.SaveChangesAsync(cancellationToken);

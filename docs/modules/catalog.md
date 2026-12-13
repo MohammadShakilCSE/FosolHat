@@ -74,6 +74,7 @@ It also keeps the **weekly prices**. Products carry no price themselves: every c
 
 - One optional photo per product. **JPEG, PNG or WebP, at most 5 MB** (`ImageFormat` in `Application/Common`, shared with Support's complaint photos). Square photos look best: the website crops them to fill the card.
 - The type is checked from the **file's first bytes**, not its name or the content type the browser sends, so a renamed file is rejected (`product.image_invalid`). The stored file gets the matching extension.
+- Only a **clean copy** is saved: the photo is decoded and encoded again in the same format (`IImageSanitizer` in `Application/Common`, SkiaSharp in `Infrastructure/Common/Images/SkiaImageSanitizer.cs`), turned upright from the phone's EXIF orientation. That drops anything hidden in the file and all metadata, such as the phone's GPS position. Files that are damaged, cut off or claim more than 40 megapixels are refused. Same for complaint, harvest and delivery photos.
 - Every upload gets a **new file name** (`<productId>-<random>.jpg`), so the files never change and are served with a one-year cache. The old photo is deleted after the database points to the new one.
 - Storage is behind `IProductImageStorage`. Today it is `LocalProductImageStorage`: files in `uploads/products/` next to the API, served at `/uploads/products/...` by `Program.cs` (with `X-Content-Type-Options: nosniff`). The folder is in `.gitignore`.
 - **Setting:** `ProductImages:PublicBaseUrl` (required; the API's address as browsers see it, `http://localhost:5080` in Development). Optional: `ProductImages:Folder` (default `uploads/products`) and `ProductImages:RequestPath` (default `/uploads/products`).
@@ -209,6 +210,7 @@ All paths are under `backend/src/`.
 | `FosolHat.Application/Catalog/Services/ICategoryService.cs`, `CategoryService.cs` | Category use cases; the unique-name check |
 | `FosolHat.Application/Catalog/Services/IProductService.cs`, `ProductService.cs` | Product use cases; the category-exists check; uploading and removing photos |
 | `FosolHat.Application/Common/ImageFormat.cs` | Which photos are accepted (type from the first bytes, 5 MB limit); shared with Support |
+| `FosolHat.Application/Common/IImageSanitizer.cs`, `FosolHat.Infrastructure/Common/Images/SkiaImageSanitizer.cs` | Clean copy of every uploaded photo (decoded and encoded again, upright, no metadata); shared by all photo uploads |
 | `FosolHat.Application/Catalog/Interfaces/IProductImageStorage.cs` | Where photos are kept (interface) |
 | `FosolHat.Infrastructure/Catalog/LocalProductImageStorage.cs`, `ProductImageSettings.cs` | Photos as files in a folder; the `ProductImages` settings |
 | `FosolHat.Application/Catalog/Services/ICatalogService.cs`, `CatalogService.cs` | The public list: active products grouped by category |

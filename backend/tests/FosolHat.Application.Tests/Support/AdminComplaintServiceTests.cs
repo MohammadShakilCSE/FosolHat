@@ -24,7 +24,7 @@ public class AdminComplaintServiceTests
     public AdminComplaintServiceTests()
     {
         _service = new AdminComplaintService(
-            _complaintRepository, _unitOfWork, new ComplaintPhotoReader(_photoStorage), _organizationLookup, _currentUser,
+            _complaintRepository, _unitOfWork, new ComplaintPhotoReader(_photoStorage, new FakeImageSanitizer()), _organizationLookup, _currentUser,
             _timeProvider, NullLogger<AdminComplaintService>.Instance);
         _currentUser.UserId.Returns(Guid.NewGuid());
         _organizationLookup.ListByIdsAsync(Arg.Any<IReadOnlyCollection<Guid>>(), Arg.Any<CancellationToken>()).Returns([]);

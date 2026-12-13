@@ -12,6 +12,7 @@ using FosolHat.Application.Ordering.Interfaces;
 using FosolHat.Application.Settings.Interfaces;
 using FosolHat.Application.Supply.Interfaces;
 using FosolHat.Infrastructure.Catalog;
+using FosolHat.Infrastructure.Common.Images;
 using FosolHat.Infrastructure.Common.Sms;
 using FosolHat.Infrastructure.Cycles;
 using FosolHat.Infrastructure.Fulfillment;
@@ -39,6 +40,9 @@ public static class DependencyInjection
     public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         var connectionString = configuration.GetConnectionString("Database");
+
+        // ---------- Uploaded photos (shared: product, complaint, harvest and delivery photos) ----------
+        services.AddSingleton<IImageSanitizer, SkiaImageSanitizer>();
 
         // ---------- SMS gateway (shared: Identity login codes and Notifications messages) ----------
         var smsSection = configuration.GetSection(SmsSettings.SectionName);

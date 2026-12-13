@@ -9,10 +9,12 @@ namespace FosolHat.Application.Support.Services;
 public class ComplaintPhotoReader
 {
     private readonly IComplaintPhotoStorage _photoStorage;
+    private readonly IImageSanitizer _imageSanitizer;
 
-    public ComplaintPhotoReader(IComplaintPhotoStorage photoStorage)
+    public ComplaintPhotoReader(IComplaintPhotoStorage photoStorage, IImageSanitizer imageSanitizer)
     {
         _photoStorage = photoStorage;
+        _imageSanitizer = imageSanitizer;
     }
 
     /// <summary>Reads an uploaded photo and returns its bytes and extension, or throws BadRequestException.</summary>
@@ -26,14 +28,14 @@ public class ComplaintPhotoReader
             throw new BadRequestException("complaint.photo_too_large", "The photo must be 5 MB or smaller.");
         }
 
-        var content = memory.ToArray();
-        var extension = ImageFormat.DetectExtension(content);
-        if (extension == null)
+        // Only a clean copy is saved: no hidden content, no GPS position from the phone.
+        var cleanImage = _imageSanitizer.Clean(memory.ToArray());
+        if (cleanImage == null)
         {
             throw new BadRequestException("complaint.photo_invalid", "The photo must be a JPEG, PNG or WebP image.");
         }
 
-        return (content, extension);
+        return (cleanImage.Content, cleanImage.Extension);
     }
 
     /// <summary>The complaint's photo, or NotFoundException (complaint.no_photo).</summary>

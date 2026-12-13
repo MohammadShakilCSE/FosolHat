@@ -39,7 +39,7 @@ public class FieldServiceTests
 
         var dtoBuilder = new AllocationDtoBuilder(_farmerRepository, _hubRepository, _cycleLookup);
         _service = new FieldService(
-            _hubRepository, _farmerRepository, _allocationRepository, dtoBuilder, new HarvestPhotos(_photoStorage),
+            _hubRepository, _farmerRepository, _allocationRepository, dtoBuilder, new HarvestPhotos(_photoStorage, new FakeImageSanitizer()),
             new FarmerCrops(_catalogLookup, _timeProvider), _userLookup, _currentUser,
             _unitOfWork, _timeProvider);
     }
